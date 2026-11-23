@@ -27,6 +27,11 @@ import { usedOn } from './outbound-usage';
 export class OutboundSettingsService {
   constructor(private readonly config: PlatformConfigService) {}
 
+  /** The instant "today" is read at. A seam for tests, like `OutboundCallService.now`. */
+  protected now(): Date {
+    return new Date();
+  }
+
   async overview(ctx: WorkspaceContext): Promise<OutboundOverview> {
     const [{ policy }, flags] = await Promise.all([this.config.outboundPolicy(), this.config.flagsFor(ctx.workspaceId)]);
     return withWorkspace(ctx, async (db) => {
@@ -34,7 +39,7 @@ export class OutboundSettingsService {
         where: { id: ctx.workspaceId },
         select: { kycStatus: true, kycJson: true, kycSubmittedAt: true, kycDecidedAt: true, kycReason: true, outboundSettingsJson: true, planTier: true, timezone: true },
       });
-      const localDay = localClock(new Date(), tenant.timezone)?.date;
+      const localDay = localClock(this.now(), tenant.timezone)?.date;
       // The same rows and the same count the callback gate reads (QA-085, QA-086).
       const [numbers, used] = await Promise.all([
         callerIdCandidates(db, ctx.workspaceId, { nickname: true, type: true, callerIdVerifiedVia: true }),

@@ -6,7 +6,7 @@ import Retell from 'retell-sdk';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PlatformConfigService } from '../src/modules/config';
 import { OpsAlertService } from '../src/modules/alerts';
-import { OutboundCallService, UNCONFIRMED_ATTEMPT_MS, callingWindowVerdict, insideCallingWindow } from '../src/modules/outbound';
+import { OutboundCallService, OutboundSettingsService, UNCONFIRMED_ATTEMPT_MS, callingWindowVerdict, insideCallingWindow } from '../src/modules/outbound';
 import { REDIS, type RedisLike, redisKeys } from '../src/modules/redis';
 import { RuntimeCacheService } from '../src/modules/runtime-cache';
 import { WalletService } from '../src/modules/wallet';
@@ -84,9 +84,14 @@ afterAll(async () => {
   await adminDb.$disconnect();
 });
 
-/** Pins the instant every gate is judged at. */
+/**
+ * Pins the instant every gate is judged at, and the Outbound tab's "today" with it: `openAt`
+ * is the next open window, which is tomorrow in the workspace's zone when the suite runs
+ * between the window closing and local midnight.
+ */
 function clockAt(at: Date) {
   vi.spyOn(app.get(OutboundCallService) as unknown as { now: () => Date }, 'now').mockReturnValue(at);
+  vi.spyOn(app.get(OutboundSettingsService) as unknown as { now: () => Date }, 'now').mockReturnValue(at);
 }
 
 /**
