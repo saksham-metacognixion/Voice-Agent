@@ -51,7 +51,9 @@ clients:
       # Shorter than the customer app: a staff refresh token outliving the 8-hour session
       # would make the session limit decorative.
       token_lifetime: 28800
-      idle_token_lifetime: 28800
+      # One second under token_lifetime: creating a client with the two equal is a 400
+      # ("idle_token_lifetime must have a value less than token_lifetime", 23 Nov 2026).
+      idle_token_lifetime: 28799
       infinite_token_lifetime: false
       infinite_idle_token_lifetime: false
     jwt_configuration:
@@ -81,11 +83,12 @@ databases:
       disable_signup: true
       brute_force_protection: true
 
-connections:
-  - name: google-oauth2
-    strategy: google-oauth2
-    enabled_clients:
-      - Admin Console
+# google-oauth2 is managed in the dashboard only, as on the customer tenant: listed here
+# without `options`, a0deploy sends an empty options object and the Management API answers
+# 400 "Too few properties defined (0)" (customer 30 Sep 2026, staff 23 Nov 2026), which
+# stops the deploy before the trigger bindings. Enable it for "Admin Console" on the
+# connection's Applications tab; AUTH0_ALLOW_DELETE is false, so leaving it out removes nothing.
+connections: []
 
 # admin §2.1 — MFA on every login. staff-post-login.js challenges itself
 # (api.multifactor.enable): Actions run before a policy-triggered challenge, so a claim read

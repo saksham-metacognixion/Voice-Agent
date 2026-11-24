@@ -55,7 +55,8 @@ DRY_RUN=0
 case "$(cd "$(dirname "$FILE")" && pwd)" in
   "$(git -C "$(dirname "$0")" rev-parse --show-toplevel 2>/dev/null)"*) echo "!! $FILE is inside the repository; keep environment files outside it (§17)" >&2; exit 1 ;;
 esac
-if [ "$(stat -f '%Lp' "$FILE" 2>/dev/null || stat -c '%a' "$FILE")" != "600" ]; then
+# GNU stat first: on Linux `stat -f` means "file system status" and succeeds with other output.
+if [ "$(stat -c '%a' "$FILE" 2>/dev/null || stat -f '%Lp' "$FILE")" != "600" ]; then
   echo "!! $FILE must be mode 600 (chmod 600 '$FILE')" >&2; exit 1
 fi
 
