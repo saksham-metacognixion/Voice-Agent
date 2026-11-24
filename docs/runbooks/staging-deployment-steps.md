@@ -44,6 +44,15 @@ The stack creates an instance role and a CI user, so the deployer needs IAM righ
 boundary **`arn:aws:iam::667723749107:policy/VoiceAgentBoundary`**, so the stack must be
 deployed with `PermissionsBoundaryArn` set.
 
+> **Trap (prod, 23 Nov 2026):** the boundary caps the instance role too. `deploy.sh` reads the
+> RDS owner secret to migrate (ADR 0034), and the first production deploy from CI failed with
+> `not authorized to perform: secretsmanager:GetSecretValue … because no permissions boundary
+> allows` although the role's own `read-db-owner-secret-for-migrations` policy allows it.
+> Nothing was restarted. The boundary was widened by its owner afterwards and the same deploy
+> passed on 24 Nov. `VoiceAgentBoundary` must allow `secretsmanager:GetSecretValue` on the
+> `rds!db-*` secret before a new environment's first deploy; `voice-agent-devs` cannot read the
+> boundary, so ask its owner to confirm.
+
 > **Trap:** the first attempt had `iam:Create*` but not `Get*`/`Delete*`. CloudFormation
 > created the CI user, could not read it back, failed, then could not delete it:
 > `ROLLBACK_FAILED` with orphans whose fixed names block the next try. `Get*` and `Delete*`

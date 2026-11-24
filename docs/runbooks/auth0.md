@@ -37,10 +37,12 @@ In the tenant's dashboard:
    | applications                                                 | `read:clients` `create:clients` `update:clients` `read:client_keys`                         |
    | APIs                                                         | `read:resource_servers` `create:resource_servers` `update:resource_servers`                 |
    | connections                                                  | `read:connections` `create:connections` `update:connections`                                |
+   | database connection settings (a separate grant since 2026: without them the deploy stops at `databases` with a 403) | `read:connections_options` `update:connections_options` |
    | actions                                                      | `read:actions` `create:actions` `update:actions`                                            |
    | attack protection                                            | `read:attack_protection` `update:attack_protection`                                         |
    | users (session revoke, and the probe user in `verify:auth0`) | `read:users` `create:users` `update:users` `delete:users`                                   |
-   | **staff tenant only** — MFA (admin §2.1)                     | `read:guardian_factors` `update:guardian_factors` `read:mfa_policies` `update:mfa_policies` |
+   | **both tenants** — MFA (staff: admin §2.1; customer: opt-in, §6.2) | `read:guardian_factors` `update:guardian_factors` `read:mfa_policies` `update:mfa_policies` |
+   | **customer tenant** — the `portal-audit` log stream (ADR 0036 §9) | `read:log_streams` `create:log_streams` `update:log_streams` |
    | **customer tenant** — console SA3 (D12): reset MFA, force logout | `delete:guardian_enrollments` `delete:sessions` `delete:refresh_tokens`                  |
    | **customer tenant** — portal Settings → Security (§6.2): list and end your own sessions | `read:sessions` `read:refresh_tokens` (plus the two `delete:` above) |
 
