@@ -30,4 +30,31 @@ describe('checkTestDestination', () => {
   it('refuses a premium-rate number', () => {
     expect(checkTestDestination('+19005551234', ['US'])).toEqual({ ok: false, reason: 'type' });
   });
+
+  describe('extra countries (the `test_call_extra_countries` platform setting)', () => {
+    it('rings a number in an extra country when it is typed with its country code', () => {
+      const indian = { ok: true, e164: '+919876543210', country: 'IN' };
+      expect(checkTestDestination('+91 98765 43210', ['US', 'CA'], ['IN'])).toEqual(indian);
+      expect(checkTestDestination('00919876543210', ['US', 'CA'], ['IN'])).toEqual(indian);
+    });
+
+    it('never reads a national number as an extra country', () => {
+      // Ten digits a customer in Canada types are a North American number or nothing.
+      expect(checkTestDestination('9876543210', ['US', 'CA'], ['IN'])).toEqual({ ok: false, reason: 'invalid' });
+      // Jamaica shares +1: dialled nationally it parses, and is still not a home country.
+      expect(checkTestDestination('(876) 523-1234', ['US', 'CA'], ['JM'])).toEqual({ ok: false, reason: 'country' });
+      expect(checkTestDestination('+1 876 523 1234', ['US', 'CA'], ['JM'])).toMatchObject({ ok: true, country: 'JM' });
+    });
+
+    it('changes nothing with no extra country, and nothing for a country not listed', () => {
+      expect(checkTestDestination('+919876543210', ['US', 'CA'])).toEqual({ ok: false, reason: 'country' });
+      expect(checkTestDestination('+919876543210', ['US', 'CA'], [])).toEqual({ ok: false, reason: 'country' });
+      expect(checkTestDestination('+966501234567', ['US', 'CA'], ['IN'])).toEqual({ ok: false, reason: 'country' });
+    });
+
+    it('still refuses a premium-rate or unreal number in an extra country', () => {
+      expect(checkTestDestination('+911234', ['US', 'CA'], ['IN'])).toEqual({ ok: false, reason: 'invalid' });
+      expect(checkTestDestination('+19005551234', ['CA'], ['US'])).toEqual({ ok: false, reason: 'type' });
+    });
+  });
 });

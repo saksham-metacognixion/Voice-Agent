@@ -1624,7 +1624,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   Kill switch keys: `reject_inbound`, `pause_web_tests`, `pause_purchases`, `pause_generation`.
 - **Platform settings are rows, with the env var as fallback** (admin §9 `GET|PUT /admin/settings`, `PUT
   /admin/concurrency/allowance`): `platform_settings` (staff-only, RLS) holds `concurrency_platform_limit`,
-  `concurrency_alert_pct` and `reconcile_drift_threshold_pct`; `PlatformConfigService.settings()` resolves a
+  `concurrency_alert_pct`, `reconcile_drift_threshold_pct` and, since 25 Nov, `test_call_extra_countries`; `PlatformConfigService.settings()` resolves a
   console row over `CONCURRENCY_PLATFORM_LIMIT` / `CONCURRENCY_ALERT_PCT` / `RECONCILE_DRIFT_THRESHOLD_PCT` over the
   default (`resolveSettings`, pure). A stored JSON `null` allowance is "not monitored" on purpose, not a fallback.
   The concurrency monitor, the reconciliation, SA1 and SA7 read it; a box with no rows behaves as before.
@@ -1924,7 +1924,7 @@ throws and never waits past its budget (ADR 0010 §6).
 - D17 routes (ADR 0029): `POST /agents/:id/test/phone {to, version_no?}` (owner/admin/editor,
   verified; the browser test's checks and hourly window plus `402 PURCHASE_REQUIRED`,
   `409 NO_NUMBER`, `422` on `to` — taken as typed: Eastern Arabic digits, `00`, or national
-  for the number's or the workspace's country, read by `checkTestDestination` — `VALIDATION_FAILED` for a number that is not real, else `DESTINATION_COUNTRY` / `DESTINATION_TYPE` / `DESTINATION_IS_AGENT`), `POST /numbers/:id/forwarding/test` (owner/admin/editor,
+  for the number's or the workspace's country, read by `checkTestDestination` — `VALIDATION_FAILED` for a number that is not real, else `DESTINATION_COUNTRY` / `DESTINATION_TYPE` / `DESTINATION_IS_AGENT`; a country in the staff-only platform setting `test_call_extra_countries` (env `TEST_CALL_EXTRA_COUNTRIES`, default empty) is also rung, but only when the number is typed with its country code — ADR 0029 addendum, 25 Nov), `POST /numbers/:id/forwarding/test` (owner/admin/editor,
   verified; answers the number with `forwarding.test`; `NOT_FORWARDING_NUMBER`,
   `FORWARDING_TEST_IN_PROGRESS`, 5/h per number, and a test call's gates:
   `TESTS_PAUSED`, the workspace's `TEST_RATE_LIMIT`, `CONCURRENCY_LIMIT`, `NO_CREDITS`), `GET|PUT /agents/:id/widget` (PUT

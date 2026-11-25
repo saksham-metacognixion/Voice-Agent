@@ -541,6 +541,12 @@ export const platformSettings = z.object({
   /** A converted CAD price is rounded to a multiple of this many cents. 100 = a whole dollar. */
   cad_rounding_step_cents: currencyRounding.shape.step_cents,
   cad_rounding_mode: roundingMode,
+  /**
+   * D17 "Call my phone": countries a test call may ring beyond the calling number's and the
+   * workspace's own, when the number is typed with its country code. Empty = none. Staff-only
+   * because the minutes to another country cost several times a domestic call (ADR 0029 addendum).
+   */
+  test_call_extra_countries: z.array(countryCode).max(20),
 });
 export type PlatformSettings = z.infer<typeof platformSettings>;
 export const platformSettingKey = platformSettings.keyof();

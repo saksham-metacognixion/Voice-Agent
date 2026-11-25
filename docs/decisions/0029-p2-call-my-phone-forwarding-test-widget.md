@@ -252,3 +252,40 @@ for it ("From your website").
   `call-headroom.test.ts` (`MintSlot`), `common/http/client-bucket.test.ts`,
   `frontend/web/src/dashboard/caller.test.ts` (`callerLabel`, the one caller label every
   list and drawer uses).
+
+## Addendum, 25 Nov 2026: extra countries for "Call my phone"
+
+**Context.** §1 holds the destination to the calling number's country or the workspace's, and
+both are US or CA (`LAUNCH_COUNTRIES`, `purchasableCountry`). The developer testing it is in
+India with a phone that cannot be rung under that rule, so a phone test needed a colleague abroad. On 25 Nov a
+call placed from the voice platform's dashboard, from a US number to an Indian mobile, connected
+(1:06, US$0.299), so the platform does dial India; the only refusal was ours.
+
+**Decision.** A platform setting, `test_call_extra_countries` (admin §9 `PUT /admin/settings`,
+env fallback `TEST_CALL_EXTRA_COUNTRIES`, default empty), lists countries a test call may ring
+beyond the two in §1. `checkTestDestination(to, allowedCountries, extraCountries)`:
+
+- an extra country is reached only by a number typed with its country code (`+` or `00`,
+  `typedWithCountryCode`). A national number is still read in the home countries alone, so ten
+  digits typed in Canada never become an Indian number;
+- every other check is unchanged: a real number, not premium-rate, not one of our numbers or a
+  line forwarded to one, a paid pack, a live number to call from, the shared hourly window;
+- `DESTINATION_COUNTRY` keeps naming the home countries only. The setting is not advertised.
+
+It is a platform setting, not a workspace one, and staff-only (the settings route's roles),
+because of what the minutes cost: the platform lists India at US$0.15 a minute on one carrier
+and US$0.25 on the other, against US$0.015 for the US. The 25 Nov call cost about 27¢ a minute
+all in, against roughly 30¢ a customer pays per Standard credit. `retell_cost_inputs` has no
+telephony line for a country outside US and CA, so such a call's cost is not checked against
+the price list.
+
+**Not decided here.** The D18 callback is untouched: a country still needs a calling-hours rule
+in `outbound.countries`, and no rule for India has been reviewed. Buying numbers, workspace
+countries and customer-facing copy are untouched too. Whether production carries a value in
+this setting is the spec owner's call; staging does, for QA.
+
+**Tests.** `call-my-phone.test.ts` (extra country with the code typed, never from a national
+number, nothing without the setting), `platform-settings.test.ts` (console row over env var,
+default empty), `test/d17-channels.e2e.test.ts` (refused, opened by the setting, refused again
+once it is removed; the audit row records `to_country`).
+

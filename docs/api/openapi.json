@@ -8482,6 +8482,14 @@
                 "maximum": 100,
                 "minimum": 0,
                 "type": "number"
+              },
+              "test_call_extra_countries": {
+                "items": {
+                  "pattern": "^[A-Za-z]{2}$",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
               }
             },
             "required": [
@@ -8493,7 +8501,8 @@
               "fx_stale_after_days",
               "fx_max_move_pct",
               "cad_rounding_step_cents",
-              "cad_rounding_mode"
+              "cad_rounding_mode",
+              "test_call_extra_countries"
             ],
             "type": "object"
           },
@@ -8627,11 +8636,20 @@
                 "fx_stale_after_days",
                 "fx_max_move_pct",
                 "cad_rounding_step_cents",
-                "cad_rounding_mode"
+                "cad_rounding_mode",
+                "test_call_extra_countries"
               ],
               "type": "string"
             },
-            "maxItems": 9,
+            "maxItems": 10,
+            "type": "array"
+          },
+          "test_call_extra_countries": {
+            "items": {
+              "pattern": "^[A-Za-z]{2}$",
+              "type": "string"
+            },
+            "maxItems": 20,
             "type": "array"
           },
           "ticket_id": {

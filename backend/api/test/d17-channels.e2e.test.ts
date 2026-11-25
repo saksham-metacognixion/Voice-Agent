@@ -155,6 +155,42 @@ describe('POST /agents/:id/test/phone — "Call my phone" (W5, Phase 2)', () => 
     expect(retell.countOf('createPhoneCall')).toBe(before);
   });
 
+  it('rings another country only once staff add it to the platform setting, and only with its country code typed', async () => {
+    const ws = await paidWorkspace(app, 'cmp-extra', 'starter');
+    const headers = await auth(ws.sub, ws.workspaceId);
+    const agentId = await publishedAgent(call, headers);
+    const number = await liveNumber(ws.workspaceId, agentId);
+    const config = app.get(PlatformConfigService);
+    const before = retell.countOf('createPhoneCall');
+
+    const closed = await call('POST', `/agents/${agentId}/test/phone`, headers, { to: '+919876543210' });
+    expect(closed.status).toBe(422);
+    expect(closed.body.code).toBe('DESTINATION_COUNTRY');
+    expect(retell.countOf('createPhoneCall')).toBe(before);
+
+    await adminDb.platformSetting.upsert({ where: { key: 'test_call_extra_countries' }, create: { key: 'test_call_extra_countries', value: ['IN'] }, update: { value: ['IN'] } });
+    await config.invalidateSettings();
+    try {
+      const national = await call('POST', `/agents/${agentId}/test/phone`, headers, { to: '9876543210' });
+      expect(national.status).toBe(422);
+      const other = await call('POST', `/agents/${agentId}/test/phone`, headers, { to: '+966501234567' });
+      expect(other.body.code).toBe('DESTINATION_COUNTRY');
+      expect(retell.countOf('createPhoneCall')).toBe(before);
+
+      const open = await call('POST', `/agents/${agentId}/test/phone`, headers, { to: '+91 98765 43210' });
+      expect(open.status).toBe(201);
+      expect(open.body).toMatchObject({ from_number: number.e164, to_number: '+919876543210' });
+      expect(lastArgs<{ toNumber: string }>('createPhoneCall').toNumber).toBe('+919876543210');
+      const audit = await adminDb.auditLog.findFirstOrThrow({ where: { tenantId: ws.workspaceId, action: 'agent.test_phone_call' } });
+      expect(audit.metaJson).toMatchObject({ to_country: 'IN' });
+    } finally {
+      await adminDb.platformSetting.deleteMany({ where: { key: 'test_call_extra_countries' } });
+      await config.invalidateSettings();
+    }
+    const again = await call('POST', `/agents/${agentId}/test/phone`, headers, { to: '+919876543210' });
+    expect(again.body.code).toBe('DESTINATION_COUNTRY');
+  });
+
   it('shares the browser test’s roles, kill switch and workspace isolation', async () => {
     const ws = await paidWorkspace(app, 'cmp-roles', 'starter');
     const headers = await auth(ws.sub, ws.workspaceId);

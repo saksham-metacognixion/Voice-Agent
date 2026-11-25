@@ -124,7 +124,8 @@ export class TestCallService {
    *     workspace's. The draft is passed to the platform as an override, never bound to
    *     the number, which keeps running `latest_published` (§9.9);
    *   - a destination the customer could plausibly own (`checkTestDestination`): real, in
-   *     the number's or the workspace's country, not premium-rate, and not one of the
+   *     the number's or the workspace's country (or one staff added to the platform's
+   *     `test_call_extra_countries`), not premium-rate, and not one of the
    *     platform's own numbers — that would ring another agent, possibly someone else's.
    *
    * The call is billed by `call_ended` at the version's rate like any test call
@@ -153,7 +154,8 @@ export class TestCallService {
     if (!from?.e164) throw new AppError('NO_NUMBER', 'Your workspace has no live number to call from yet.');
 
     const countries = [...new Set([from.country, line.tenant.country].filter((c): c is string => Boolean(c)))];
-    const destination = checkTestDestination(body.to, countries);
+    const extraCountries = (await this.config.settings()).settings.test_call_extra_countries;
+    const destination = checkTestDestination(body.to, countries, extraCountries);
     if (!destination.ok) {
       const [code, message] =
         destination.reason === 'country'

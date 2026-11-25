@@ -1,4 +1,5 @@
 import type { PlatformSettingKey, PlatformSettings } from '@portal/schemas';
+import { testCallExtraCountries } from '../calls/call-my-phone';
 import { concurrencyAlertPct, platformConcurrencyLimit } from '../calls/concurrency-monitor';
 import { driftThresholdPct } from '../calls/reconcile';
 import { fxSettingsFromEnv } from './fx-settings';
@@ -20,6 +21,7 @@ const ENV_NAME: Record<PlatformSettingKey, string> = {
   fx_max_move_pct: 'FX_MAX_MOVE_PCT',
   cad_rounding_step_cents: 'CAD_ROUNDING_STEP_CENTS',
   cad_rounding_mode: 'CAD_ROUNDING_MODE',
+  test_call_extra_countries: 'TEST_CALL_EXTRA_COUNTRIES',
 };
 
 /**
@@ -50,6 +52,7 @@ export function resolveSettings(rows: ReadonlyMap<string, unknown>, env: NodeJS.
       fx_max_move_pct: pick('fx_max_move_pct', fx.fx_max_move_pct),
       cad_rounding_step_cents: pick('cad_rounding_step_cents', fx.cad_rounding_step_cents),
       cad_rounding_mode: pick('cad_rounding_mode', fx.cad_rounding_mode),
+      test_call_extra_countries: pick('test_call_extra_countries', testCallExtraCountries(env)),
     },
     source,
   };
