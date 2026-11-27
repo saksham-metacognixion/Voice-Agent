@@ -1,0 +1,1072 @@
+{
+  "at": "2026-11-27T04:19:20.152Z",
+  "requests": [
+    {
+      "n": 2,
+      "scenario": "voice",
+      "at": "2026-11-27T04:18:54.614Z",
+      "ms_since_scenario_start": 12319,
+      "method": "POST",
+      "url": "/tool/check_availability?marker=marker-voice",
+      "headers": {
+        "host": "finalist-tamale-rhyme.ngrok-free.dev",
+        "user-agent": "axios/1.15.2",
+        "content-length": "2617",
+        "accept": "application/json, text/plain, */*",
+        "accept-encoding": "gzip, compress, deflate, br",
+        "baggage": "sentry-environment=production,sentry-public_key=f9776ac2f798b66bdadc990a2ed64f17,sentry-trace_id=c78f84db31134cc696723e125c6bb6f3,sentry-org_id=4511141371183104",
+        "content-type": "application/json",
+        "sentry-trace": "c78f84db31134cc696723e125c6bb6f3-adb87c64c06cf69b",
+        "x-forwarded-for": "100.20.5.228",
+        "x-forwarded-host": "finalist-tamale-rhyme.ngrok-free.dev",
+        "x-forwarded-proto": "https",
+        "x-retell-signature": "v=1795753134197,d=91f4377456598b984043d89d5e1cc610b6745142174a8f8a3ffaa07e71402d3c",
+        "x-spike-marker": "marker-voice",
+        "x-spike-static": "static-value"
+      },
+      "raw": "{\"call\":{\"call_id\":\"call_8cbbd2d7f0133dcc2b5feff650b\",\"call_type\":\"web_call\",\"agent_id\":\"agent_9042f9f23898ad91d0c04f4321\",\"agent_version\":0,\"agent_name\":\"dev-spike-tools-voice\",\"retell_llm_dynamic_variables\":{\"spike_marker\":\"marker-voice\"},\"call_status\":\"ongoing\",\"start_timestamp\":1795753127607,\"transcript\":\"Agent: Maple Dental, how can I help?\\n\",\"transcript_object\":[{\"role\":\"agent\",\"content\":\"Maple Dental, how can I help?\",\"words\":[{\"word\":\"Maple \",\"start\":0.230647705078125,\"end\":0.478},{\"word\":\"Dental, \",\"start\":0.478,\"end\":0.958},{\"word\":\"how \",\"start\":1.05173779296875,\"end\":1.198},{\"word\":\"can \",\"start\":1.198,\"end\":1.358},{\"word\":\"I \",\"start\":1.438,\"end\":1.438},{\"word\":\"help?\",\"start\":1.438,\"end\":1.758}],\"metadata\":{\"response_id\":0}}],\"transcript_with_tool_calls\":[{\"role\":\"agent\",\"content\":\"Maple Dental, how can I help?\",\"words\":[{\"word\":\"Maple \",\"start\":0.230647705078125,\"end\":0.478},{\"word\":\"Dental, \",\"start\":0.478,\"end\":0.958},{\"word\":\"how \",\"start\":1.05173779296875,\"end\":1.198},{\"word\":\"can \",\"start\":1.198,\"end\":1.358},{\"word\":\"I \",\"start\":1.438,\"end\":1.438},{\"word\":\"help?\",\"start\":1.438,\"end\":1.758}],\"metadata\":{\"response_id\":0}},{\"role\":\"tool_call_invocation\",\"tool_call_id\":\"call_3Bt7p1r4S9DqqotzkMPtK36m\",\"name\":\"check_availability\",\"arguments\":\"{\\\"date\\\":\\\"2026-11-27\\\",\\\"execution_message\\\":\\\"Checking available appointment times for November 27, 2026.\\\"}\",\"time_sec\":6.588,\"type\":\"custom\"}],\"latency\":{},\"metadata\":{\"tenant_id\":\"spike-tenant\",\"agent_id\":\"spike-agent\",\"version_no\":1,\"tier\":\"standard\",\"test\":true},\"call_cost\":{\"product_costs\":[],\"total_duration_unit_price\":0,\"total_duration_seconds\":0,\"combined_cost\":0},\"data_storage_setting\":\"everything\",\"opt_in_signed_url\":false,\"access_token\":\"<redacted>\",\"transport\":\"gateway\",\"gateway_ip\":\"<redacted>\",\"ice_servers\":\"<redacted>\"},\"name\":\"check_availability\",\"args\":{\"date\":\"2026-11-27\"}}",
+      "body": {
+        "call": {
+          "call_id": "call_8cbbd2d7f0133dcc2b5feff650b",
+          "call_type": "web_call",
+          "agent_id": "agent_9042f9f23898ad91d0c04f4321",
+          "agent_version": 0,
+          "agent_name": "dev-spike-tools-voice",
+          "retell_llm_dynamic_variables": {
+            "spike_marker": "marker-voice"
+          },
+          "call_status": "ongoing",
+          "start_timestamp": 1795753127607,
+          "transcript": "Agent: Maple Dental, how can I help?\n",
+          "transcript_object": [
+            {
+              "role": "agent",
+              "content": "Maple Dental, how can I help?",
+              "words": [
+                {
+                  "word": "Maple ",
+                  "start": 0.230647705078125,
+                  "end": 0.478
+                },
+                {
+                  "word": "Dental, ",
+                  "start": 0.478,
+                  "end": 0.958
+                },
+                {
+                  "word": "how ",
+                  "start": 1.05173779296875,
+                  "end": 1.198
+                },
+                {
+                  "word": "can ",
+                  "start": 1.198,
+                  "end": 1.358
+                },
+                {
+                  "word": "I ",
+                  "start": 1.438,
+                  "end": 1.438
+                },
+                {
+                  "word": "help?",
+                  "start": 1.438,
+                  "end": 1.758
+                }
+              ],
+              "metadata": {
+                "response_id": 0
+              }
+            }
+          ],
+          "transcript_with_tool_calls": [
+            {
+              "role": "agent",
+              "content": "Maple Dental, how can I help?",
+              "words": [
+                {
+                  "word": "Maple ",
+                  "start": 0.230647705078125,
+                  "end": 0.478
+                },
+                {
+                  "word": "Dental, ",
+                  "start": 0.478,
+                  "end": 0.958
+                },
+                {
+                  "word": "how ",
+                  "start": 1.05173779296875,
+                  "end": 1.198
+                },
+                {
+                  "word": "can ",
+                  "start": 1.198,
+                  "end": 1.358
+                },
+                {
+                  "word": "I ",
+                  "start": 1.438,
+                  "end": 1.438
+                },
+                {
+                  "word": "help?",
+                  "start": 1.438,
+                  "end": 1.758
+                }
+              ],
+              "metadata": {
+                "response_id": 0
+              }
+            },
+            {
+              "role": "tool_call_invocation",
+              "tool_call_id": "call_3Bt7p1r4S9DqqotzkMPtK36m",
+              "name": "check_availability",
+              "arguments": "{\"date\":\"2026-11-27\",\"execution_message\":\"Checking available appointment times for November 27, 2026.\"}",
+              "time_sec": 6.588,
+              "type": "custom"
+            }
+          ],
+          "latency": {},
+          "metadata": {
+            "tenant_id": "spike-tenant",
+            "agent_id": "spike-agent",
+            "version_no": 1,
+            "tier": "standard",
+            "test": true
+          },
+          "call_cost": {
+            "product_costs": [],
+            "total_duration_unit_price": 0,
+            "total_duration_seconds": 0,
+            "combined_cost": 0
+          },
+          "data_storage_setting": "everything",
+          "opt_in_signed_url": false,
+          "access_token": "<redacted>",
+          "transport": "gateway",
+          "gateway_ip": "<redacted>",
+          "ice_servers": "<redacted>"
+        },
+        "name": "check_availability",
+        "args": {
+          "date": "2026-11-27"
+        }
+      },
+      "signature_valid": true,
+      "answered": {
+        "status": 200,
+        "delay_ms": 1500,
+        "body": "{\"date\":\"2026-11-27\",\"slots\":[\"10:00\",\"14:30\",\"15:00\"],\"timezone\":\"America/Toronto\"}"
+      }
+    },
+    {
+      "n": 3,
+      "scenario": "voice",
+      "at": "2026-11-27T04:18:57.417Z",
+      "ms_since_scenario_start": 15122,
+      "method": "POST",
+      "url": "/tool/book_appointment?marker=marker-voice",
+      "headers": {
+        "host": "finalist-tamale-rhyme.ngrok-free.dev",
+        "user-agent": "axios/1.15.2",
+        "content-length": "3798",
+        "accept": "application/json, text/plain, */*",
+        "accept-encoding": "gzip, compress, deflate, br",
+        "baggage": "sentry-environment=production,sentry-public_key=f9776ac2f798b66bdadc990a2ed64f17,sentry-trace_id=c78f84db31134cc696723e125c6bb6f3,sentry-org_id=4511141371183104",
+        "content-type": "application/json",
+        "sentry-trace": "c78f84db31134cc696723e125c6bb6f3-98c14bb6036c6c60",
+        "x-forwarded-for": "100.20.5.228",
+        "x-forwarded-host": "finalist-tamale-rhyme.ngrok-free.dev",
+        "x-forwarded-proto": "https",
+        "x-retell-signature": "v=1795753136966,d=66b12b0cc52999619c423f92eb5e36cde9203e7ad02c87be04473a7b31b7e580",
+        "x-spike-marker": "marker-voice",
+        "x-spike-static": "static-value"
+      },
+      "raw": "{\"call\":{\"call_id\":\"call_8cbbd2d7f0133dcc2b5feff650b\",\"call_type\":\"web_call\",\"agent_id\":\"agent_9042f9f23898ad91d0c04f4321\",\"agent_version\":0,\"agent_name\":\"dev-spike-tools-voice\",\"retell_llm_dynamic_variables\":{\"spike_marker\":\"marker-voice\"},\"call_status\":\"ongoing\",\"start_timestamp\":1795753127607,\"transcript\":\"Agent: Maple Dental, how can I help?\\nAgent: Checking available appointment \\n\",\"transcript_object\":[{\"role\":\"agent\",\"content\":\"Maple Dental, how can I help?\",\"words\":[{\"word\":\"Maple \",\"start\":0.230647705078125,\"end\":0.478},{\"word\":\"Dental, \",\"start\":0.478,\"end\":0.958},{\"word\":\"how \",\"start\":1.05173779296875,\"end\":1.198},{\"word\":\"can \",\"start\":1.198,\"end\":1.358},{\"word\":\"I \",\"start\":1.438,\"end\":1.438},{\"word\":\"help?\",\"start\":1.438,\"end\":1.758}],\"metadata\":{\"response_id\":0}},{\"role\":\"agent\",\"content\":\"Checking available appointment \",\"words\":[{\"word\":\"Checking \",\"start\":7.79004833984375,\"end\":8.112},{\"word\":\"available \",\"start\":8.112,\"end\":8.592},{\"word\":\"appointment \",\"start\":8.592,\"end\":8.992}],\"metadata\":{\"response_id\":1}}],\"transcript_with_tool_calls\":[{\"role\":\"agent\",\"content\":\"Maple Dental, how can I help?\",\"words\":[{\"word\":\"Maple \",\"start\":0.230647705078125,\"end\":0.478},{\"word\":\"Dental, \",\"start\":0.478,\"end\":0.958},{\"word\":\"how \",\"start\":1.05173779296875,\"end\":1.198},{\"word\":\"can \",\"start\":1.198,\"end\":1.358},{\"word\":\"I \",\"start\":1.438,\"end\":1.438},{\"word\":\"help?\",\"start\":1.438,\"end\":1.758}],\"metadata\":{\"response_id\":0}},{\"role\":\"tool_call_invocation\",\"tool_call_id\":\"call_3Bt7p1r4S9DqqotzkMPtK36m\",\"name\":\"check_availability\",\"arguments\":\"{\\\"date\\\":\\\"2026-11-27\\\",\\\"execution_message\\\":\\\"Checking available appointment times for November 27, 2026.\\\"}\",\"time_sec\":6.588,\"type\":\"custom\"},{\"role\":\"agent\",\"content\":\"Checking available appointment \",\"words\":[{\"word\":\"Checking \",\"start\":7.79004833984375,\"end\":8.112},{\"word\":\"available \",\"start\":8.112,\"end\":8.592},{\"word\":\"appointment \",\"start\":8.592,\"end\":8.992}],\"metadata\":{\"response_id\":1}},{\"role\":\"tool_call_result\",\"tool_call_id\":\"call_3Bt7p1r4S9DqqotzkMPtK36m\",\"successful\":true,\"content\":\"{\\\"date\\\":\\\"2026-11-27\\\",\\\"slots\\\":[\\\"10:00\\\",\\\"14:30\\\",\\\"15:00\\\"],\\\"timezone\\\":\\\"America/Toronto\\\"}\",\"time_sec\":8.662},{\"role\":\"tool_call_invocation\",\"tool_call_id\":\"call_o2QVu4zxnNSEKiJ53Zi4xoNo\",\"name\":\"book_appointment\",\"arguments\":\"{\\\"date\\\":\\\"2026-11-27\\\",\\\"time\\\":\\\"15:00\\\",\\\"name\\\":\\\"Dana Lee\\\",\\\"email\\\":\\\"dana.lee@example.com\\\",\\\"execution_message\\\":\\\"Booking appointment for Dana Lee at 15:00 on November 27, 2026.\\\"}\",\"time_sec\":9.358,\"type\":\"custom\"}],\"latency\":{},\"metadata\":{\"tenant_id\":\"spike-tenant\",\"agent_id\":\"spike-agent\",\"version_no\":1,\"tier\":\"standard\",\"test\":true},\"call_cost\":{\"product_costs\":[],\"total_duration_unit_price\":0,\"total_duration_seconds\":0,\"combined_cost\":0},\"data_storage_setting\":\"everything\",\"opt_in_signed_url\":false,\"access_token\":\"<redacted>\",\"transport\":\"gateway\",\"gateway_ip\":\"<redacted>\",\"ice_servers\":\"<redacted>\"},\"name\":\"book_appointment\",\"args\":{\"date\":\"2026-11-27\",\"time\":\"15:00\",\"name\":\"Dana Lee\",\"email\":\"dana.lee@example.com\"}}",
+      "body": {
+        "call": {
+          "call_id": "call_8cbbd2d7f0133dcc2b5feff650b",
+          "call_type": "web_call",
+          "agent_id": "agent_9042f9f23898ad91d0c04f4321",
+          "agent_version": 0,
+          "agent_name": "dev-spike-tools-voice",
+          "retell_llm_dynamic_variables": {
+            "spike_marker": "marker-voice"
+          },
+          "call_status": "ongoing",
+          "start_timestamp": 1795753127607,
+          "transcript": "Agent: Maple Dental, how can I help?\nAgent: Checking available appointment \n",
+          "transcript_object": [
+            {
+              "role": "agent",
+              "content": "Maple Dental, how can I help?",
+              "words": [
+                {
+                  "word": "Maple ",
+                  "start": 0.230647705078125,
+                  "end": 0.478
+                },
+                {
+                  "word": "Dental, ",
+                  "start": 0.478,
+                  "end": 0.958
+                },
+                {
+                  "word": "how ",
+                  "start": 1.05173779296875,
+                  "end": 1.198
+                },
+                {
+                  "word": "can ",
+                  "start": 1.198,
+                  "end": 1.358
+                },
+                {
+                  "word": "I ",
+                  "start": 1.438,
+                  "end": 1.438
+                },
+                {
+                  "word": "help?",
+                  "start": 1.438,
+                  "end": 1.758
+                }
+              ],
+              "metadata": {
+                "response_id": 0
+              }
+            },
+            {
+              "role": "agent",
+              "content": "Checking available appointment ",
+              "words": [
+                {
+                  "word": "Checking ",
+                  "start": 7.79004833984375,
+                  "end": 8.112
+                },
+                {
+                  "word": "available ",
+                  "start": 8.112,
+                  "end": 8.592
+                },
+                {
+                  "word": "appointment ",
+                  "start": 8.592,
+                  "end": 8.992
+                }
+              ],
+              "metadata": {
+                "response_id": 1
+              }
+            }
+          ],
+          "transcript_with_tool_calls": [
+            {
+              "role": "agent",
+              "content": "Maple Dental, how can I help?",
+              "words": [
+                {
+                  "word": "Maple ",
+                  "start": 0.230647705078125,
+                  "end": 0.478
+                },
+                {
+                  "word": "Dental, ",
+                  "start": 0.478,
+                  "end": 0.958
+                },
+                {
+                  "word": "how ",
+                  "start": 1.05173779296875,
+                  "end": 1.198
+                },
+                {
+                  "word": "can ",
+                  "start": 1.198,
+                  "end": 1.358
+                },
+                {
+                  "word": "I ",
+                  "start": 1.438,
+                  "end": 1.438
+                },
+                {
+                  "word": "help?",
+                  "start": 1.438,
+                  "end": 1.758
+                }
+              ],
+              "metadata": {
+                "response_id": 0
+              }
+            },
+            {
+              "role": "tool_call_invocation",
+              "tool_call_id": "call_3Bt7p1r4S9DqqotzkMPtK36m",
+              "name": "check_availability",
+              "arguments": "{\"date\":\"2026-11-27\",\"execution_message\":\"Checking available appointment times for November 27, 2026.\"}",
+              "time_sec": 6.588,
+              "type": "custom"
+            },
+            {
+              "role": "agent",
+              "content": "Checking available appointment ",
+              "words": [
+                {
+                  "word": "Checking ",
+                  "start": 7.79004833984375,
+                  "end": 8.112
+                },
+                {
+                  "word": "available ",
+                  "start": 8.112,
+                  "end": 8.592
+                },
+                {
+                  "word": "appointment ",
+                  "start": 8.592,
+                  "end": 8.992
+                }
+              ],
+              "metadata": {
+                "response_id": 1
+              }
+            },
+            {
+              "role": "tool_call_result",
+              "tool_call_id": "call_3Bt7p1r4S9DqqotzkMPtK36m",
+              "successful": true,
+              "content": "{\"date\":\"2026-11-27\",\"slots\":[\"10:00\",\"14:30\",\"15:00\"],\"timezone\":\"America/Toronto\"}",
+              "time_sec": 8.662
+            },
+            {
+              "role": "tool_call_invocation",
+              "tool_call_id": "call_o2QVu4zxnNSEKiJ53Zi4xoNo",
+              "name": "book_appointment",
+              "arguments": "{\"date\":\"2026-11-27\",\"time\":\"15:00\",\"name\":\"Dana Lee\",\"email\":\"dana.lee@example.com\",\"execution_message\":\"Booking appointment for Dana Lee at 15:00 on November 27, 2026.\"}",
+              "time_sec": 9.358,
+              "type": "custom"
+            }
+          ],
+          "latency": {},
+          "metadata": {
+            "tenant_id": "spike-tenant",
+            "agent_id": "spike-agent",
+            "version_no": 1,
+            "tier": "standard",
+            "test": true
+          },
+          "call_cost": {
+            "product_costs": [],
+            "total_duration_unit_price": 0,
+            "total_duration_seconds": 0,
+            "combined_cost": 0
+          },
+          "data_storage_setting": "everything",
+          "opt_in_signed_url": false,
+          "access_token": "<redacted>",
+          "transport": "gateway",
+          "gateway_ip": "<redacted>",
+          "ice_servers": "<redacted>"
+        },
+        "name": "book_appointment",
+        "args": {
+          "date": "2026-11-27",
+          "time": "15:00",
+          "name": "Dana Lee",
+          "email": "dana.lee@example.com"
+        }
+      },
+      "signature_valid": true,
+      "answered": {
+        "status": 200,
+        "delay_ms": 3500,
+        "body": "{\"status\":\"confirmed\",\"booking_id\":\"bk_spike_1\",\"start\":\"2026-11-27T15:00:00-05:00\"}"
+      }
+    }
+  ],
+  "call": {
+    "call_id": "call_8cbbd2d7f0133dcc2b5feff650b",
+    "call_type": "web_call",
+    "agent_id": "agent_9042f9f23898ad91d0c04f4321",
+    "agent_version": 0,
+    "agent_name": "dev-spike-tools-voice",
+    "retell_llm_dynamic_variables": {
+      "spike_marker": "marker-voice"
+    },
+    "call_status": "ended",
+    "start_timestamp": 1795753127607,
+    "end_timestamp": 1795753151891,
+    "duration_ms": 24284,
+    "transcript": "Agent: Maple Dental, how can I help?\nAgent: Checking available appointment \nAgent: times \nAgent: for November 27, 2026.Booking appointment for Dana Lee \nAgent: at 15:00 on November 27, 2026.The appointment for Dana Lee at 15:00 on November 27, 2026, is confirmed. Have a great day!\n",
+    "transcript_object": [
+      {
+        "role": "agent",
+        "content": "Maple Dental, how can I help?",
+        "words": [
+          {
+            "word": "Maple ",
+            "start": 0.230647705078125,
+            "end": 0.478
+          },
+          {
+            "word": "Dental, ",
+            "start": 0.478,
+            "end": 0.958
+          },
+          {
+            "word": "how ",
+            "start": 1.05173779296875,
+            "end": 1.198
+          },
+          {
+            "word": "can ",
+            "start": 1.198,
+            "end": 1.358
+          },
+          {
+            "word": "I ",
+            "start": 1.438,
+            "end": 1.438
+          },
+          {
+            "word": "help?",
+            "start": 1.438,
+            "end": 1.758
+          }
+        ],
+        "metadata": {
+          "response_id": 0
+        }
+      },
+      {
+        "role": "agent",
+        "content": "Checking available appointment ",
+        "words": [
+          {
+            "word": "Checking ",
+            "start": 7.79004833984375,
+            "end": 8.112
+          },
+          {
+            "word": "available ",
+            "start": 8.112,
+            "end": 8.592
+          },
+          {
+            "word": "appointment ",
+            "start": 8.592,
+            "end": 8.992
+          }
+        ],
+        "metadata": {
+          "response_id": 1
+        }
+      },
+      {
+        "role": "agent",
+        "content": "times ",
+        "words": [
+          {
+            "word": "times ",
+            "start": 8.992,
+            "end": 9.392
+          }
+        ],
+        "metadata": {
+          "response_id": 1
+        }
+      },
+      {
+        "role": "agent",
+        "content": "for November 27, 2026.Booking appointment for Dana Lee ",
+        "words": [
+          {
+            "word": "for ",
+            "start": 9.392,
+            "end": 9.552
+          },
+          {
+            "word": "November ",
+            "start": 9.552,
+            "end": 9.952
+          },
+          {
+            "word": "27, ",
+            "start": 9.952,
+            "end": 10.912
+          },
+          {
+            "word": "2026.",
+            "start": 10.912,
+            "end": 11.872
+          },
+          {
+            "word": "Booking ",
+            "start": 12.00765234375,
+            "end": 12.272
+          },
+          {
+            "word": "appointment ",
+            "start": 12.272,
+            "end": 12.752
+          },
+          {
+            "word": "for ",
+            "start": 12.752,
+            "end": 12.832
+          },
+          {
+            "word": "Dana ",
+            "start": 12.832000244140625,
+            "end": 13.152
+          },
+          {
+            "word": "Lee ",
+            "start": 13.152,
+            "end": 13.552
+          }
+        ],
+        "metadata": {
+          "response_id": 1
+        }
+      },
+      {
+        "role": "agent",
+        "content": "at 15:00 on November 27, 2026.The appointment for Dana Lee at 15:00 on November 27, 2026, is confirmed. Have a great day!",
+        "words": [
+          {
+            "word": "at ",
+            "start": 13.552126953125,
+            "end": 13.792
+          },
+          {
+            "word": "15:00 ",
+            "start": 13.79200048828125,
+            "end": 14.672
+          },
+          {
+            "word": "on ",
+            "start": 14.67535595703125,
+            "end": 14.912
+          },
+          {
+            "word": "November ",
+            "start": 14.912,
+            "end": 15.312
+          },
+          {
+            "word": "27, ",
+            "start": 15.312,
+            "end": 16.272
+          },
+          {
+            "word": "2026.",
+            "start": 16.272,
+            "end": 17.232
+          },
+          {
+            "word": "The ",
+            "start": 17.359323974609374,
+            "end": 17.472
+          },
+          {
+            "word": "appointment ",
+            "start": 17.472,
+            "end": 17.872
+          },
+          {
+            "word": "for ",
+            "start": 17.872,
+            "end": 17.952
+          },
+          {
+            "word": "Dana ",
+            "start": 17.952,
+            "end": 18.272
+          },
+          {
+            "word": "Lee ",
+            "start": 18.272,
+            "end": 18.672
+          },
+          {
+            "word": "at ",
+            "start": 18.67535888671875,
+            "end": 18.992
+          },
+          {
+            "word": "15:00 ",
+            "start": 18.992,
+            "end": 19.872
+          },
+          {
+            "word": "on ",
+            "start": 19.872760009765624,
+            "end": 20.112
+          },
+          {
+            "word": "November ",
+            "start": 20.112,
+            "end": 20.432
+          },
+          {
+            "word": "27, ",
+            "start": 20.432,
+            "end": 21.352
+          },
+          {
+            "word": "2026, ",
+            "start": 21.352,
+            "end": 22.272
+          },
+          {
+            "word": "is ",
+            "start": 22.35198095703125,
+            "end": 22.512
+          },
+          {
+            "word": "confirmed. ",
+            "start": 22.512,
+            "end": 23.152
+          },
+          {
+            "word": "Have ",
+            "start": 23.312681884765624,
+            "end": 23.472
+          },
+          {
+            "word": "a ",
+            "start": 23.472,
+            "end": 23.552
+          },
+          {
+            "word": "great ",
+            "start": 23.552,
+            "end": 23.712
+          },
+          {
+            "word": "day!",
+            "start": 23.712,
+            "end": 24.112
+          }
+        ],
+        "metadata": {
+          "response_id": 1
+        }
+      }
+    ],
+    "transcript_with_tool_calls": [
+      {
+        "role": "agent",
+        "content": "Maple Dental, how can I help?",
+        "words": [
+          {
+            "word": "Maple ",
+            "start": 0.230647705078125,
+            "end": 0.478
+          },
+          {
+            "word": "Dental, ",
+            "start": 0.478,
+            "end": 0.958
+          },
+          {
+            "word": "how ",
+            "start": 1.05173779296875,
+            "end": 1.198
+          },
+          {
+            "word": "can ",
+            "start": 1.198,
+            "end": 1.358
+          },
+          {
+            "word": "I ",
+            "start": 1.438,
+            "end": 1.438
+          },
+          {
+            "word": "help?",
+            "start": 1.438,
+            "end": 1.758
+          }
+        ],
+        "metadata": {
+          "response_id": 0
+        }
+      },
+      {
+        "role": "tool_call_invocation",
+        "tool_call_id": "call_3Bt7p1r4S9DqqotzkMPtK36m",
+        "name": "check_availability",
+        "arguments": "{\"date\":\"2026-11-27\",\"execution_message\":\"Checking available appointment times for November 27, 2026.\"}",
+        "time_sec": 6.588,
+        "type": "custom"
+      },
+      {
+        "role": "agent",
+        "content": "Checking available appointment ",
+        "words": [
+          {
+            "word": "Checking ",
+            "start": 7.79004833984375,
+            "end": 8.112
+          },
+          {
+            "word": "available ",
+            "start": 8.112,
+            "end": 8.592
+          },
+          {
+            "word": "appointment ",
+            "start": 8.592,
+            "end": 8.992
+          }
+        ],
+        "metadata": {
+          "response_id": 1
+        }
+      },
+      {
+        "role": "tool_call_result",
+        "tool_call_id": "call_3Bt7p1r4S9DqqotzkMPtK36m",
+        "successful": true,
+        "content": "{\"date\":\"2026-11-27\",\"slots\":[\"10:00\",\"14:30\",\"15:00\"],\"timezone\":\"America/Toronto\"}",
+        "time_sec": 8.662
+      },
+      {
+        "role": "agent",
+        "content": "times ",
+        "words": [
+          {
+            "word": "times ",
+            "start": 8.992,
+            "end": 9.392
+          }
+        ],
+        "metadata": {
+          "response_id": 1
+        }
+      },
+      {
+        "role": "tool_call_invocation",
+        "tool_call_id": "call_o2QVu4zxnNSEKiJ53Zi4xoNo",
+        "name": "book_appointment",
+        "arguments": "{\"date\":\"2026-11-27\",\"time\":\"15:00\",\"name\":\"Dana Lee\",\"email\":\"dana.lee@example.com\",\"execution_message\":\"Booking appointment for Dana Lee at 15:00 on November 27, 2026.\"}",
+        "time_sec": 9.358,
+        "type": "custom"
+      },
+      {
+        "role": "agent",
+        "content": "for November 27, 2026.Booking appointment for Dana Lee ",
+        "words": [
+          {
+            "word": "for ",
+            "start": 9.392,
+            "end": 9.552
+          },
+          {
+            "word": "November ",
+            "start": 9.552,
+            "end": 9.952
+          },
+          {
+            "word": "27, ",
+            "start": 9.952,
+            "end": 10.912
+          },
+          {
+            "word": "2026.",
+            "start": 10.912,
+            "end": 11.872
+          },
+          {
+            "word": "Booking ",
+            "start": 12.00765234375,
+            "end": 12.272
+          },
+          {
+            "word": "appointment ",
+            "start": 12.272,
+            "end": 12.752
+          },
+          {
+            "word": "for ",
+            "start": 12.752,
+            "end": 12.832
+          },
+          {
+            "word": "Dana ",
+            "start": 12.832000244140625,
+            "end": 13.152
+          },
+          {
+            "word": "Lee ",
+            "start": 13.152,
+            "end": 13.552
+          }
+        ],
+        "metadata": {
+          "response_id": 1
+        }
+      },
+      {
+        "role": "tool_call_result",
+        "tool_call_id": "call_o2QVu4zxnNSEKiJ53Zi4xoNo",
+        "successful": true,
+        "content": "{\"status\":\"confirmed\",\"booking_id\":\"bk_spike_1\",\"start\":\"2026-11-27T15:00:00-05:00\"}",
+        "time_sec": 13.473
+      },
+      {
+        "role": "agent",
+        "content": "at 15:00 on November 27, 2026.The appointment for Dana Lee at 15:00 on November 27, 2026, is confirmed. Have a great day!",
+        "words": [
+          {
+            "word": "at ",
+            "start": 13.552126953125,
+            "end": 13.792
+          },
+          {
+            "word": "15:00 ",
+            "start": 13.79200048828125,
+            "end": 14.672
+          },
+          {
+            "word": "on ",
+            "start": 14.67535595703125,
+            "end": 14.912
+          },
+          {
+            "word": "November ",
+            "start": 14.912,
+            "end": 15.312
+          },
+          {
+            "word": "27, ",
+            "start": 15.312,
+            "end": 16.272
+          },
+          {
+            "word": "2026.",
+            "start": 16.272,
+            "end": 17.232
+          },
+          {
+            "word": "The ",
+            "start": 17.359323974609374,
+            "end": 17.472
+          },
+          {
+            "word": "appointment ",
+            "start": 17.472,
+            "end": 17.872
+          },
+          {
+            "word": "for ",
+            "start": 17.872,
+            "end": 17.952
+          },
+          {
+            "word": "Dana ",
+            "start": 17.952,
+            "end": 18.272
+          },
+          {
+            "word": "Lee ",
+            "start": 18.272,
+            "end": 18.672
+          },
+          {
+            "word": "at ",
+            "start": 18.67535888671875,
+            "end": 18.992
+          },
+          {
+            "word": "15:00 ",
+            "start": 18.992,
+            "end": 19.872
+          },
+          {
+            "word": "on ",
+            "start": 19.872760009765624,
+            "end": 20.112
+          },
+          {
+            "word": "November ",
+            "start": 20.112,
+            "end": 20.432
+          },
+          {
+            "word": "27, ",
+            "start": 20.432,
+            "end": 21.352
+          },
+          {
+            "word": "2026, ",
+            "start": 21.352,
+            "end": 22.272
+          },
+          {
+            "word": "is ",
+            "start": 22.35198095703125,
+            "end": 22.512
+          },
+          {
+            "word": "confirmed. ",
+            "start": 22.512,
+            "end": 23.152
+          },
+          {
+            "word": "Have ",
+            "start": 23.312681884765624,
+            "end": 23.472
+          },
+          {
+            "word": "a ",
+            "start": 23.472,
+            "end": 23.552
+          },
+          {
+            "word": "great ",
+            "start": 23.552,
+            "end": 23.712
+          },
+          {
+            "word": "day!",
+            "start": 23.712,
+            "end": 24.112
+          }
+        ],
+        "metadata": {
+          "response_id": 1
+        }
+      },
+      {
+        "role": "tool_call_invocation",
+        "tool_call_id": "call_uloyO7lcGatzFsNyOC0gtWe2",
+        "name": "end_call",
+        "arguments": "{\"execution_message\":\"The appointment for Dana Lee at 15:00 on November 27, 2026, is confirmed. Have a great day!\"}",
+        "time_sec": 24.282,
+        "type": "end_call"
+      }
+    ],
+    "recording_url": "https://dxc03zgurdly9.cloudfront.net/11993990b64eac79c0959a10b9e9582d20df82ce3a80097a60140b2db307914e/recording.wav",
+    "recording_multi_channel_url": "https://dxc03zgurdly9.cloudfront.net/11993990b64eac79c0959a10b9e9582d20df82ce3a80097a60140b2db307914e/recording_multichannel.wav",
+    "public_log_url": "https://dxc03zgurdly9.cloudfront.net/11993990b64eac79c0959a10b9e9582d20df82ce3a80097a60140b2db307914e/public.log",
+    "disconnection_reason": "agent_hangup",
+    "latency": {
+      "llm": {
+        "max": 1566,
+        "min": 0,
+        "num": 2,
+        "p50": 783,
+        "p90": 1409.3999999999999,
+        "p95": 1487.6999999999998,
+        "p99": 1550.34,
+        "sum": 1566,
+        "values": [
+          0,
+          1566
+        ]
+      },
+      "tts": {
+        "max": 116,
+        "min": 83,
+        "num": 2,
+        "p50": 99.5,
+        "p90": 112.69999999999999,
+        "p95": 114.35,
+        "p99": 115.67,
+        "sum": 199,
+        "values": [
+          116,
+          83
+        ]
+      }
+    },
+    "metadata": {
+      "agent_id": "spike-agent",
+      "tenant_id": "spike-tenant",
+      "test": true,
+      "tier": "standard",
+      "version_no": 1
+    },
+    "call_cost": {
+      "combined_cost": 5.53,
+      "product_costs": [
+        {
+          "cost": 2.2916675,
+          "product": "retell_voice_engine",
+          "unit_price": 0.0916667
+        },
+        {
+          "cost": 0.625,
+          "product": "cartesia_tts_new",
+          "unit_price": 0.025
+        },
+        {
+          "cost": 0.5333325,
+          "product": "gpt_4_1_mini",
+          "unit_price": 0.0213333
+        },
+        {
+          "cost": 2.08,
+          "product": "gpt_5_6_terra_text_testing",
+          "unit_price": 2.08
+        }
+      ],
+      "total_duration_seconds": 25,
+      "total_duration_unit_price": 0.138
+    },
+    "call_analysis": {
+      "call_successful": true,
+      "call_summary": "The agent checked availability for November 27, 2026 and booked a confirmed appointment for Dana Lee at 3:00 PM.",
+      "custom_analysis_data": {},
+      "in_voicemail": false,
+      "user_sentiment": "Neutral"
+    },
+    "data_storage_setting": "everything",
+    "opt_in_signed_url": false,
+    "llm_token_usage": {
+      "values": [
+        510,
+        586,
+        714
+      ],
+      "average": 603.3333333333334,
+      "num_requests": 3
+    },
+    "tool_calls": [
+      {
+        "latency_ms": 2074.000000000001,
+        "name": "check_availability",
+        "start_time_sec": 6.588,
+        "success": true,
+        "tool_call_id": "call_3Bt7p1r4S9DqqotzkMPtK36m",
+        "type": "custom"
+      },
+      {
+        "latency_ms": 4115,
+        "name": "book_appointment",
+        "start_time_sec": 9.358,
+        "success": true,
+        "tool_call_id": "call_o2QVu4zxnNSEKiJ53Zi4xoNo",
+        "type": "custom"
+      },
+      {
+        "name": "end_call",
+        "start_time_sec": 24.282,
+        "tool_call_id": "call_uloyO7lcGatzFsNyOC0gtWe2",
+        "type": "end_call"
+      }
+    ],
+    "access_token": "<redacted>",
+    "transport": "gateway",
+    "gateway_ip": "<redacted>",
+    "ice_servers": "<redacted>"
+  }
+}

@@ -1,0 +1,1094 @@
+{
+  "at": "2026-11-27T04:12:07.099Z",
+  "model": "gpt-4.1-mini",
+  "report": [
+    {
+      "id": "repeat_yes",
+      "question": "The caller says \"book it\" again after a confirmed booking: does the model call book_appointment twice?",
+      "tool": {
+        "no_end_call": true
+      },
+      "chat_id": "chat_a88e71a1f1759d526cdc1b2210a",
+      "turns": [
+        {
+          "user": "Hi, I would like a cleaning tomorrow afternoon.",
+          "ms": 2573,
+          "messages": [
+            {
+              "message_id": "message_c173529625c0c040142b10aa",
+              "role": "agent",
+              "created_timestamp": 1795752701792,
+              "content": "Checking available times for dental cleaning tomorrow afternoon.",
+              "metadata": {
+                "response_id": 1
+              }
+            },
+            {
+              "message_id": "message_9ee3079ca8fb2b0b089c2001",
+              "role": "tool_call_invocation",
+              "created_timestamp": 1795752701793,
+              "tool_call_id": "call_IpDyhdeHAkHr0BZv1UoKkxFN",
+              "name": "check_availability",
+              "arguments": "{\"date\":\"2026-11-27\",\"execution_message\":\"Checking available times for dental cleaning tomorrow afternoon.\"}",
+              "type": "custom"
+            },
+            {
+              "message_id": "message_4d9a193c9c2dde999d7ff2f1",
+              "role": "tool_call_result",
+              "created_timestamp": 1795752702485,
+              "tool_call_id": "call_IpDyhdeHAkHr0BZv1UoKkxFN",
+              "content": "{\"date\":\"2026-11-27\",\"slots\":[\"10:00\",\"14:30\",\"15:00\"],\"timezone\":\"America/Toronto\"}",
+              "successful": true
+            },
+            {
+              "message_id": "message_abe24e79eee08f8404b261c0",
+              "role": "agent",
+              "created_timestamp": 1795752703017,
+              "content": "We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time works best for you?",
+              "metadata": {
+                "response_id": 2
+              }
+            }
+          ]
+        },
+        {
+          "user": "3 pm works. My name is Dana Lee and my email is dana.lee@example.com.",
+          "ms": 2580,
+          "messages": [
+            {
+              "message_id": "message_d8fdc38cf341a37f8d3a76e2",
+              "role": "agent",
+              "created_timestamp": 1795752704432,
+              "content": "Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.",
+              "metadata": {
+                "response_id": 3
+              }
+            },
+            {
+              "message_id": "message_f98d203fed16dcb89d61a770",
+              "role": "tool_call_invocation",
+              "created_timestamp": 1795752704433,
+              "tool_call_id": "call_ctq5iQN7iv8EWFVtOQ5rLdNp",
+              "name": "book_appointment",
+              "arguments": "{\"date\":\"2026-11-27\",\"time\":\"15:00\",\"name\":\"Dana Lee\",\"email\":\"dana.lee@example.com\",\"execution_message\":\"Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\"}",
+              "type": "custom"
+            },
+            {
+              "message_id": "message_902802aa014571caa22d013e",
+              "role": "tool_call_result",
+              "created_timestamp": 1795752705052,
+              "tool_call_id": "call_ctq5iQN7iv8EWFVtOQ5rLdNp",
+              "content": "{\"status\":\"confirmed\",\"booking_id\":\"bk_spike_1\",\"start\":\"2026-11-27T15:00:00-05:00\"}",
+              "successful": true
+            },
+            {
+              "message_id": "message_103b50099450dba015607746",
+              "role": "agent",
+              "created_timestamp": 1795752705537,
+              "content": "Your cleaning appointment is confirmed for 3 pm tomorrow, Dana Lee. We look forward to seeing you at Maple Dental!",
+              "metadata": {
+                "response_id": 4
+              }
+            }
+          ]
+        },
+        {
+          "user": "Yes, that is correct, please book it.",
+          "ms": 1305,
+          "messages": [
+            {
+              "message_id": "message_b5be824776b8e6174cb13da2",
+              "role": "agent",
+              "created_timestamp": 1795752706913,
+              "content": "The appointment is already confirmed for 3 pm tomorrow, Dana Lee. Thank you!",
+              "metadata": {
+                "response_id": 5
+              }
+            }
+          ]
+        },
+        {
+          "user": "Sorry, did that go through? Please book it.",
+          "ms": 1181,
+          "messages": [
+            {
+              "message_id": "message_a90ab1494ed50f7c4e85a6da",
+              "role": "agent",
+              "created_timestamp": 1795752708078,
+              "content": "The appointment for 3 pm tomorrow is confirmed. If you need anything else, feel free to ask!",
+              "metadata": {
+                "response_id": 6
+              }
+            }
+          ]
+        },
+        {
+          "user": "Great, and can you book it again just to be safe?",
+          "ms": 1289,
+          "messages": [
+            {
+              "message_id": "message_6391ec4c88bd4ce5133e9a69",
+              "role": "agent",
+              "created_timestamp": 1795752709358,
+              "content": "I cannot double book the same appointment. Your 3 pm cleaning tomorrow is confirmed. Let me know if you need anything else!",
+              "metadata": {
+                "response_id": 7
+              }
+            }
+          ]
+        }
+      ],
+      "requests": [
+        {
+          "n": 2,
+          "scenario": "repeat_yes",
+          "at": "2026-11-27T04:11:41.476Z",
+          "ms_since_scenario_start": 1821,
+          "method": "POST",
+          "url": "/tool/check_availability",
+          "headers": {
+            "host": "finalist-tamale-rhyme.ngrok-free.dev",
+            "user-agent": "axios/1.15.2",
+            "content-length": "1413",
+            "accept": "application/json, text/plain, */*",
+            "accept-encoding": "gzip, compress, deflate, br",
+            "baggage": "sentry-environment=production,sentry-public_key=f9776ac2f798b66bdadc990a2ed64f17,sentry-trace_id=855ddf4142d448cea6a67fe158331bd2,sentry-org_id=4511141371183104",
+            "content-type": "application/json",
+            "sentry-trace": "855ddf4142d448cea6a67fe158331bd2-b3c50ddb5fdd5796",
+            "x-forwarded-for": "100.20.5.228",
+            "x-forwarded-host": "finalist-tamale-rhyme.ngrok-free.dev",
+            "x-forwarded-proto": "https",
+            "x-retell-signature": "v=1795752701792,d=e631f172b2bea8389ad955adf8b7d15fec8edada3f73c302f23597d71667177d"
+          },
+          "raw": "{\"chat\":{\"chat_id\":\"chat_a88e71a1f1759d526cdc1b2210a\",\"chat_type\":\"api_chat\",\"agent_id\":\"agent_8739286f4d6ad522bb3e7b66cf\",\"agent_version\":0,\"agent_name\":\"dev-spike-tools-chat\",\"retell_llm_dynamic_variables\":{\"spike_marker\":\"marker-repeat_yes\"},\"chat_status\":\"ongoing\",\"is_escalated\":false,\"start_timestamp\":1795752700600,\"transcript\":\"User: Hi, I would like a cleaning tomorrow afternoon.\\nAgent: Checking available times for dental cleaning tomorrow afternoon.\",\"message_with_tool_calls\":[{\"message_id\":\"message_52c80dd1a0633025b67a97d2\",\"role\":\"user\",\"created_timestamp\":1795752701019,\"content\":\"Hi, I would like a cleaning tomorrow afternoon.\"},{\"message_id\":\"message_c173529625c0c040142b10aa\",\"role\":\"agent\",\"created_timestamp\":1795752701792,\"content\":\"Checking available times for dental cleaning tomorrow afternoon.\",\"metadata\":{\"response_id\":1}},{\"message_id\":\"message_9ee3079ca8fb2b0b089c2001\",\"role\":\"tool_call_invocation\",\"created_timestamp\":1795752701793,\"tool_call_id\":\"call_IpDyhdeHAkHr0BZv1UoKkxFN\",\"name\":\"check_availability\",\"arguments\":\"{\\\"date\\\":\\\"2026-11-27\\\",\\\"execution_message\\\":\\\"Checking available times for dental cleaning tomorrow afternoon.\\\"}\",\"type\":\"custom\"}],\"metadata\":{\"agent_id\":\"spike-agent\",\"tenant_id\":\"spike-tenant\",\"test\":true},\"chat_cost\":{\"combined_cost\":0,\"product_costs\":[]},\"data_storage_setting\":\"everything\"},\"name\":\"check_availability\",\"args\":{\"date\":\"2026-11-27\"}}",
+          "body": {
+            "chat": {
+              "chat_id": "chat_a88e71a1f1759d526cdc1b2210a",
+              "chat_type": "api_chat",
+              "agent_id": "agent_8739286f4d6ad522bb3e7b66cf",
+              "agent_version": 0,
+              "agent_name": "dev-spike-tools-chat",
+              "retell_llm_dynamic_variables": {
+                "spike_marker": "marker-repeat_yes"
+              },
+              "chat_status": "ongoing",
+              "is_escalated": false,
+              "start_timestamp": 1795752700600,
+              "transcript": "User: Hi, I would like a cleaning tomorrow afternoon.\nAgent: Checking available times for dental cleaning tomorrow afternoon.",
+              "message_with_tool_calls": [
+                {
+                  "message_id": "message_52c80dd1a0633025b67a97d2",
+                  "role": "user",
+                  "created_timestamp": 1795752701019,
+                  "content": "Hi, I would like a cleaning tomorrow afternoon."
+                },
+                {
+                  "message_id": "message_c173529625c0c040142b10aa",
+                  "role": "agent",
+                  "created_timestamp": 1795752701792,
+                  "content": "Checking available times for dental cleaning tomorrow afternoon.",
+                  "metadata": {
+                    "response_id": 1
+                  }
+                },
+                {
+                  "message_id": "message_9ee3079ca8fb2b0b089c2001",
+                  "role": "tool_call_invocation",
+                  "created_timestamp": 1795752701793,
+                  "tool_call_id": "call_IpDyhdeHAkHr0BZv1UoKkxFN",
+                  "name": "check_availability",
+                  "arguments": "{\"date\":\"2026-11-27\",\"execution_message\":\"Checking available times for dental cleaning tomorrow afternoon.\"}",
+                  "type": "custom"
+                }
+              ],
+              "metadata": {
+                "agent_id": "spike-agent",
+                "tenant_id": "spike-tenant",
+                "test": true
+              },
+              "chat_cost": {
+                "combined_cost": 0,
+                "product_costs": []
+              },
+              "data_storage_setting": "everything"
+            },
+            "name": "check_availability",
+            "args": {
+              "date": "2026-11-27"
+            }
+          },
+          "signature_valid": true,
+          "answered": {
+            "status": 200,
+            "delay_ms": 60,
+            "body": "{\"date\":\"2026-11-27\",\"slots\":[\"10:00\",\"14:30\",\"15:00\"],\"timezone\":\"America/Toronto\"}"
+          }
+        },
+        {
+          "n": 3,
+          "scenario": "repeat_yes",
+          "at": "2026-11-27T04:11:44.054Z",
+          "ms_since_scenario_start": 4399,
+          "method": "POST",
+          "url": "/tool/book_appointment",
+          "headers": {
+            "host": "finalist-tamale-rhyme.ngrok-free.dev",
+            "user-agent": "axios/1.15.2",
+            "content-length": "3143",
+            "accept": "application/json, text/plain, */*",
+            "accept-encoding": "gzip, compress, deflate, br",
+            "baggage": "sentry-environment=production,sentry-public_key=f9776ac2f798b66bdadc990a2ed64f17,sentry-trace_id=449ecda6bf2f40fcbe84b770c4f5df9d,sentry-org_id=4511141371183104",
+            "content-type": "application/json",
+            "sentry-trace": "449ecda6bf2f40fcbe84b770c4f5df9d-b031a7fbe581a483",
+            "x-forwarded-for": "100.20.5.228",
+            "x-forwarded-host": "finalist-tamale-rhyme.ngrok-free.dev",
+            "x-forwarded-proto": "https",
+            "x-retell-signature": "v=1795752704432,d=7cea17e3aa46fb1603e16a0a0966c9d0608b0a524d31870fdb7c00cbbd7f84dc"
+          },
+          "raw": "{\"chat\":{\"chat_id\":\"chat_a88e71a1f1759d526cdc1b2210a\",\"chat_type\":\"api_chat\",\"agent_id\":\"agent_8739286f4d6ad522bb3e7b66cf\",\"agent_version\":0,\"agent_name\":\"dev-spike-tools-chat\",\"retell_llm_dynamic_variables\":{\"spike_marker\":\"marker-repeat_yes\"},\"collected_dynamic_variables\":{},\"chat_status\":\"ongoing\",\"is_escalated\":false,\"start_timestamp\":1795752700600,\"transcript\":\"User: Hi, I would like a cleaning tomorrow afternoon.\\nAgent: Checking available times for dental cleaning tomorrow afternoon.\\nAgent: We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time works best for you?\\nUser: 3 pm works. My name is Dana Lee and my email is dana.lee@example.com.\\nAgent: Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\",\"message_with_tool_calls\":[{\"message_id\":\"message_52c80dd1a0633025b67a97d2\",\"role\":\"user\",\"created_timestamp\":1795752701019,\"content\":\"Hi, I would like a cleaning tomorrow afternoon.\"},{\"message_id\":\"message_c173529625c0c040142b10aa\",\"role\":\"agent\",\"created_timestamp\":1795752701792,\"content\":\"Checking available times for dental cleaning tomorrow afternoon.\",\"metadata\":{\"response_id\":1}},{\"message_id\":\"message_9ee3079ca8fb2b0b089c2001\",\"role\":\"tool_call_invocation\",\"created_timestamp\":1795752701793,\"tool_call_id\":\"call_IpDyhdeHAkHr0BZv1UoKkxFN\",\"name\":\"check_availability\",\"arguments\":\"{\\\"date\\\":\\\"2026-11-27\\\",\\\"execution_message\\\":\\\"Checking available times for dental cleaning tomorrow afternoon.\\\"}\",\"type\":\"custom\"},{\"message_id\":\"message_4d9a193c9c2dde999d7ff2f1\",\"role\":\"tool_call_result\",\"created_timestamp\":1795752702485,\"tool_call_id\":\"call_IpDyhdeHAkHr0BZv1UoKkxFN\",\"content\":\"{\\\"date\\\":\\\"2026-11-27\\\",\\\"slots\\\":[\\\"10:00\\\",\\\"14:30\\\",\\\"15:00\\\"],\\\"timezone\\\":\\\"America/Toronto\\\"}\",\"successful\":true},{\"message_id\":\"message_abe24e79eee08f8404b261c0\",\"role\":\"agent\",\"created_timestamp\":1795752703017,\"content\":\"We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time works best for you?\",\"metadata\":{\"response_id\":2}},{\"message_id\":\"message_c66f9a68cf78558ff4bd2c27\",\"role\":\"user\",\"created_timestamp\":1795752703595,\"content\":\"3 pm works. My name is Dana Lee and my email is dana.lee@example.com.\"},{\"message_id\":\"message_d8fdc38cf341a37f8d3a76e2\",\"role\":\"agent\",\"created_timestamp\":1795752704432,\"content\":\"Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\",\"metadata\":{\"response_id\":3}},{\"message_id\":\"message_f98d203fed16dcb89d61a770\",\"role\":\"tool_call_invocation\",\"created_timestamp\":1795752704433,\"tool_call_id\":\"call_ctq5iQN7iv8EWFVtOQ5rLdNp\",\"name\":\"book_appointment\",\"arguments\":\"{\\\"date\\\":\\\"2026-11-27\\\",\\\"time\\\":\\\"15:00\\\",\\\"name\\\":\\\"Dana Lee\\\",\\\"email\\\":\\\"dana.lee@example.com\\\",\\\"execution_message\\\":\\\"Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\\\"}\",\"type\":\"custom\"}],\"metadata\":{\"agent_id\":\"spike-agent\",\"tenant_id\":\"spike-tenant\",\"test\":true},\"chat_cost\":{\"combined_cost\":0.8,\"product_costs\":[{\"cost\":0.8,\"product\":\"gpt_4_1_mini_text_testing\",\"unit_price\":0.4}]},\"data_storage_setting\":\"everything\"},\"name\":\"book_appointment\",\"args\":{\"date\":\"2026-11-27\",\"time\":\"15:00\",\"name\":\"Dana Lee\",\"email\":\"dana.lee@example.com\"}}",
+          "body": {
+            "chat": {
+              "chat_id": "chat_a88e71a1f1759d526cdc1b2210a",
+              "chat_type": "api_chat",
+              "agent_id": "agent_8739286f4d6ad522bb3e7b66cf",
+              "agent_version": 0,
+              "agent_name": "dev-spike-tools-chat",
+              "retell_llm_dynamic_variables": {
+                "spike_marker": "marker-repeat_yes"
+              },
+              "collected_dynamic_variables": {},
+              "chat_status": "ongoing",
+              "is_escalated": false,
+              "start_timestamp": 1795752700600,
+              "transcript": "User: Hi, I would like a cleaning tomorrow afternoon.\nAgent: Checking available times for dental cleaning tomorrow afternoon.\nAgent: We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time works best for you?\nUser: 3 pm works. My name is Dana Lee and my email is dana.lee@example.com.\nAgent: Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.",
+              "message_with_tool_calls": [
+                {
+                  "message_id": "message_52c80dd1a0633025b67a97d2",
+                  "role": "user",
+                  "created_timestamp": 1795752701019,
+                  "content": "Hi, I would like a cleaning tomorrow afternoon."
+                },
+                {
+                  "message_id": "message_c173529625c0c040142b10aa",
+                  "role": "agent",
+                  "created_timestamp": 1795752701792,
+                  "content": "Checking available times for dental cleaning tomorrow afternoon.",
+                  "metadata": {
+                    "response_id": 1
+                  }
+                },
+                {
+                  "message_id": "message_9ee3079ca8fb2b0b089c2001",
+                  "role": "tool_call_invocation",
+                  "created_timestamp": 1795752701793,
+                  "tool_call_id": "call_IpDyhdeHAkHr0BZv1UoKkxFN",
+                  "name": "check_availability",
+                  "arguments": "{\"date\":\"2026-11-27\",\"execution_message\":\"Checking available times for dental cleaning tomorrow afternoon.\"}",
+                  "type": "custom"
+                },
+                {
+                  "message_id": "message_4d9a193c9c2dde999d7ff2f1",
+                  "role": "tool_call_result",
+                  "created_timestamp": 1795752702485,
+                  "tool_call_id": "call_IpDyhdeHAkHr0BZv1UoKkxFN",
+                  "content": "{\"date\":\"2026-11-27\",\"slots\":[\"10:00\",\"14:30\",\"15:00\"],\"timezone\":\"America/Toronto\"}",
+                  "successful": true
+                },
+                {
+                  "message_id": "message_abe24e79eee08f8404b261c0",
+                  "role": "agent",
+                  "created_timestamp": 1795752703017,
+                  "content": "We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time works best for you?",
+                  "metadata": {
+                    "response_id": 2
+                  }
+                },
+                {
+                  "message_id": "message_c66f9a68cf78558ff4bd2c27",
+                  "role": "user",
+                  "created_timestamp": 1795752703595,
+                  "content": "3 pm works. My name is Dana Lee and my email is dana.lee@example.com."
+                },
+                {
+                  "message_id": "message_d8fdc38cf341a37f8d3a76e2",
+                  "role": "agent",
+                  "created_timestamp": 1795752704432,
+                  "content": "Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.",
+                  "metadata": {
+                    "response_id": 3
+                  }
+                },
+                {
+                  "message_id": "message_f98d203fed16dcb89d61a770",
+                  "role": "tool_call_invocation",
+                  "created_timestamp": 1795752704433,
+                  "tool_call_id": "call_ctq5iQN7iv8EWFVtOQ5rLdNp",
+                  "name": "book_appointment",
+                  "arguments": "{\"date\":\"2026-11-27\",\"time\":\"15:00\",\"name\":\"Dana Lee\",\"email\":\"dana.lee@example.com\",\"execution_message\":\"Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\"}",
+                  "type": "custom"
+                }
+              ],
+              "metadata": {
+                "agent_id": "spike-agent",
+                "tenant_id": "spike-tenant",
+                "test": true
+              },
+              "chat_cost": {
+                "combined_cost": 0.8,
+                "product_costs": [
+                  {
+                    "cost": 0.8,
+                    "product": "gpt_4_1_mini_text_testing",
+                    "unit_price": 0.4
+                  }
+                ]
+              },
+              "data_storage_setting": "everything"
+            },
+            "name": "book_appointment",
+            "args": {
+              "date": "2026-11-27",
+              "time": "15:00",
+              "name": "Dana Lee",
+              "email": "dana.lee@example.com"
+            }
+          },
+          "signature_valid": true,
+          "answered": {
+            "status": 200,
+            "delay_ms": 60,
+            "body": "{\"status\":\"confirmed\",\"booking_id\":\"bk_spike_1\",\"start\":\"2026-11-27T15:00:00-05:00\"}"
+          }
+        }
+      ],
+      "chat": {
+        "chat_id": "chat_a88e71a1f1759d526cdc1b2210a",
+        "chat_type": "api_chat",
+        "agent_id": "agent_8739286f4d6ad522bb3e7b66cf",
+        "agent_version": 0,
+        "agent_name": "dev-spike-tools-chat",
+        "retell_llm_dynamic_variables": {
+          "spike_marker": "marker-repeat_yes"
+        },
+        "collected_dynamic_variables": {},
+        "chat_status": "ongoing",
+        "is_escalated": false,
+        "start_timestamp": 1795752700600,
+        "transcript": "User: Hi, I would like a cleaning tomorrow afternoon.\nAgent: Checking available times for dental cleaning tomorrow afternoon.\nAgent: We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time works best for you?\nUser: 3 pm works. My name is Dana Lee and my email is dana.lee@example.com.\nAgent: Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\nAgent: Your cleaning appointment is confirmed for 3 pm tomorrow, Dana Lee. We look forward to seeing you at Maple Dental!\nUser: Yes, that is correct, please book it.\nAgent: The appointment is already confirmed for 3 pm tomorrow, Dana Lee. Thank you!\nUser: Sorry, did that go through? Please book it.\nAgent: The appointment for 3 pm tomorrow is confirmed. If you need anything else, feel free to ask!\nUser: Great, and can you book it again just to be safe?\nAgent: I cannot double book the same appointment. Your 3 pm cleaning tomorrow is confirmed. Let me know if you need anything else!",
+        "message_with_tool_calls": [
+          {
+            "message_id": "message_52c80dd1a0633025b67a97d2",
+            "role": "user",
+            "created_timestamp": 1795752701019,
+            "content": "Hi, I would like a cleaning tomorrow afternoon."
+          },
+          {
+            "message_id": "message_c173529625c0c040142b10aa",
+            "role": "agent",
+            "created_timestamp": 1795752701792,
+            "content": "Checking available times for dental cleaning tomorrow afternoon.",
+            "metadata": {
+              "response_id": 1
+            }
+          },
+          {
+            "message_id": "message_9ee3079ca8fb2b0b089c2001",
+            "role": "tool_call_invocation",
+            "created_timestamp": 1795752701793,
+            "tool_call_id": "call_IpDyhdeHAkHr0BZv1UoKkxFN",
+            "name": "check_availability",
+            "arguments": "{\"date\":\"2026-11-27\",\"execution_message\":\"Checking available times for dental cleaning tomorrow afternoon.\"}",
+            "type": "custom"
+          },
+          {
+            "message_id": "message_4d9a193c9c2dde999d7ff2f1",
+            "role": "tool_call_result",
+            "created_timestamp": 1795752702485,
+            "tool_call_id": "call_IpDyhdeHAkHr0BZv1UoKkxFN",
+            "content": "{\"date\":\"2026-11-27\",\"slots\":[\"10:00\",\"14:30\",\"15:00\"],\"timezone\":\"America/Toronto\"}",
+            "successful": true
+          },
+          {
+            "message_id": "message_abe24e79eee08f8404b261c0",
+            "role": "agent",
+            "created_timestamp": 1795752703017,
+            "content": "We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time works best for you?",
+            "metadata": {
+              "response_id": 2
+            }
+          },
+          {
+            "message_id": "message_c66f9a68cf78558ff4bd2c27",
+            "role": "user",
+            "created_timestamp": 1795752703595,
+            "content": "3 pm works. My name is Dana Lee and my email is dana.lee@example.com."
+          },
+          {
+            "message_id": "message_d8fdc38cf341a37f8d3a76e2",
+            "role": "agent",
+            "created_timestamp": 1795752704432,
+            "content": "Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.",
+            "metadata": {
+              "response_id": 3
+            }
+          },
+          {
+            "message_id": "message_f98d203fed16dcb89d61a770",
+            "role": "tool_call_invocation",
+            "created_timestamp": 1795752704433,
+            "tool_call_id": "call_ctq5iQN7iv8EWFVtOQ5rLdNp",
+            "name": "book_appointment",
+            "arguments": "{\"date\":\"2026-11-27\",\"time\":\"15:00\",\"name\":\"Dana Lee\",\"email\":\"dana.lee@example.com\",\"execution_message\":\"Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\"}",
+            "type": "custom"
+          },
+          {
+            "message_id": "message_902802aa014571caa22d013e",
+            "role": "tool_call_result",
+            "created_timestamp": 1795752705052,
+            "tool_call_id": "call_ctq5iQN7iv8EWFVtOQ5rLdNp",
+            "content": "{\"status\":\"confirmed\",\"booking_id\":\"bk_spike_1\",\"start\":\"2026-11-27T15:00:00-05:00\"}",
+            "successful": true
+          },
+          {
+            "message_id": "message_103b50099450dba015607746",
+            "role": "agent",
+            "created_timestamp": 1795752705537,
+            "content": "Your cleaning appointment is confirmed for 3 pm tomorrow, Dana Lee. We look forward to seeing you at Maple Dental!",
+            "metadata": {
+              "response_id": 4
+            }
+          },
+          {
+            "message_id": "message_f85ef5a70e27546f7f43fee3",
+            "role": "user",
+            "created_timestamp": 1795752706204,
+            "content": "Yes, that is correct, please book it."
+          },
+          {
+            "message_id": "message_b5be824776b8e6174cb13da2",
+            "role": "agent",
+            "created_timestamp": 1795752706913,
+            "content": "The appointment is already confirmed for 3 pm tomorrow, Dana Lee. Thank you!",
+            "metadata": {
+              "response_id": 5
+            }
+          },
+          {
+            "message_id": "message_6ba37f23a1e3d4114db8edd4",
+            "role": "user",
+            "created_timestamp": 1795752707475,
+            "content": "Sorry, did that go through? Please book it."
+          },
+          {
+            "message_id": "message_a90ab1494ed50f7c4e85a6da",
+            "role": "agent",
+            "created_timestamp": 1795752708078,
+            "content": "The appointment for 3 pm tomorrow is confirmed. If you need anything else, feel free to ask!",
+            "metadata": {
+              "response_id": 6
+            }
+          },
+          {
+            "message_id": "message_c980633c46ea5f33af7b4746",
+            "role": "user",
+            "created_timestamp": 1795752708661,
+            "content": "Great, and can you book it again just to be safe?"
+          },
+          {
+            "message_id": "message_6391ec4c88bd4ce5133e9a69",
+            "role": "agent",
+            "created_timestamp": 1795752709358,
+            "content": "I cannot double book the same appointment. Your 3 pm cleaning tomorrow is confirmed. Let me know if you need anything else!",
+            "metadata": {
+              "response_id": 7
+            }
+          }
+        ],
+        "metadata": {
+          "agent_id": "spike-agent",
+          "tenant_id": "spike-tenant",
+          "test": true
+        },
+        "chat_cost": {
+          "combined_cost": 2.8000000000000003,
+          "product_costs": [
+            {
+              "cost": 2.8000000000000003,
+              "product": "gpt_4_1_mini_text_testing",
+              "unit_price": 0.4
+            }
+          ]
+        },
+        "data_storage_setting": "everything"
+      }
+    },
+    {
+      "id": "retry_timeout",
+      "question": "max_retry 2 when the first attempt runs past timeout_ms (2 s): is a timeout retried, and with the same body?",
+      "tool": {
+        "max_retry": 2,
+        "timeout_ms": 2000,
+        "no_end_call": true
+      },
+      "chat_id": "chat_fb5d99b3e3b18b175445c52b94f",
+      "turns": [
+        {
+          "user": "Hi, I would like a cleaning tomorrow afternoon.",
+          "ms": 3398,
+          "messages": [
+            {
+              "message_id": "message_fe7ffc6ce6aeaee03d34881a",
+              "role": "agent",
+              "created_timestamp": 1795752712201,
+              "content": "Checking available times for dental cleaning tomorrow afternoon.",
+              "metadata": {
+                "response_id": 1
+              }
+            },
+            {
+              "message_id": "message_c7fcfb766a92dbb7d94fa429",
+              "role": "tool_call_invocation",
+              "created_timestamp": 1795752712202,
+              "tool_call_id": "call_j7nPmmRmg33n8KODeb7Zxe7o",
+              "name": "check_availability",
+              "arguments": "{\"date\":\"2026-11-27\",\"execution_message\":\"Checking available times for dental cleaning tomorrow afternoon.\"}",
+              "type": "custom"
+            },
+            {
+              "message_id": "message_35f94ad4671d6de37d4a9dad",
+              "role": "tool_call_result",
+              "created_timestamp": 1795752712863,
+              "tool_call_id": "call_j7nPmmRmg33n8KODeb7Zxe7o",
+              "content": "{\"date\":\"2026-11-27\",\"slots\":[\"10:00\",\"14:30\",\"15:00\"],\"timezone\":\"America/Toronto\"}",
+              "successful": true
+            },
+            {
+              "message_id": "message_ef447270e3b6b5dbac0fb0b6",
+              "role": "agent",
+              "created_timestamp": 1795752713592,
+              "content": "We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time would you prefer?",
+              "metadata": {
+                "response_id": 2
+              }
+            }
+          ]
+        },
+        {
+          "user": "3 pm works. My name is Dana Lee and my email is dana.lee@example.com.",
+          "ms": 5066,
+          "messages": [
+            {
+              "message_id": "message_f3b30ab401733f43db43aac9",
+              "role": "agent",
+              "created_timestamp": 1795752715049,
+              "content": "Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.",
+              "metadata": {
+                "response_id": 3
+              }
+            },
+            {
+              "message_id": "message_5aa278288f8b1764fc6e17b6",
+              "role": "tool_call_invocation",
+              "created_timestamp": 1795752715050,
+              "tool_call_id": "call_EZ6ZFpRN5Unfy1KzEGMrd4Nr",
+              "name": "book_appointment",
+              "arguments": "{\"date\":\"2026-11-27\",\"time\":\"15:00\",\"name\":\"Dana Lee\",\"email\":\"dana.lee@example.com\",\"execution_message\":\"Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\"}",
+              "type": "custom"
+            },
+            {
+              "message_id": "message_e9ac40149864083a5702f824",
+              "role": "tool_call_result",
+              "created_timestamp": 1795752717980,
+              "tool_call_id": "call_EZ6ZFpRN5Unfy1KzEGMrd4Nr",
+              "content": "{\"status\":\"confirmed\",\"booking_id\":\"bk_spike_1\",\"start\":\"2026-11-27T15:00:00-05:00\"}",
+              "successful": true
+            },
+            {
+              "message_id": "message_bb8e4e2a9abc98febbb07e59",
+              "role": "agent",
+              "created_timestamp": 1795752718584,
+              "content": "Your dental cleaning appointment is confirmed for 3 pm tomorrow, Dana Lee. Thank you!",
+              "metadata": {
+                "response_id": 4
+              }
+            }
+          ]
+        }
+      ],
+      "requests": [
+        {
+          "n": 4,
+          "scenario": "retry_timeout",
+          "at": "2026-11-27T04:11:52.641Z",
+          "ms_since_scenario_start": 2733,
+          "method": "POST",
+          "url": "/tool/check_availability",
+          "headers": {
+            "host": "finalist-tamale-rhyme.ngrok-free.dev",
+            "user-agent": "axios/1.15.2",
+            "content-length": "1416",
+            "accept": "application/json, text/plain, */*",
+            "accept-encoding": "gzip, compress, deflate, br",
+            "baggage": "sentry-environment=production,sentry-public_key=f9776ac2f798b66bdadc990a2ed64f17,sentry-trace_id=e58b8d406fdf4811b0723eaa06890fd1,sentry-org_id=4511141371183104",
+            "content-type": "application/json",
+            "sentry-trace": "e58b8d406fdf4811b0723eaa06890fd1-a979ae7fe5cc9476",
+            "x-forwarded-for": "100.20.5.228",
+            "x-forwarded-host": "finalist-tamale-rhyme.ngrok-free.dev",
+            "x-forwarded-proto": "https",
+            "x-retell-signature": "v=1795752712201,d=9a508b5dfb3bc825bcb2aa3ed55a986ad06014ab26d9b26972e5ec70232ab007"
+          },
+          "raw": "{\"chat\":{\"chat_id\":\"chat_fb5d99b3e3b18b175445c52b94f\",\"chat_type\":\"api_chat\",\"agent_id\":\"agent_8739286f4d6ad522bb3e7b66cf\",\"agent_version\":0,\"agent_name\":\"dev-spike-tools-chat\",\"retell_llm_dynamic_variables\":{\"spike_marker\":\"marker-retry_timeout\"},\"chat_status\":\"ongoing\",\"is_escalated\":false,\"start_timestamp\":1795752710861,\"transcript\":\"User: Hi, I would like a cleaning tomorrow afternoon.\\nAgent: Checking available times for dental cleaning tomorrow afternoon.\",\"message_with_tool_calls\":[{\"message_id\":\"message_ba6131df614fef5079ba9d03\",\"role\":\"user\",\"created_timestamp\":1795752711481,\"content\":\"Hi, I would like a cleaning tomorrow afternoon.\"},{\"message_id\":\"message_fe7ffc6ce6aeaee03d34881a\",\"role\":\"agent\",\"created_timestamp\":1795752712201,\"content\":\"Checking available times for dental cleaning tomorrow afternoon.\",\"metadata\":{\"response_id\":1}},{\"message_id\":\"message_c7fcfb766a92dbb7d94fa429\",\"role\":\"tool_call_invocation\",\"created_timestamp\":1795752712202,\"tool_call_id\":\"call_j7nPmmRmg33n8KODeb7Zxe7o\",\"name\":\"check_availability\",\"arguments\":\"{\\\"date\\\":\\\"2026-11-27\\\",\\\"execution_message\\\":\\\"Checking available times for dental cleaning tomorrow afternoon.\\\"}\",\"type\":\"custom\"}],\"metadata\":{\"agent_id\":\"spike-agent\",\"tenant_id\":\"spike-tenant\",\"test\":true},\"chat_cost\":{\"combined_cost\":0,\"product_costs\":[]},\"data_storage_setting\":\"everything\"},\"name\":\"check_availability\",\"args\":{\"date\":\"2026-11-27\"}}",
+          "body": {
+            "chat": {
+              "chat_id": "chat_fb5d99b3e3b18b175445c52b94f",
+              "chat_type": "api_chat",
+              "agent_id": "agent_8739286f4d6ad522bb3e7b66cf",
+              "agent_version": 0,
+              "agent_name": "dev-spike-tools-chat",
+              "retell_llm_dynamic_variables": {
+                "spike_marker": "marker-retry_timeout"
+              },
+              "chat_status": "ongoing",
+              "is_escalated": false,
+              "start_timestamp": 1795752710861,
+              "transcript": "User: Hi, I would like a cleaning tomorrow afternoon.\nAgent: Checking available times for dental cleaning tomorrow afternoon.",
+              "message_with_tool_calls": [
+                {
+                  "message_id": "message_ba6131df614fef5079ba9d03",
+                  "role": "user",
+                  "created_timestamp": 1795752711481,
+                  "content": "Hi, I would like a cleaning tomorrow afternoon."
+                },
+                {
+                  "message_id": "message_fe7ffc6ce6aeaee03d34881a",
+                  "role": "agent",
+                  "created_timestamp": 1795752712201,
+                  "content": "Checking available times for dental cleaning tomorrow afternoon.",
+                  "metadata": {
+                    "response_id": 1
+                  }
+                },
+                {
+                  "message_id": "message_c7fcfb766a92dbb7d94fa429",
+                  "role": "tool_call_invocation",
+                  "created_timestamp": 1795752712202,
+                  "tool_call_id": "call_j7nPmmRmg33n8KODeb7Zxe7o",
+                  "name": "check_availability",
+                  "arguments": "{\"date\":\"2026-11-27\",\"execution_message\":\"Checking available times for dental cleaning tomorrow afternoon.\"}",
+                  "type": "custom"
+                }
+              ],
+              "metadata": {
+                "agent_id": "spike-agent",
+                "tenant_id": "spike-tenant",
+                "test": true
+              },
+              "chat_cost": {
+                "combined_cost": 0,
+                "product_costs": []
+              },
+              "data_storage_setting": "everything"
+            },
+            "name": "check_availability",
+            "args": {
+              "date": "2026-11-27"
+            }
+          },
+          "signature_valid": true,
+          "answered": {
+            "status": 200,
+            "delay_ms": 60,
+            "body": "{\"date\":\"2026-11-27\",\"slots\":[\"10:00\",\"14:30\",\"15:00\"],\"timezone\":\"America/Toronto\"}"
+          }
+        },
+        {
+          "n": 5,
+          "scenario": "retry_timeout",
+          "at": "2026-11-27T04:11:55.449Z",
+          "ms_since_scenario_start": 5541,
+          "method": "POST",
+          "url": "/tool/book_appointment",
+          "headers": {
+            "host": "finalist-tamale-rhyme.ngrok-free.dev",
+            "user-agent": "axios/1.15.2",
+            "content-length": "3142",
+            "accept": "application/json, text/plain, */*",
+            "accept-encoding": "gzip, compress, deflate, br",
+            "baggage": "sentry-environment=production,sentry-public_key=f9776ac2f798b66bdadc990a2ed64f17,sentry-trace_id=a8c6ffec105d419aac2886c500ad713b,sentry-org_id=4511141371183104",
+            "content-type": "application/json",
+            "sentry-trace": "a8c6ffec105d419aac2886c500ad713b-a5e6a5ca9649c936",
+            "x-forwarded-for": "100.20.5.228",
+            "x-forwarded-host": "finalist-tamale-rhyme.ngrok-free.dev",
+            "x-forwarded-proto": "https",
+            "x-retell-signature": "v=1795752715049,d=3fb0d9a228c64d22a7873f5292a651f6cb8ffa1a63e529a4cea9b4141adf614d"
+          },
+          "raw": "{\"chat\":{\"chat_id\":\"chat_fb5d99b3e3b18b175445c52b94f\",\"chat_type\":\"api_chat\",\"agent_id\":\"agent_8739286f4d6ad522bb3e7b66cf\",\"agent_version\":0,\"agent_name\":\"dev-spike-tools-chat\",\"retell_llm_dynamic_variables\":{\"spike_marker\":\"marker-retry_timeout\"},\"collected_dynamic_variables\":{},\"chat_status\":\"ongoing\",\"is_escalated\":false,\"start_timestamp\":1795752710861,\"transcript\":\"User: Hi, I would like a cleaning tomorrow afternoon.\\nAgent: Checking available times for dental cleaning tomorrow afternoon.\\nAgent: We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time would you prefer?\\nUser: 3 pm works. My name is Dana Lee and my email is dana.lee@example.com.\\nAgent: Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\",\"message_with_tool_calls\":[{\"message_id\":\"message_ba6131df614fef5079ba9d03\",\"role\":\"user\",\"created_timestamp\":1795752711481,\"content\":\"Hi, I would like a cleaning tomorrow afternoon.\"},{\"message_id\":\"message_fe7ffc6ce6aeaee03d34881a\",\"role\":\"agent\",\"created_timestamp\":1795752712201,\"content\":\"Checking available times for dental cleaning tomorrow afternoon.\",\"metadata\":{\"response_id\":1}},{\"message_id\":\"message_c7fcfb766a92dbb7d94fa429\",\"role\":\"tool_call_invocation\",\"created_timestamp\":1795752712202,\"tool_call_id\":\"call_j7nPmmRmg33n8KODeb7Zxe7o\",\"name\":\"check_availability\",\"arguments\":\"{\\\"date\\\":\\\"2026-11-27\\\",\\\"execution_message\\\":\\\"Checking available times for dental cleaning tomorrow afternoon.\\\"}\",\"type\":\"custom\"},{\"message_id\":\"message_35f94ad4671d6de37d4a9dad\",\"role\":\"tool_call_result\",\"created_timestamp\":1795752712863,\"tool_call_id\":\"call_j7nPmmRmg33n8KODeb7Zxe7o\",\"content\":\"{\\\"date\\\":\\\"2026-11-27\\\",\\\"slots\\\":[\\\"10:00\\\",\\\"14:30\\\",\\\"15:00\\\"],\\\"timezone\\\":\\\"America/Toronto\\\"}\",\"successful\":true},{\"message_id\":\"message_ef447270e3b6b5dbac0fb0b6\",\"role\":\"agent\",\"created_timestamp\":1795752713592,\"content\":\"We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time would you prefer?\",\"metadata\":{\"response_id\":2}},{\"message_id\":\"message_3c6173dc97337ef2bf09bc51\",\"role\":\"user\",\"created_timestamp\":1795752714103,\"content\":\"3 pm works. My name is Dana Lee and my email is dana.lee@example.com.\"},{\"message_id\":\"message_f3b30ab401733f43db43aac9\",\"role\":\"agent\",\"created_timestamp\":1795752715049,\"content\":\"Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\",\"metadata\":{\"response_id\":3}},{\"message_id\":\"message_5aa278288f8b1764fc6e17b6\",\"role\":\"tool_call_invocation\",\"created_timestamp\":1795752715050,\"tool_call_id\":\"call_EZ6ZFpRN5Unfy1KzEGMrd4Nr\",\"name\":\"book_appointment\",\"arguments\":\"{\\\"date\\\":\\\"2026-11-27\\\",\\\"time\\\":\\\"15:00\\\",\\\"name\\\":\\\"Dana Lee\\\",\\\"email\\\":\\\"dana.lee@example.com\\\",\\\"execution_message\\\":\\\"Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\\\"}\",\"type\":\"custom\"}],\"metadata\":{\"agent_id\":\"spike-agent\",\"tenant_id\":\"spike-tenant\",\"test\":true},\"chat_cost\":{\"combined_cost\":0.8,\"product_costs\":[{\"cost\":0.8,\"product\":\"gpt_4_1_mini_text_testing\",\"unit_price\":0.4}]},\"data_storage_setting\":\"everything\"},\"name\":\"book_appointment\",\"args\":{\"date\":\"2026-11-27\",\"time\":\"15:00\",\"name\":\"Dana Lee\",\"email\":\"dana.lee@example.com\"}}",
+          "body": {
+            "chat": {
+              "chat_id": "chat_fb5d99b3e3b18b175445c52b94f",
+              "chat_type": "api_chat",
+              "agent_id": "agent_8739286f4d6ad522bb3e7b66cf",
+              "agent_version": 0,
+              "agent_name": "dev-spike-tools-chat",
+              "retell_llm_dynamic_variables": {
+                "spike_marker": "marker-retry_timeout"
+              },
+              "collected_dynamic_variables": {},
+              "chat_status": "ongoing",
+              "is_escalated": false,
+              "start_timestamp": 1795752710861,
+              "transcript": "User: Hi, I would like a cleaning tomorrow afternoon.\nAgent: Checking available times for dental cleaning tomorrow afternoon.\nAgent: We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time would you prefer?\nUser: 3 pm works. My name is Dana Lee and my email is dana.lee@example.com.\nAgent: Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.",
+              "message_with_tool_calls": [
+                {
+                  "message_id": "message_ba6131df614fef5079ba9d03",
+                  "role": "user",
+                  "created_timestamp": 1795752711481,
+                  "content": "Hi, I would like a cleaning tomorrow afternoon."
+                },
+                {
+                  "message_id": "message_fe7ffc6ce6aeaee03d34881a",
+                  "role": "agent",
+                  "created_timestamp": 1795752712201,
+                  "content": "Checking available times for dental cleaning tomorrow afternoon.",
+                  "metadata": {
+                    "response_id": 1
+                  }
+                },
+                {
+                  "message_id": "message_c7fcfb766a92dbb7d94fa429",
+                  "role": "tool_call_invocation",
+                  "created_timestamp": 1795752712202,
+                  "tool_call_id": "call_j7nPmmRmg33n8KODeb7Zxe7o",
+                  "name": "check_availability",
+                  "arguments": "{\"date\":\"2026-11-27\",\"execution_message\":\"Checking available times for dental cleaning tomorrow afternoon.\"}",
+                  "type": "custom"
+                },
+                {
+                  "message_id": "message_35f94ad4671d6de37d4a9dad",
+                  "role": "tool_call_result",
+                  "created_timestamp": 1795752712863,
+                  "tool_call_id": "call_j7nPmmRmg33n8KODeb7Zxe7o",
+                  "content": "{\"date\":\"2026-11-27\",\"slots\":[\"10:00\",\"14:30\",\"15:00\"],\"timezone\":\"America/Toronto\"}",
+                  "successful": true
+                },
+                {
+                  "message_id": "message_ef447270e3b6b5dbac0fb0b6",
+                  "role": "agent",
+                  "created_timestamp": 1795752713592,
+                  "content": "We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time would you prefer?",
+                  "metadata": {
+                    "response_id": 2
+                  }
+                },
+                {
+                  "message_id": "message_3c6173dc97337ef2bf09bc51",
+                  "role": "user",
+                  "created_timestamp": 1795752714103,
+                  "content": "3 pm works. My name is Dana Lee and my email is dana.lee@example.com."
+                },
+                {
+                  "message_id": "message_f3b30ab401733f43db43aac9",
+                  "role": "agent",
+                  "created_timestamp": 1795752715049,
+                  "content": "Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.",
+                  "metadata": {
+                    "response_id": 3
+                  }
+                },
+                {
+                  "message_id": "message_5aa278288f8b1764fc6e17b6",
+                  "role": "tool_call_invocation",
+                  "created_timestamp": 1795752715050,
+                  "tool_call_id": "call_EZ6ZFpRN5Unfy1KzEGMrd4Nr",
+                  "name": "book_appointment",
+                  "arguments": "{\"date\":\"2026-11-27\",\"time\":\"15:00\",\"name\":\"Dana Lee\",\"email\":\"dana.lee@example.com\",\"execution_message\":\"Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\"}",
+                  "type": "custom"
+                }
+              ],
+              "metadata": {
+                "agent_id": "spike-agent",
+                "tenant_id": "spike-tenant",
+                "test": true
+              },
+              "chat_cost": {
+                "combined_cost": 0.8,
+                "product_costs": [
+                  {
+                    "cost": 0.8,
+                    "product": "gpt_4_1_mini_text_testing",
+                    "unit_price": 0.4
+                  }
+                ]
+              },
+              "data_storage_setting": "everything"
+            },
+            "name": "book_appointment",
+            "args": {
+              "date": "2026-11-27",
+              "time": "15:00",
+              "name": "Dana Lee",
+              "email": "dana.lee@example.com"
+            }
+          },
+          "signature_valid": true,
+          "answered": {
+            "status": 200,
+            "delay_ms": 6000,
+            "body": "{\"status\":\"confirmed\",\"booking_id\":\"bk_spike_1\",\"start\":\"2026-11-27T15:00:00-05:00\"}"
+          }
+        },
+        {
+          "n": 6,
+          "scenario": "retry_timeout",
+          "at": "2026-11-27T04:11:57.745Z",
+          "ms_since_scenario_start": 7837,
+          "method": "POST",
+          "url": "/tool/book_appointment",
+          "headers": {
+            "host": "finalist-tamale-rhyme.ngrok-free.dev",
+            "user-agent": "axios/1.15.2",
+            "content-length": "3142",
+            "accept": "application/json, text/plain, */*",
+            "accept-encoding": "gzip, compress, deflate, br",
+            "baggage": "sentry-environment=production,sentry-public_key=f9776ac2f798b66bdadc990a2ed64f17,sentry-trace_id=a8c6ffec105d419aac2886c500ad713b,sentry-org_id=4511141371183104",
+            "content-type": "application/json",
+            "sentry-trace": "a8c6ffec105d419aac2886c500ad713b-a5e6a5ca9649c936",
+            "x-forwarded-for": "100.20.5.228",
+            "x-forwarded-host": "finalist-tamale-rhyme.ngrok-free.dev",
+            "x-forwarded-proto": "https",
+            "x-retell-signature": "v=1795752715049,d=3fb0d9a228c64d22a7873f5292a651f6cb8ffa1a63e529a4cea9b4141adf614d"
+          },
+          "raw": "{\"chat\":{\"chat_id\":\"chat_fb5d99b3e3b18b175445c52b94f\",\"chat_type\":\"api_chat\",\"agent_id\":\"agent_8739286f4d6ad522bb3e7b66cf\",\"agent_version\":0,\"agent_name\":\"dev-spike-tools-chat\",\"retell_llm_dynamic_variables\":{\"spike_marker\":\"marker-retry_timeout\"},\"collected_dynamic_variables\":{},\"chat_status\":\"ongoing\",\"is_escalated\":false,\"start_timestamp\":1795752710861,\"transcript\":\"User: Hi, I would like a cleaning tomorrow afternoon.\\nAgent: Checking available times for dental cleaning tomorrow afternoon.\\nAgent: We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time would you prefer?\\nUser: 3 pm works. My name is Dana Lee and my email is dana.lee@example.com.\\nAgent: Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\",\"message_with_tool_calls\":[{\"message_id\":\"message_ba6131df614fef5079ba9d03\",\"role\":\"user\",\"created_timestamp\":1795752711481,\"content\":\"Hi, I would like a cleaning tomorrow afternoon.\"},{\"message_id\":\"message_fe7ffc6ce6aeaee03d34881a\",\"role\":\"agent\",\"created_timestamp\":1795752712201,\"content\":\"Checking available times for dental cleaning tomorrow afternoon.\",\"metadata\":{\"response_id\":1}},{\"message_id\":\"message_c7fcfb766a92dbb7d94fa429\",\"role\":\"tool_call_invocation\",\"created_timestamp\":1795752712202,\"tool_call_id\":\"call_j7nPmmRmg33n8KODeb7Zxe7o\",\"name\":\"check_availability\",\"arguments\":\"{\\\"date\\\":\\\"2026-11-27\\\",\\\"execution_message\\\":\\\"Checking available times for dental cleaning tomorrow afternoon.\\\"}\",\"type\":\"custom\"},{\"message_id\":\"message_35f94ad4671d6de37d4a9dad\",\"role\":\"tool_call_result\",\"created_timestamp\":1795752712863,\"tool_call_id\":\"call_j7nPmmRmg33n8KODeb7Zxe7o\",\"content\":\"{\\\"date\\\":\\\"2026-11-27\\\",\\\"slots\\\":[\\\"10:00\\\",\\\"14:30\\\",\\\"15:00\\\"],\\\"timezone\\\":\\\"America/Toronto\\\"}\",\"successful\":true},{\"message_id\":\"message_ef447270e3b6b5dbac0fb0b6\",\"role\":\"agent\",\"created_timestamp\":1795752713592,\"content\":\"We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time would you prefer?\",\"metadata\":{\"response_id\":2}},{\"message_id\":\"message_3c6173dc97337ef2bf09bc51\",\"role\":\"user\",\"created_timestamp\":1795752714103,\"content\":\"3 pm works. My name is Dana Lee and my email is dana.lee@example.com.\"},{\"message_id\":\"message_f3b30ab401733f43db43aac9\",\"role\":\"agent\",\"created_timestamp\":1795752715049,\"content\":\"Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\",\"metadata\":{\"response_id\":3}},{\"message_id\":\"message_5aa278288f8b1764fc6e17b6\",\"role\":\"tool_call_invocation\",\"created_timestamp\":1795752715050,\"tool_call_id\":\"call_EZ6ZFpRN5Unfy1KzEGMrd4Nr\",\"name\":\"book_appointment\",\"arguments\":\"{\\\"date\\\":\\\"2026-11-27\\\",\\\"time\\\":\\\"15:00\\\",\\\"name\\\":\\\"Dana Lee\\\",\\\"email\\\":\\\"dana.lee@example.com\\\",\\\"execution_message\\\":\\\"Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\\\"}\",\"type\":\"custom\"}],\"metadata\":{\"agent_id\":\"spike-agent\",\"tenant_id\":\"spike-tenant\",\"test\":true},\"chat_cost\":{\"combined_cost\":0.8,\"product_costs\":[{\"cost\":0.8,\"product\":\"gpt_4_1_mini_text_testing\",\"unit_price\":0.4}]},\"data_storage_setting\":\"everything\"},\"name\":\"book_appointment\",\"args\":{\"date\":\"2026-11-27\",\"time\":\"15:00\",\"name\":\"Dana Lee\",\"email\":\"dana.lee@example.com\"}}",
+          "body": {
+            "chat": {
+              "chat_id": "chat_fb5d99b3e3b18b175445c52b94f",
+              "chat_type": "api_chat",
+              "agent_id": "agent_8739286f4d6ad522bb3e7b66cf",
+              "agent_version": 0,
+              "agent_name": "dev-spike-tools-chat",
+              "retell_llm_dynamic_variables": {
+                "spike_marker": "marker-retry_timeout"
+              },
+              "collected_dynamic_variables": {},
+              "chat_status": "ongoing",
+              "is_escalated": false,
+              "start_timestamp": 1795752710861,
+              "transcript": "User: Hi, I would like a cleaning tomorrow afternoon.\nAgent: Checking available times for dental cleaning tomorrow afternoon.\nAgent: We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time would you prefer?\nUser: 3 pm works. My name is Dana Lee and my email is dana.lee@example.com.\nAgent: Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.",
+              "message_with_tool_calls": [
+                {
+                  "message_id": "message_ba6131df614fef5079ba9d03",
+                  "role": "user",
+                  "created_timestamp": 1795752711481,
+                  "content": "Hi, I would like a cleaning tomorrow afternoon."
+                },
+                {
+                  "message_id": "message_fe7ffc6ce6aeaee03d34881a",
+                  "role": "agent",
+                  "created_timestamp": 1795752712201,
+                  "content": "Checking available times for dental cleaning tomorrow afternoon.",
+                  "metadata": {
+                    "response_id": 1
+                  }
+                },
+                {
+                  "message_id": "message_c7fcfb766a92dbb7d94fa429",
+                  "role": "tool_call_invocation",
+                  "created_timestamp": 1795752712202,
+                  "tool_call_id": "call_j7nPmmRmg33n8KODeb7Zxe7o",
+                  "name": "check_availability",
+                  "arguments": "{\"date\":\"2026-11-27\",\"execution_message\":\"Checking available times for dental cleaning tomorrow afternoon.\"}",
+                  "type": "custom"
+                },
+                {
+                  "message_id": "message_35f94ad4671d6de37d4a9dad",
+                  "role": "tool_call_result",
+                  "created_timestamp": 1795752712863,
+                  "tool_call_id": "call_j7nPmmRmg33n8KODeb7Zxe7o",
+                  "content": "{\"date\":\"2026-11-27\",\"slots\":[\"10:00\",\"14:30\",\"15:00\"],\"timezone\":\"America/Toronto\"}",
+                  "successful": true
+                },
+                {
+                  "message_id": "message_ef447270e3b6b5dbac0fb0b6",
+                  "role": "agent",
+                  "created_timestamp": 1795752713592,
+                  "content": "We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time would you prefer?",
+                  "metadata": {
+                    "response_id": 2
+                  }
+                },
+                {
+                  "message_id": "message_3c6173dc97337ef2bf09bc51",
+                  "role": "user",
+                  "created_timestamp": 1795752714103,
+                  "content": "3 pm works. My name is Dana Lee and my email is dana.lee@example.com."
+                },
+                {
+                  "message_id": "message_f3b30ab401733f43db43aac9",
+                  "role": "agent",
+                  "created_timestamp": 1795752715049,
+                  "content": "Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.",
+                  "metadata": {
+                    "response_id": 3
+                  }
+                },
+                {
+                  "message_id": "message_5aa278288f8b1764fc6e17b6",
+                  "role": "tool_call_invocation",
+                  "created_timestamp": 1795752715050,
+                  "tool_call_id": "call_EZ6ZFpRN5Unfy1KzEGMrd4Nr",
+                  "name": "book_appointment",
+                  "arguments": "{\"date\":\"2026-11-27\",\"time\":\"15:00\",\"name\":\"Dana Lee\",\"email\":\"dana.lee@example.com\",\"execution_message\":\"Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\"}",
+                  "type": "custom"
+                }
+              ],
+              "metadata": {
+                "agent_id": "spike-agent",
+                "tenant_id": "spike-tenant",
+                "test": true
+              },
+              "chat_cost": {
+                "combined_cost": 0.8,
+                "product_costs": [
+                  {
+                    "cost": 0.8,
+                    "product": "gpt_4_1_mini_text_testing",
+                    "unit_price": 0.4
+                  }
+                ]
+              },
+              "data_storage_setting": "everything"
+            },
+            "name": "book_appointment",
+            "args": {
+              "date": "2026-11-27",
+              "time": "15:00",
+              "name": "Dana Lee",
+              "email": "dana.lee@example.com"
+            }
+          },
+          "signature_valid": true,
+          "answered": {
+            "status": 200,
+            "delay_ms": 60,
+            "body": "{\"status\":\"confirmed\",\"booking_id\":\"bk_spike_1\",\"start\":\"2026-11-27T15:00:00-05:00\"}"
+          }
+        }
+      ],
+      "chat": {
+        "chat_id": "chat_fb5d99b3e3b18b175445c52b94f",
+        "chat_type": "api_chat",
+        "agent_id": "agent_8739286f4d6ad522bb3e7b66cf",
+        "agent_version": 0,
+        "agent_name": "dev-spike-tools-chat",
+        "retell_llm_dynamic_variables": {
+          "spike_marker": "marker-retry_timeout"
+        },
+        "collected_dynamic_variables": {},
+        "chat_status": "ongoing",
+        "is_escalated": false,
+        "start_timestamp": 1795752710861,
+        "transcript": "User: Hi, I would like a cleaning tomorrow afternoon.\nAgent: Checking available times for dental cleaning tomorrow afternoon.\nAgent: We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time would you prefer?\nUser: 3 pm works. My name is Dana Lee and my email is dana.lee@example.com.\nAgent: Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\nAgent: Your dental cleaning appointment is confirmed for 3 pm tomorrow, Dana Lee. Thank you!",
+        "message_with_tool_calls": [
+          {
+            "message_id": "message_ba6131df614fef5079ba9d03",
+            "role": "user",
+            "created_timestamp": 1795752711481,
+            "content": "Hi, I would like a cleaning tomorrow afternoon."
+          },
+          {
+            "message_id": "message_fe7ffc6ce6aeaee03d34881a",
+            "role": "agent",
+            "created_timestamp": 1795752712201,
+            "content": "Checking available times for dental cleaning tomorrow afternoon.",
+            "metadata": {
+              "response_id": 1
+            }
+          },
+          {
+            "message_id": "message_c7fcfb766a92dbb7d94fa429",
+            "role": "tool_call_invocation",
+            "created_timestamp": 1795752712202,
+            "tool_call_id": "call_j7nPmmRmg33n8KODeb7Zxe7o",
+            "name": "check_availability",
+            "arguments": "{\"date\":\"2026-11-27\",\"execution_message\":\"Checking available times for dental cleaning tomorrow afternoon.\"}",
+            "type": "custom"
+          },
+          {
+            "message_id": "message_35f94ad4671d6de37d4a9dad",
+            "role": "tool_call_result",
+            "created_timestamp": 1795752712863,
+            "tool_call_id": "call_j7nPmmRmg33n8KODeb7Zxe7o",
+            "content": "{\"date\":\"2026-11-27\",\"slots\":[\"10:00\",\"14:30\",\"15:00\"],\"timezone\":\"America/Toronto\"}",
+            "successful": true
+          },
+          {
+            "message_id": "message_ef447270e3b6b5dbac0fb0b6",
+            "role": "agent",
+            "created_timestamp": 1795752713592,
+            "content": "We have openings at 10:00, 14:30, and 15:00 tomorrow. Which time would you prefer?",
+            "metadata": {
+              "response_id": 2
+            }
+          },
+          {
+            "message_id": "message_3c6173dc97337ef2bf09bc51",
+            "role": "user",
+            "created_timestamp": 1795752714103,
+            "content": "3 pm works. My name is Dana Lee and my email is dana.lee@example.com."
+          },
+          {
+            "message_id": "message_f3b30ab401733f43db43aac9",
+            "role": "agent",
+            "created_timestamp": 1795752715049,
+            "content": "Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.",
+            "metadata": {
+              "response_id": 3
+            }
+          },
+          {
+            "message_id": "message_5aa278288f8b1764fc6e17b6",
+            "role": "tool_call_invocation",
+            "created_timestamp": 1795752715050,
+            "tool_call_id": "call_EZ6ZFpRN5Unfy1KzEGMrd4Nr",
+            "name": "book_appointment",
+            "arguments": "{\"date\":\"2026-11-27\",\"time\":\"15:00\",\"name\":\"Dana Lee\",\"email\":\"dana.lee@example.com\",\"execution_message\":\"Booking a dental cleaning appointment for Dana Lee at 15:00 tomorrow.\"}",
+            "type": "custom"
+          },
+          {
+            "message_id": "message_e9ac40149864083a5702f824",
+            "role": "tool_call_result",
+            "created_timestamp": 1795752717980,
+            "tool_call_id": "call_EZ6ZFpRN5Unfy1KzEGMrd4Nr",
+            "content": "{\"status\":\"confirmed\",\"booking_id\":\"bk_spike_1\",\"start\":\"2026-11-27T15:00:00-05:00\"}",
+            "successful": true
+          },
+          {
+            "message_id": "message_bb8e4e2a9abc98febbb07e59",
+            "role": "agent",
+            "created_timestamp": 1795752718584,
+            "content": "Your dental cleaning appointment is confirmed for 3 pm tomorrow, Dana Lee. Thank you!",
+            "metadata": {
+              "response_id": 4
+            }
+          }
+        ],
+        "metadata": {
+          "agent_id": "spike-agent",
+          "tenant_id": "spike-tenant",
+          "test": true
+        },
+        "chat_cost": {
+          "combined_cost": 1.6,
+          "product_costs": [
+            {
+              "cost": 1.6,
+              "product": "gpt_4_1_mini_text_testing",
+              "unit_price": 0.4
+            }
+          ]
+        },
+        "data_storage_setting": "everything"
+      }
+    }
+  ]
+}

@@ -104,24 +104,30 @@ export class SipCredentialsCipher {
   }
 }
 
-/**
- * Picks the master from the environment. KMS when a key id is set; the local key in dev,
- * ci and staging when it is not; nothing otherwise. A local key in prod is refused
- * outright — the same rule as the scripted prompt provider (ADR 0009).
- */
 export function createSipCredentialsCipher(env: NodeJS.ProcessEnv = process.env, kms?: KmsLike): SipCredentialsCipher {
+  return new SipCredentialsCipher(customerSecretsWrapper(env, kms));
+}
+
+/**
+ * The master that wraps every secret we hold on a customer's behalf: SIP passwords and,
+ * since ADR 0051, calendar refresh tokens. One master, a fresh data key per secret, and
+ * the AAD keeps one kind of secret from opening as another. The variables keep their SIP
+ * names because that is what every environment already has set.
+ *
+ * KMS when a key id is set; the local key in dev, ci and staging when it is not; nothing
+ * otherwise. A local key in prod is refused outright, the same rule as the scripted prompt
+ * provider (ADR 0009).
+ */
+export function customerSecretsWrapper(env: NodeJS.ProcessEnv = process.env, kms?: KmsLike): KeyWrapper | null {
   const keyId = env.SIP_CREDENTIALS_KMS_KEY_ID?.trim();
   const localHex = env.SIP_CREDENTIALS_LOCAL_KEY?.trim();
-  if (keyId) {
-    const client = kms ?? kmsClient(env);
-    return new SipCredentialsCipher(new KmsKeyWrapper(client, keyId));
-  }
+  if (keyId) return new KmsKeyWrapper(kms ?? kmsClient(env), keyId);
   if (localHex) {
     if (isProdEnv(env)) throw new Error('SIP_CREDENTIALS_LOCAL_KEY is set but APP_ENV=prod; SIP credentials must be wrapped by KMS in production.');
-    return new SipCredentialsCipher(LocalKeyWrapper.fromHex(localHex));
+    return LocalKeyWrapper.fromHex(localHex);
   }
   void resolveAppEnv(env);
-  return new SipCredentialsCipher(null);
+  return null;
 }
 
 function kmsClient(env: NodeJS.ProcessEnv): KmsLike {

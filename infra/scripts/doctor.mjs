@@ -59,6 +59,9 @@ const CHECKS = [
   // to boot — the route answers NOT_CONFIGURED — but staging without KMS is a finding.
   { key: 'SIP_CREDENTIALS_KMS_KEY_ID', phase: 'D6', required: false },
   { key: 'SIP_CREDENTIALS_LOCAL_KEY', phase: 'D6', required: false, secret: true },
+  { key: 'GOOGLE_OAUTH_CLIENT_ID', phase: 'ADR 0051', required: false },
+  { key: 'GOOGLE_OAUTH_CLIENT_SECRET', phase: 'ADR 0051', required: false, secret: true },
+  { key: 'GOOGLE_OAUTH_REDIRECT_URI', phase: 'ADR 0051', required: false },
   { key: 'OPS_ALERT_WEBHOOK_URL', phase: 'D6', required: false, secret: true },
   // D7: recurring operations. All have defaults; RESEND_API_KEY is what turns the low-balance,
   // rental and digest emails from log lines into deliveries.

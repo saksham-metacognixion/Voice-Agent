@@ -21,7 +21,8 @@ export const buttonVariants = cva(
       },
       size: {
         sm: 'h-8 px-3 text-xs',
-        md: 'h-10 px-4',
+        // 44 px below `sm`, the touch-target minimum for a thumb; 40 px where there is a pointer.
+        md: 'h-11 px-4 sm:h-10',
         lg: 'h-12 px-6 text-base',
         icon: 'size-9',
         'icon-sm': 'size-8',

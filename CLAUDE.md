@@ -187,7 +187,19 @@ purchase, staff change with a reason), the Bank of Canada `FXUSDCAD` rate kept a
 with the rounding a platform setting, `GET /pricing?currency=`, `PRICE_CHANGED`, the purchase's amount,
 currency and rate fixed when checkout begins, CAD as inline `price_data`, auto top-up and the USD review
 limit / refund cap in the purchase's currency at its own rate; six rules pending the spec owner, no
-GST/HST (18 Nov). Rejected and why, in `docs/decisions/0001-tech-stack.md`: plain Fastify (less ceremony but the spec
+GST/HST (18 Nov), 0050
+the booking tool-call check — a `custom` tool is a signed `POST {call, name, args}` to a route of ours,
+the platform's retry (of a timeout too, while the first attempt still runs) repeats the same
+`tool_call_id`, the model asking again does not, a 5xx body is read to the model word for word; so:
+two idempotency keys, our own deadline short of `timeout_ms`, every answer a 200 with a status of
+ours, `pnpm --filter @portal/api spike:tools` as the check (27 Nov; nothing built yet), 0051 the Google
+Calendar connection — one per workspace, only `GoogleCalendarGateway` talks to Google, the three
+permissions all or nothing, a one-time Redis `state` that works only in the browser that asked for it
+(the `gcal_*` cookie of `connect-cookie.ts`), a public callback that always redirects, the
+refresh token sealed by `CalendarTokenCipher` on the SIP master, owned calendars only,
+`needs_reconnect` as a state (only for `EnvelopeUnreadable` or a refused grant, never a key-service
+outage), a failed attempt revoked only when that cannot end a working connection's grant (`mayRevoke`),
+Settings → Calendar as the screen (27 Nov; no booking yet). Rejected and why, in `docs/decisions/0001-tech-stack.md`: plain Fastify (less ceremony but the spec
 names NestJS), Drizzle (SQL-first migrations but the spec names Prisma), FastAPI (would fork the shared
 zod schema layer), Next.js route handlers only (breaks SSE and BullMQ).
 
@@ -246,7 +258,7 @@ wallet, billing, webhooks, notifications, events, jobs, admin`, plus `config` (p
 `redis`, `retell`, `runtime-cache` (the Redis projection the inbound path reads), `scheduled`,
 and since D6 `activation` (§13.8), `crypto` (envelope encryption, global) and `alerts` (ops
 alerts, global); since D18 `outbound` (click-to-call and its gates, above `calls`); since ADR 0032
-`data-requests` (D6 export zip and delete request, above `calls` and `wallet`, nothing imports it); since D12 `admin` (admin §9: every `/admin/*` route, `StaffAuditService`,
+`data-requests` (D6 export zip and delete request, above `calls` and `wallet`, nothing imports it); since ADR 0051 `calendar` (the workspace's Google Calendar connection; `GoogleCalendarGateway` is the only code that talks to Google; nothing imports it yet); since D12 `admin` (admin §9: every `/admin/*` route, `StaffAuditService`,
 `StaffLimitsService`, `ImpersonationService`, plus the customer-namespace `/impersonation`
 routes) — the top of the graph, imports wallet/runtime-cache/billing/webhooks/config/agents/
 events/calls and nothing imports it; since D7 `notifications` (§13.1: the outbox, the email sender, the customer
@@ -1781,6 +1793,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
 | `fwdtest:{e164}`             | the "Test forwarding" ringing for a number, `SET NX` 90 s — the lease and the inbound path's cue (D17, ADR 0029)        |
 | `ratelimit:fwd-test:{number}` | forwarding tests this hour, per number (D17)                                                                           |
 | `ratelimit:data-export:{ws}` | D6 "Export all data" zips this hour, 5 max (ADR 0032)                                                                    |
+| `calendar:connect:{state}`   | who started a Google Calendar connection and the hash of their browser's cookie key, read once by the callback, 10 min (ADR 0051) |
 | `ratelimit:brief-answers:{ws}` | W2 guided answers sent to the generation model this hour, 30 max (ADR 0047)                                          |
 | `ratelimit:verify-email:{user}` / `…:{hour}` | A2 "Resend": the 60 s cooldown (value = when it started) / sends in one clock hour, 5 max (ADR 0036) |
 | `ratelimit:widget:{key}` / `ratelimit:widget-ip:{key}:{ip}` | website widget calls per widget per hour / per visitor address per 10 min (D17)          |
@@ -1967,6 +1980,13 @@ throws and never waits past its budget (ADR 0010 §6).
   (`staffActionRequest`, super admin / finance; a failure is answered `outcome: failed`, not thrown).
   `workspaceResponse` and `adminCustomerDetail` carry `currency` and `currency_locked`;
   `adminPurchaseResponse` carries `base_amount_cents`, `base_currency`, `fx_rate`, `fx_rate_date`.
+- ADR 0051 routes (tag `calendar`): `GET /calendar` (any member, `calendarOverview`),
+  `POST /calendar/google/connect` (owner/admin, verified; `{url}` plus the attempt's cookie, so the
+  portal's hand-written `startGoogleCalendarConnect` sends it with credentials — `client: false`), the public
+  `GET /calendar/google/callback` (always a 302 to `/app/settings/?tab=calendar&google=<outcome>`),
+  `GET /calendar/google/calendars`, `PUT /calendar/google/calendar {calendar_id}` and
+  `DELETE /calendar/google` (owner/admin; `CALENDAR_NOT_CONNECTED`, `CALENDAR_RECONNECT_REQUIRED`,
+  `NOT_CONFIGURED`, `UPSTREAM_UNAVAILABLE`).
 - Webhook routes take no JWT: `/webhooks/retell`, `/webhooks/retell/inbound/:number_token`,
   `/webhooks/stripe`, `/webhooks/auth`.
 
@@ -1977,7 +1997,8 @@ agents, agent_versions, voices, knowledge_sources, phone_plans, phone_numbers, c
 credit_ledger, purchases, packs, webhook_events, jobs, alerts`, plus since D7 `notifications`
 (the outbox) and `reconciliation_runs` (global, staff-only), and since D18 `outbound_calls`
 and `dnc_entries`, and since ADR 0049 `exchange_rates` (global, staff-only, never updated in its
-rate or deleted).
+rate or deleted), and since ADR 0051 `calendar_connections` (one per workspace, the refresh
+token as an envelope).
 
 Admin (§8): `staff_users, staff_role_limits, pricing_drafts, pricing_configs, stripe_price_map,
 promo_codes, custom_deals, tenant_overrides, agent_stack_configs, retell_cost_inputs,
@@ -2001,6 +2022,11 @@ Events in: `call_started`, `call_ended`, `call_analyzed`, `transfer_*`, plus the
 auto top-up (`payment_intent.succeeded | payment_failed | canceled`), `invoice.created | finalized |
 paid | payment_failed | voided | marked_uncollectible`, `charge.dispute.created`. The full list is
 `StripeEventHandler.HANDLED`; subscribe the dashboard endpoint to exactly that.
+
+**Google** (ADR 0051): OAuth 2.0 web client, `oauth2/v2/auth`, `oauth2.googleapis.com/token` and
+`/revoke`, `calendar/v3/users/me/calendarList` (and `/primary`). Scopes `calendar.freebusy`, `calendar.events.owned`,
+`calendar.calendarlist.readonly`. The app is in testing mode (a grant lasts 7 days) until Google
+verifies it.
 
 **Auth0**: two tenants, both **Single Page Application** type. Post-User-Registration Action → `POST /webhooks/auth` (shared-secret header, `user.registered`) → upsert `users`. That trigger is fire-and-forget on Auth0's side, so there are two safety nets, both the same idempotent `UsersService.upsert` (module `auth`): the customer Post-Login Action posts `user.login` to the same route on every login (deduped to a 204 after the first), and `AuthGuard` provisions the row itself when a verified token has no row and carries `https://portal/email`. Only that namespaced claim is trusted for provisioning, never a bare `email` claim. Post-Login Actions add `https://portal/email_verified`, `https://portal/email`, `https://portal/name` (customer) and `https://portal/mfa` (staff). Frontend uses `@auth0/auth0-spa-js` (Authorization Code + PKCE — no client secret in the browser, ADR 0008). Both tenants are configured from `infra/auth0/tenant.customer.yaml` and `tenant.staff.yaml` with the Auth0 Deploy CLI (`pnpm auth0:validate|check|export|plan|deploy`, a dev dependency — nothing global to install), Actions source in `infra/auth0/actions/`, procedure in `docs/runbooks/auth0.md`. The deploy CLI matches objects by **name**, so a wrong name creates a second application instead of failing: export and diff before the first deploy. Google's connection `options` stay in the dashboard; the one setting of ours there, `upstream_params.prompt = select_account` (Google's account picker, so "Sign out" on a wrong-email invite can switch accounts), is written by `pnpm auth0:google-picker customer --apply` — the customer tenant still runs on Auth0's development keys, which must be replaced before production. `pnpm --filter @portal/api verify:auth0` is the check against the real tenant — Actions deployed and bound, the shared secret, the access-token claims, and JIT provisioning.
 

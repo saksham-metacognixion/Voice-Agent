@@ -48,6 +48,7 @@ export interface Workspace {
   jobId: string;
   outboundCallId: string;
   dncEntryId: string;
+  calendarConnectionId: string;
 }
 
 /** Builds one fully populated workspace on the owner connection, bypassing RLS. */
@@ -129,6 +130,7 @@ export async function createWorkspace(label: string): Promise<Workspace> {
     data: { tenantId: tenant.id, idempotencyKey: randomUUID(), sourceCallId: call.id, toNumber: '+14165550123', fromNumber: '+14505550100', localDay: new Date('2026-10-28T00:00:00Z'), voicemail: 'hang_up' },
   });
   const dnc = await ownerDb.dncEntry.create({ data: { tenantId: tenant.id, e164: '+14165550123', source: 'manual' } });
+  const calendar = await ownerDb.calendarConnection.create({ data: { tenantId: tenant.id, accountEmail: 'owner@example.test', refreshTokenJson: { sealed: true } } });
 
   return {
     tenantId: tenant.id,
@@ -146,6 +148,7 @@ export async function createWorkspace(label: string): Promise<Workspace> {
     jobId: job.id,
     outboundCallId: outbound.id,
     dncEntryId: dnc.id,
+    calendarConnectionId: calendar.id,
   };
 }
 

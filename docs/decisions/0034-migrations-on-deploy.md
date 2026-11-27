@@ -82,3 +82,37 @@ ship in two deploys, the code that stops using it first.
   `DB_MASTER_SECRET_ARN`, falls back to the stale `DIRECT_DATABASE_URL`, fails to migrate and
   refuses the deploy (safely).
 - The runtime image grows by ~130 MB.
+
+## Addendum, 24 Nov 2026: production, and the migration user
+
+**The boundary covers both environments.** `VoiceAgentBoundary` allows
+`secretsmanager:GetSecretValue` on the staging and the production master secret (statement
+`VoiceAgentReadDbMasterSecretForMigrations`, one resource per environment). Before that, the
+first production deploy from `main` stopped at "cannot read the database owner secret" with
+nothing restarted, as the Consequences above predicted, and was finished by hand with
+`SKIP_MIGRATIONS=1` (no migration had changed since the image production was running). Checked
+on 24 Nov from the production instance: its role reads the secret. The "unverified" note above
+no longer applies. A new environment needs its secret added to the boundary before its first
+deploy.
+
+**Migrations keep running as the RDS master user. A scoped migration user was considered and
+not built.**
+
+- What a scoped user would remove: the master user can drop the database and create or alter
+  roles (it could give `portal_app` `BYPASSRLS`); a role that only owns the schema cannot.
+- What it would not remove: `ALTER TABLE` needs ownership in Postgres, and an owner can drop
+  its own tables. A bad migration could still destroy data under either user, so the
+  protection against that has to be somewhere else.
+- What it costs: every table, sequence, function and policy reassigned to the new role in
+  both environments, a second password that RDS does not rotate for us (it manages the master
+  secret only), and the role, grant and RLS migrations checked one by one for statements that
+  need the master user.
+- What protects production today: the password is read at deploy time, handed to one
+  short-lived container and never stored; a failed migration restarts nothing; CI applies
+  every migration to an empty Postgres from the built image; staging takes the same image
+  first; migrations are additive by rule; production has deletion protection, Multi-AZ and
+  7-day point-in-time recovery with a rehearsed restore (`docs/runbooks/pitr-drill.md`).
+
+Revisit when someone other than the deploy pipeline needs to run migrations, or when a
+customer or an audit asks for least privilege on the database owner. The work is then a
+dedicated owner role whose password sits in Secrets Manager with its own rotation.

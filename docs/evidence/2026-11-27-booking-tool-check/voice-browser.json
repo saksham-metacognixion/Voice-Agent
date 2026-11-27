@@ -1,0 +1,21 @@
+{
+  "call_id": "call_8cbbd2d7f0133dcc2b5feff650b",
+  "events": [
+    {
+      "ms": 1152,
+      "type": "status",
+      "data": "live"
+    },
+    {
+      "ms": 27366,
+      "type": "status",
+      "data": "ended"
+    },
+    {
+      "ms": 27366,
+      "type": "end",
+      "data": {}
+    }
+  ],
+  "console": []
+}

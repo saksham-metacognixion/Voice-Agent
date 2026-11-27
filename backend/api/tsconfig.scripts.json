@@ -10,7 +10,8 @@
   "include": [
     "src",
     "test",
-    "scripts/d6-staging-verify.ts"
+    "scripts/d6-staging-verify.ts",
+    "scripts/google-calendar-verify.ts"
   ],
   "exclude": [
     "node_modules",

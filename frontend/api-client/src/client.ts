@@ -60,6 +60,8 @@ export interface RequestOptions {
   workspaceId?: string;
   /** A DELETE with a body (a staff write that carries its reason code); `del` sends it as JSON. */
   body?: unknown;
+  /** `include` for the one route whose answer sets a cookie on the API's origin (the calendar connect, ADR 0051). */
+  credentials?: RequestCredentials;
 }
 
 export interface ApiClient {
@@ -104,6 +106,7 @@ export function createApiClient(opts: ApiClientOptions): ApiClient {
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: ro.signal,
+        ...(ro.credentials ? { credentials: ro.credentials } : {}),
       });
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') throw error;

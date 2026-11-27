@@ -4,6 +4,7 @@ import { PageLoader, Tabs, TabsContent, TabsList, TabsTrigger } from '@portal/ui
 import { useTranslations } from 'next-intl';
 import { NotificationsTab, PrivacyTab, SecurityTab } from '@/src/components/dashboard/settings/account-tabs';
 import { AuditTab } from '@/src/components/dashboard/settings/audit-tab';
+import { CalendarTab } from '@/src/components/dashboard/settings/calendar-tab';
 import { OutboundTab } from '@/src/components/dashboard/settings/outbound-tab';
 import { TeamTab } from '@/src/components/dashboard/settings/team-tab';
 import { WorkspaceTab } from '@/src/components/dashboard/settings/workspace-tab';
@@ -15,9 +16,9 @@ import { useWorkspace } from '@/src/workspace/workspace-provider';
 
 /**
  * D6 Settings (spec p. 39): Workspace · Team · Notifications · Security · Data &
- * privacy · Outbound calling (D18) · Audit log. `/app/settings/*` in the spec; one page
+ * privacy · Outbound calling (D18) · Calendar (ADR 0051) · Audit log. `/app/settings/*` in the spec; one page
  * with `?tab=` in the export. The audit log is owner/admin only and is not offered to
- * anyone else; every member can read the outbound tab.
+ * anyone else; every member can read the outbound and calendar tabs.
  */
 export default function SettingsPage() {
   const t = useTranslations('dashboard.settings');
@@ -67,6 +68,9 @@ export default function SettingsPage() {
           </TabsContent>
           <TabsContent value="outbound">
             <OutboundTab />
+          </TabsContent>
+          <TabsContent value="calendar">
+            <CalendarTab />
           </TabsContent>
           {canAdmin ? (
             <TabsContent value="audit">

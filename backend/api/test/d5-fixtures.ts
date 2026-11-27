@@ -19,6 +19,7 @@ import { KnowledgeModule } from '../src/modules/knowledge';
 import { NotificationsModule } from '../src/modules/notifications';
 import { NumbersModule } from '../src/modules/numbers';
 import { OutboundModule } from '../src/modules/outbound';
+import { CalendarModule } from '../src/modules/calendar';
 import { BillingModule } from '../src/modules/billing';
 import { CallsModule } from '../src/modules/calls';
 import { PlatformConfigModule } from '../src/modules/config';
@@ -636,6 +637,7 @@ export class CapturingAlerts {
     NotificationsModule,
     NumbersModule,
     OutboundModule,
+    CalendarModule,
     ActivationModule,
     VoicesModule,
     WebhooksModule,

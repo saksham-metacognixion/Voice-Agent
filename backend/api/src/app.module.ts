@@ -19,6 +19,7 @@ import { KnowledgeModule } from './modules/knowledge';
 import { NotificationsModule } from './modules/notifications';
 import { NumbersModule } from './modules/numbers';
 import { OutboundModule } from './modules/outbound';
+import { CalendarModule } from './modules/calendar';
 import { PromptingModule } from './modules/prompting';
 import { RedisModule } from './modules/redis';
 import { RetellModule } from './modules/retell';
@@ -72,6 +73,7 @@ import { WorkspacesModule } from './modules/workspaces';
     NotificationsModule,
     NumbersModule,
     OutboundModule,
+    CalendarModule,
     ActivationModule,
     VoicesModule,
     WebhooksModule,

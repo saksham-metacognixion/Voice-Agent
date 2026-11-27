@@ -341,6 +341,15 @@ enum KycStatus {
   @@map("kyc_status")
 }
 
+/// ADR 0051: the workspace's calendar connection. `needs_reconnect` = the account stopped
+/// accepting the stored grant; nothing asks the provider again until the owner reconnects.
+enum CalendarConnectionStatus {
+  active
+  needs_reconnect
+
+  @@map("calendar_connection_status")
+}
+
 /// P2 (D18): an outbound attempt from D2. `pending` while the platform is asked; only
 /// `pending` and `placed` count toward the daily cap, a `failed` attempt never rang.
 enum OutboundCallStatus {
@@ -388,6 +397,7 @@ model User {
   invitesSent          Invite[]              @relation("InviteInvitedBy")
   auditEntries         AuditLog[]
   notificationSettings NotificationSetting[]
+  calendarConnections  CalendarConnection[]
   agentVersions        AgentVersion[]
   supportTickets       SupportTicket[]
   notifications        Notification[]
@@ -491,6 +501,7 @@ model Tenant {
   staffAuditLog        StaffAuditLog[]
   outboundCalls        OutboundCall[]
   dncEntries           DncEntry[]
+  calendarConnection   CalendarConnection?
 
   @@index([planTier])
   @@index([createdAt])
@@ -1009,6 +1020,31 @@ model DncEntry {
 
   @@unique([tenantId, e164])
   @@map("dnc_entries")
+}
+
+/// ADR 0051: the business's own calendar account, connected so the agent can book into it.
+/// One per workspace. `refreshTokenJson` is an envelope (`modules/crypto`), never the token.
+model CalendarConnection {
+  id               String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String                   @unique @map("tenant_id") @db.Uuid
+  provider         String                   @default("google")
+  accountEmail     String?                  @map("account_email")
+  refreshTokenJson Json                     @map("refresh_token_json")
+  scopes           String[]                 @default([])
+  status           CalendarConnectionStatus @default(active)
+  /// The calendar bookings go into. Null until the owner chooses one.
+  calendarId       String?                  @map("calendar_id")
+  calendarName     String?                  @map("calendar_name")
+  calendarTimezone String?                  @map("calendar_timezone")
+  connectedBy      String?                  @map("connected_by") @db.Uuid
+  connectedAt      DateTime                 @default(now()) @map("connected_at")
+  createdAt        DateTime                 @default(now()) @map("created_at")
+  updatedAt        DateTime                 @default(now()) @updatedAt @map("updated_at")
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  connector User?  @relation(fields: [connectedBy], references: [id], onDelete: SetNull)
+
+  @@map("calendar_connections")
 }
 
 model Pack {

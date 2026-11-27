@@ -83,7 +83,7 @@ function SettingsForm({ s }: { s: AdminSettingsResponse }) {
   const queryClient = useQueryClient();
   const { can } = useStaff();
   const update = useAdminUpdateSettings(api);
-  const initial = React.useCallback(() => Object.fromEntries(FIELDS.map((f) => [f.key, f.countries ? (s.settings[f.key] as string[]).join(', ') : (s.settings[f.key]?.toString() ?? '')])) as Record<PlatformSettingKey, string>, [s]);
+  const initial = React.useCallback(() => Object.fromEntries(FIELDS.map((f) => [f.key, f.countries ? ((s.settings[f.key] as string[] | undefined) ?? []).join(', ') : (s.settings[f.key]?.toString() ?? '')])) as Record<PlatformSettingKey, string>, [s]);
   const [values, setValues] = React.useState(initial);
   React.useEffect(() => setValues(initial()), [initial]);
   const [pending, setPending] = React.useState<{ set: Partial<Record<PlatformSettingKey, SettingValue>>; reset: PlatformSettingKey[] } | null>(null);
@@ -97,7 +97,7 @@ function SettingsForm({ s }: { s: AdminSettingsResponse }) {
     const v = Number(raw);
     return Number.isFinite(v) && v >= f.min && v <= f.max && (!f.integer || Number.isInteger(v)) ? v : undefined;
   };
-  const changed = Object.fromEntries(FIELDS.filter((f) => parsed(f) !== undefined && !sameValue(parsed(f), s.settings[f.key])).map((f) => [f.key, parsed(f)])) as Partial<Record<PlatformSettingKey, SettingValue>>;
+  const changed = Object.fromEntries(FIELDS.filter((f) => parsed(f) !== undefined && !sameValue(parsed(f), s.settings[f.key] ?? (f.countries ? [] : undefined))).map((f) => [f.key, parsed(f)])) as Partial<Record<PlatformSettingKey, SettingValue>>;
   const invalid = FIELDS.some((f) => parsed(f) === undefined);
 
   async function confirm(body: StaffActionRequest) {

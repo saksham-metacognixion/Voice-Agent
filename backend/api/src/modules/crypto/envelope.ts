@@ -46,6 +46,21 @@ export interface KeyWrapper {
 const DATA_KEY_BYTES = 32;
 const IV_BYTES = 12;
 
+/**
+ * The envelope itself cannot be opened, now or on a retry: it is malformed, was wrapped by
+ * another master, or fails authentication (tampered, or opened for the wrong AAD). Every
+ * other failure of `decrypt` (KMS throttling, a timeout, an IAM or network fault) says
+ * nothing about the envelope, and a caller must not treat the secret as lost because of it.
+ */
+export class EnvelopeUnreadable extends Error {}
+
+/** KMS answers that are about this ciphertext or this key, not about the service's health. */
+const KMS_UNREADABLE = new Set(['InvalidCiphertextException', 'IncorrectKeyException']);
+
+function unreadable(error: unknown, fallback: string): EnvelopeUnreadable {
+  return new EnvelopeUnreadable(error instanceof Error ? error.message : fallback);
+}
+
 export class EnvelopeCipher {
   constructor(private readonly wrapper: KeyWrapper) {}
 
@@ -75,13 +90,17 @@ export class EnvelopeCipher {
 
   /** Throws on a tampered envelope or the wrong master; never returns a partial plaintext. */
   async decrypt(value: Envelope, aad?: string): Promise<string> {
-    const parsed = envelope.parse(value);
+    const read = envelope.safeParse(value);
+    if (!read.success) throw new EnvelopeUnreadable('not an envelope');
+    const parsed = read.data;
     const key = await this.wrapper.unwrap(Buffer.from(parsed.edk, 'base64'), parsed.kid);
     try {
       const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(parsed.iv, 'base64'));
       if (aad) decipher.setAAD(Buffer.from(aad, 'utf8'));
       decipher.setAuthTag(Buffer.from(parsed.tag, 'base64'));
       return Buffer.concat([decipher.update(Buffer.from(parsed.ct, 'base64')), decipher.final()]).toString('utf8');
+    } catch (error) {
+      throw unreadable(error, 'envelope failed authentication');
     } finally {
       key.fill(0);
     }
@@ -116,13 +135,17 @@ export class LocalKeyWrapper implements KeyWrapper {
   }
 
   async unwrap(wrapped: Buffer, kid: string): Promise<Buffer> {
-    if (!constantTimeEquals(kid, this.kid)) throw new Error('envelope was wrapped by a different key');
-    const iv = wrapped.subarray(0, IV_BYTES);
-    const tag = wrapped.subarray(IV_BYTES, IV_BYTES + 16);
-    const ct = wrapped.subarray(IV_BYTES + 16);
-    const decipher = createDecipheriv('aes-256-gcm', this.master, iv);
-    decipher.setAuthTag(tag);
-    return Buffer.concat([decipher.update(ct), decipher.final()]);
+    if (!constantTimeEquals(kid, this.kid)) throw new EnvelopeUnreadable('envelope was wrapped by a different key');
+    try {
+      const iv = wrapped.subarray(0, IV_BYTES);
+      const tag = wrapped.subarray(IV_BYTES, IV_BYTES + 16);
+      const ct = wrapped.subarray(IV_BYTES + 16);
+      const decipher = createDecipheriv('aes-256-gcm', this.master, iv);
+      decipher.setAuthTag(tag);
+      return Buffer.concat([decipher.update(ct), decipher.final()]);
+    } catch (error) {
+      throw unreadable(error, 'wrapped data key failed authentication');
+    }
   }
 }
 
@@ -156,8 +179,15 @@ export class KmsKeyWrapper implements KeyWrapper {
   }
 
   async unwrap(wrapped: Buffer, kid: string): Promise<Buffer> {
-    if (!kid.startsWith('kms:')) throw new Error('envelope was not wrapped by KMS');
-    const out = await this.kms.decrypt({ CiphertextBlob: wrapped, KeyId: kid.slice(4), EncryptionContext: KmsKeyWrapper.CONTEXT });
+    if (!kid.startsWith('kms:')) throw new EnvelopeUnreadable('envelope was not wrapped by KMS');
+    let out: { Plaintext?: Uint8Array };
+    try {
+      out = await this.kms.decrypt({ CiphertextBlob: wrapped, KeyId: kid.slice(4), EncryptionContext: KmsKeyWrapper.CONTEXT });
+    } catch (error) {
+      // Throttling, a timeout, a disabled key or a denied call pass through as they are: the envelope may be fine.
+      if (error instanceof Error && KMS_UNREADABLE.has(error.name)) throw unreadable(error, 'KMS refused the wrapped data key');
+      throw error;
+    }
     if (!out.Plaintext) throw new Error('KMS Decrypt returned no plaintext');
     return Buffer.from(out.Plaintext);
   }

@@ -194,8 +194,8 @@ export function addNumberPath(agentId?: string): string {
   return `${routes.app.numbers}?${query.toString()}`;
 }
 
-/** D6 sub-pages (spec p. 39), in the order the spec lists them, plus D18's Outbound calling. `/app/settings/*` → `?tab=`. */
-export const SETTINGS_TABS = ['workspace', 'team', 'notifications', 'security', 'privacy', 'outbound', 'audit'] as const;
+/** D6 sub-pages (spec p. 39), in the order the spec lists them, plus D18's Outbound calling and ADR 0051's Calendar. `/app/settings/*` → `?tab=`. */
+export const SETTINGS_TABS = ['workspace', 'team', 'notifications', 'security', 'privacy', 'outbound', 'calendar', 'audit'] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 export function settingsPath(tab: SettingsTab = 'workspace'): string {

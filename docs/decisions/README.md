@@ -70,3 +70,5 @@ Template:
 - [0047 — W2 "Speak or type": guided questions that fill the brief](0047-w2-speak-or-type.md)
 - [0048 — The 18 Nov QA batch: pricing publishes and the staff console](0048-18-nov-qa-batch-pricing.md)
 - [0049 — USD and CAD: workspace currency, the Bank of Canada rate, derived CAD prices](0049-usd-cad-currency.md)
+- [0050 — Booking during a call: what the voice platform does with a tool of ours](0050-booking-tool-calls.md)
+- [0051 — Google Calendar: connecting the account and choosing a calendar](0051-google-calendar-connection.md)

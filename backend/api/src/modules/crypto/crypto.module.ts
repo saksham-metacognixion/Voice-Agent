@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { CalendarTokenCipher, createCalendarTokenCipher } from './calendar-token';
 import { SipCredentialsCipher, createSipCredentialsCipher } from './sip-credentials';
 
 /**
@@ -8,7 +9,10 @@ import { SipCredentialsCipher, createSipCredentialsCipher } from './sip-credenti
  */
 @Global()
 @Module({
-  providers: [{ provide: SipCredentialsCipher, useFactory: () => createSipCredentialsCipher() }],
-  exports: [SipCredentialsCipher],
+  providers: [
+    { provide: SipCredentialsCipher, useFactory: () => createSipCredentialsCipher() },
+    { provide: CalendarTokenCipher, useFactory: () => createCalendarTokenCipher() },
+  ],
+  exports: [SipCredentialsCipher, CalendarTokenCipher],
 })
 export class CryptoModule {}

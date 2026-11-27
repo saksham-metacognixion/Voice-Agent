@@ -147,6 +147,7 @@ describe('D6/D7 tenant-scoped resources are isolated the same way', () => {
     { table: 'notifications', own: (w) => w.notificationId, find: (db, id) => db.notification.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.notification.count({ where: { tenantId: t } }) },
     { table: 'outbound_calls', own: (w) => w.outboundCallId, find: (db, id) => db.outboundCall.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.outboundCall.count({ where: { tenantId: t } }) },
     { table: 'dnc_entries', own: (w) => w.dncEntryId, find: (db, id) => db.dncEntry.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.dncEntry.count({ where: { tenantId: t } }) },
+    { table: 'calendar_connections', own: (w) => w.calendarConnectionId, find: (db, id) => db.calendarConnection.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.calendarConnection.count({ where: { tenantId: t } }) },
     { table: 'jobs', own: (w) => w.jobId, find: (db, id) => db.job.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.job.count({ where: { tenantId: t } }) },
   ];
 
@@ -170,6 +171,8 @@ describe('D6/D7 tenant-scoped resources are isolated the same way', () => {
     await expect(asWorkspace(acme.tenantId, (db) => db.job.create({ data: { tenantId: globex.tenantId, type: 'planted' } }))).rejects.toThrow(/row-level security/i);
     // D18: neither a do-not-call entry nor an outbound attempt counted against a neighbour's cap.
     await expect(asWorkspace(acme.tenantId, (db) => db.dncEntry.create({ data: { tenantId: globex.tenantId, e164: '+14165550999', source: 'manual' } }))).rejects.toThrow(/row-level security/i);
+    // ADR 0051: a calendar grant cannot be planted on a neighbour.
+    await expect(asWorkspace(acme.tenantId, (db) => db.calendarConnection.create({ data: { tenantId: globex.tenantId, refreshTokenJson: { sealed: true } } }))).rejects.toThrow(/row-level security/i);
     await expect(
       asWorkspace(acme.tenantId, (db) =>
         db.outboundCall.create({ data: { tenantId: globex.tenantId, idempotencyKey: randomUUID(), sourceCallId: 'x', toNumber: '+1', fromNumber: '+1', localDay: new Date(), voicemail: 'off' } }),

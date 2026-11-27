@@ -21,6 +21,7 @@
  *   ratelimit:widget-ip:{key}:{ip}  website widget calls from one visitor address (D17)
  *   ratelimit:data-export:{ws}  D6 "Export all data" zips started this hour (QA-081)
  *   ratelimit:brief-answers:{ws}  W2 guided answers turned into a brief this hour (ADR 0047)
+ *   calendar:connect:{state}  who started a calendar connection, until the provider redirects back (ADR 0051)
  *   ratelimit:verify-email:{user}  A2 "Resend": the 60-second cooldown, value = when it started (ADR 0036)
  *   ratelimit:verify-email:{user}:{hour}  A2 "Resend": sends in one clock hour, at most 5 (ADR 0036)
  *   alert:platform_concurrency  the open platform-wide concurrency incident (D7)
@@ -87,6 +88,8 @@ export const redisKeys = {
   widgetIpWindow: (key: string, ip: string) => `ratelimit:widget-ip:{${key}}:${ip}`,
   /** QA-081: D6 "Export all data" archives started in the current hour, per workspace — each reads every section. */
   dataExportWindow: (workspaceId: string) => `ratelimit:data-export:{${workspaceId}}`,
+  /** ADR 0051: one "Connect Google Calendar" attempt, from the click to Google's redirect back. Read once, 10 min. */
+  calendarConnectState: (state: string) => `calendar:connect:${state}`,
   /** ADR 0047: W2 guided answers sent to the generation model in the current hour, per workspace. */
   briefAnswersWindow: (workspaceId: string) => `ratelimit:brief-answers:{${workspaceId}}`,
   /** A2 "Resend" cooldown for one person; the value is the epoch ms it started (ADR 0036). */

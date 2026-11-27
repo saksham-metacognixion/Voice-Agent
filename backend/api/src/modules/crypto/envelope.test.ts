@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { EnvelopeCipher, KmsKeyWrapper, LocalKeyWrapper, envelope, type KmsLike } from './envelope';
+import { EnvelopeCipher, EnvelopeUnreadable, KmsKeyWrapper, LocalKeyWrapper, envelope, type KmsLike } from './envelope';
 import { SipCredentialsCipher, createSipCredentialsCipher } from './sip-credentials';
 
 /*
@@ -95,6 +95,34 @@ describe('KmsKeyWrapper', () => {
     const sealed = await local.encrypt(PASSWORD);
     const kms = new EnvelopeCipher(new KmsKeyWrapper(fakeKms(), 'key'));
     await expect(kms.decrypt(sealed)).rejects.toThrow(/not wrapped by KMS/);
+  });
+
+  it('tells an envelope that can never open from a key service that could not be asked', async () => {
+    const kms = fakeKms();
+    const cipher = new EnvelopeCipher(new KmsKeyWrapper(kms, 'key'));
+    const sealed = await cipher.encrypt(PASSWORD, 'aad');
+    const failing = (name: string) => {
+      kms.decrypt = async () => {
+        throw Object.assign(new Error(name), { name });
+      };
+      return cipher.decrypt(sealed, 'aad');
+    };
+    for (const name of ['InvalidCiphertextException', 'IncorrectKeyException']) await expect(failing(name)).rejects.toBeInstanceOf(EnvelopeUnreadable);
+    // An outage, a throttle or a denied call says nothing about the envelope.
+    for (const name of ['ThrottlingException', 'TimeoutError', 'AccessDeniedException', 'KMSInternalException', 'DisabledException']) {
+      const error = await failing(name).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(Error);
+      expect(error).not.toBeInstanceOf(EnvelopeUnreadable);
+    }
+  });
+
+  it('reads tampering, the wrong AAD, another master and a malformed value as unreadable', async () => {
+    const local = new EnvelopeCipher(LocalKeyWrapper.fromHex(MASTER));
+    const sealed = await local.encrypt(PASSWORD, 'aad');
+    await expect(local.decrypt(sealed, 'other')).rejects.toBeInstanceOf(EnvelopeUnreadable);
+    await expect(local.decrypt({ ...sealed, edk: Buffer.from(randomBytes(60)).toString('base64') }, 'aad')).rejects.toBeInstanceOf(EnvelopeUnreadable);
+    await expect(local.decrypt({ ...sealed, kid: 'local:00000000' }, 'aad')).rejects.toBeInstanceOf(EnvelopeUnreadable);
+    await expect(local.decrypt({ v: 1 } as never, 'aad')).rejects.toBeInstanceOf(EnvelopeUnreadable);
   });
 });
 
