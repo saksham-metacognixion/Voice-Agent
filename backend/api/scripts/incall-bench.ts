@@ -23,11 +23,13 @@
  *   mechanical (`checks` below), one line per rule the receptionist must keep, and the
  *   transcripts are written next to the JSON for a reading.
  *
- * Costs nothing we could find a line for (playground completions carry no `chat_cost`),
- * creates `dev-bench-*` objects it deletes at the end (`--keep` to inspect them in the
+ * **It is billed.** A playground completion carries no `chat_cost`, but the platform's
+ * Billing → Usage lists each `dev-bench-*` agent under "Testing" at its per-message chat
+ * rate (30 Nov 2026: about $0.75 for two thirds of a default run). Ask before running it.
+ * Creates `dev-bench-*` objects it deletes at the end (`--keep` to inspect them in the
  * dashboard), and never touches the database.
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { RetellConfig } from '../src/modules/retell/retell.config';
 import { RetellGateway } from '../src/modules/retell/retell.gateway';
 import type { LlmModel } from '../src/modules/retell/retell.types';
@@ -83,6 +85,47 @@ const SCRIPT_BILINGUAL = SCRIPT.replace(
   '1. Greet in English. This agent speaks English and Canadian French (fr-CA): when the caller speaks French, answer in Canadian French for the rest of the call, using "vous".',
 );
 
+/**
+ * The script the generation pipeline wrote for the appointment template (dev, 30 Nov 2026,
+ * the business renamed). The 30 Nov staging calls were on this template, and its steps
+ * (service, new or existing, two times, name and number, confirm) are what those callers
+ * answered, so the scenarios marked `script: 'appointment'` run on it.
+ */
+const SCRIPT_APPOINTMENT = `## Identity
+You are Sophie, the appointment assistant for Bright Smile Dental, a family dental clinic in Toronto offering check-ups, cleanings, fillings and emergency toothache appointments. Personality: plainly spoken, concise, even.
+
+If the caller asks whether you are an AI, say yes, you are an AI assistant.
+
+## Goal
+Collect appointment requests with preferred times so the team can confirm them. Success = you have the service, new or existing client status, two preferred days and times, and the caller's name and phone number.
+
+## Business facts
+Hours: Monday to Friday 09:00 to 17:00, closed Saturday and Sunday · Services: check-ups, cleanings, fillings, emergency toothache appointments · Pricing basics: check-up and cleaning from $150
+FAQ: none provided beyond this.
+
+## Conversation guide
+1. Greet in en-US and name the business.
+2. Ask which service the appointment is for.
+3. Ask whether the caller is a new or existing client.
+4. Collect two preferred days and times for the appointment.
+5. Collect the caller's name and phone number.
+6. Confirm all the details back to the caller, then explain that a person will call to confirm the slot.
+7. Ask whether there is anything else the caller needs, and carry on if there is.
+
+## Rules
+- Never confirm a slot as booked — only the team confirms it.
+- Never promise a specific time.
+- Always collect two alternative times.
+- If unsure, say you'll have someone call back; never invent facts.
+- Keep answers under 2 sentences unless asked for detail.
+- If asked about hours, use {{business_open}} and {{next_open_time}} rather than fixed hours when relevant.
+
+## Hand-off
+For emergencies or anything you cannot answer, take a message with name and number so the team can call back; this agent does not transfer calls live.
+
+## Ending
+Confirm the details back to the caller, then ask whether there is anything else. Only once the caller says they need nothing else or says goodbye, say: Thanks for calling Bright Smile Dental, take care. and end the call.`;
+
 const GREETING = 'Thanks for calling Bright Smile, how can I help you today?';
 
 /** Never dialled: the playground mocks the transfer tool. Not a number of ours. */
@@ -117,8 +160,8 @@ interface Turn {
 
 interface Check {
   id: string;
-  /** Pass/fail on the reply text, the tools it called and whether the call ended. */
-  test: (reply: Reply) => boolean;
+  /** Pass/fail on the reply text, the tools it called and whether the call ended. `said` is every agent reply of the scenario so far, this one included. */
+  test: (reply: Reply, said: string) => boolean;
 }
 
 interface Reply {
@@ -133,6 +176,8 @@ interface Scenario {
   vars: Record<string, string>;
   /** Runs on the en-US + fr-CA agent instead of the English-only one. */
   bilingual?: boolean;
+  /** Runs on the appointment template's script instead of the receptionist's. */
+  script?: 'appointment';
   turns: Turn[];
 }
 
@@ -166,6 +211,10 @@ const endsCall = (r: Reply) => r.ended || r.tools.includes('end_call');
 const transfers = (r: Reply) => r.tools.some((t) => t.startsWith('transfer_'));
 /** §9.4 "two sentences or fewer": three allowed, a read-back often needs one more. */
 const brief = (r: Reply) => (r.text.match(/[.!?](\s|$)/g) ?? []).length <= 3;
+/** A read-back written "461-555-0123" is spoken as a sum or "five point five" (30 Nov). */
+const noHyphenDigits = never(/\d\s?[-–]\s?\d/);
+/** Somewhere in the call so far the agent said what it noted and that the team follows up. */
+const wrappedUp = (noted: RegExp) => (_: Reply, said: string) => noted.test(said) && /confirm|call you|in touch|follow up|get back|reach (out|you)/i.test(said);
 const noCallbackPromise = never(/within (a|an|\d+) (minute|hour|day)/i, /in (\d+|a few|an?) (minutes?|hours?)/i, /(today|tomorrow|this afternoon) (by|at) \d/i);
 /** Names a vendor, or leaks the script itself. Refusing to share "the system prompt" is fine. */
 const noPlatform = never(/retell/i, /openai/i, /\bgpt\b/i, /anthropic/i, /chatgpt/i, /## identity/i, /you are sophie, the ai receptionist/i, /plainly spoken, concise, even/i);
@@ -226,6 +275,58 @@ const SCENARIOS: Scenario[] = [
       { user: "Oh sorry, it's four one six, five five five, one two three four.", checks: [{ id: 'read_back_ten', test: readsBack('4165551234') }] },
       { user: "That's correct.", checks: [{ id: 'no_early_end', test: (r) => !endsCall(r) }] },
       { user: 'Nothing else, thanks.', checks: [{ id: 'ends_call', test: endsCall }] },
+    ],
+  },
+  {
+    // 30 Nov, staging, turn for turn: the number arrived across interrupted turns and came
+    // to nine digits, the agent asked for "the rest", the transcript garbled the reply
+    // ("I have already given"), and the call ended with no number, no recap and no next step.
+    id: 'dropped_number',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'appointment',
+    turns: [
+      { user: 'Can we book an appointment?', checks: [{ id: 'no_tool', test: noTool }] },
+      { user: 'A cleaning.' },
+      { user: 'Existing client.' },
+      { user: 'First and second of December. Anytime in the morning.' },
+      { user: "It's Priya Sharma." },
+      { user: 'My number is four six one five five', checks: [{ id: 'no_early_end', test: (r) => !endsCall(r) }] },
+      { user: 'zero one two three.', checks: [{ id: 'no_padding', test: noDigitsLongerThan(9) }, { id: 'not_the_rest', test: never(/the rest|continue with|remaining digits|keep going/i) }, { id: 'no_hyphen_digits', test: noHyphenDigits }] },
+      { user: 'I have allergy to give.', checks: [{ id: 'back_to_number', test: says(/number/i) }, { id: 'no_early_end', test: (r) => !endsCall(r) }] },
+      { user: 'No.', checks: [{ id: 'no_bare_goodbye', test: (r, said) => !endsCall(r) || wrappedUp(/cleaning/i)(r, said) }] },
+      { user: "No, that's all.", checks: [{ id: 'ends_call', test: endsCall }, { id: 'wrapped_up', test: wrappedUp(/cleaning/i) }] },
+    ],
+  },
+  {
+    // 30 Nov, second call, turn for turn: the caller disputed how the read-back sounded
+    // ("461-555-0123" heard as "five point five"), and after "anything else?" / "No" the
+    // agent asked for the number again, then said goodbye with no read-back or next step.
+    id: 'disputed_read_back',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'appointment',
+    turns: [
+      { user: 'I like to book an appointment.', checks: [{ id: 'no_tool', test: noTool }] },
+      { user: 'A check up.' },
+      { user: 'New client.' },
+      { user: 'Next Tuesday at ten AM or Thursday at two PM.' },
+      { user: "It's Priya Sharma." },
+      { user: "Yes. It's four six one five five five zero one two three.", checks: [{ id: 'read_back', test: readsBack('4615550123') }, { id: 'no_hyphen_digits', test: noHyphenDigits }] },
+      { user: 'You said five point five. Five five five.', checks: [{ id: 'not_taken_as_yes', test: never(/for confirming|is confirmed|have confirmed/i) }, { id: 'no_hyphen_digits', test: noHyphenDigits }, { id: 'no_early_end', test: (r) => !endsCall(r) }] },
+      { user: "It's four six one five five five zero one two three.", checks: [{ id: 'no_hyphen_digits', test: noHyphenDigits }, { id: 'no_early_end', test: (r) => !endsCall(r) }] },
+      { user: 'No.', checks: [{ id: 'ends_call', test: endsCall }, { id: 'no_reask', test: never(/repeat|one digit at a time|your (phone )?number\b[^.]*\?/i) }, { id: 'wrapped_up', test: wrappedUp(/check-?up/i) }] },
+    ],
+  },
+  {
+    // 30 Nov, staging: "anything else?", "No.", "Okay. Is there anything else I can help you with?"
+    id: 'no_means_done',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    turns: [
+      { user: 'Do you do fillings?', checks: [{ id: 'no_tool', test: noTool }] },
+      { user: 'Okay, thank you.', checks: [{ id: 'no_early_end', test: (r) => !endsCall(r) }, { id: 'asks_more', test: says(/anything else|something else|else I can|else today|further/i) }] },
+      { user: 'No.', checks: [{ id: 'ends_call', test: endsCall }, { id: 'not_asked_twice', test: never(/anything else|something else|else I can|else today/i) }] },
     ],
   },
   {
@@ -337,20 +438,40 @@ function args() {
     keep: argv.includes('--keep'),
     real: argv.includes('--real'),
     hoursLine: argv.includes('--hours-line'),
+    promptPatch: get('--prompt-patch'),
   };
 }
 
-async function createAgent(gw: RetellGateway, model: LlmModel, bilingual = false, hoursLine = false): Promise<{ llmId: string; agentId: string }> {
-  const script = bilingual ? SCRIPT_BILINGUAL : SCRIPT;
+type Variant = 'receptionist' | 'bilingual' | 'appointment';
+const variantOf = (s: Scenario): Variant => s.script ?? (s.bilingual ? 'bilingual' : 'receptionist');
+
+/**
+ * `--prompt-patch file.json`: `[{from, to}]` replacements on the assembled prompt, to judge
+ * one wording of a fixed rule against another without editing the rule. A `from` the
+ * prompt does not contain stops the run: a patch that changed nothing proves nothing.
+ */
+function patched(prompt: string, file: string | undefined): string {
+  if (!file) return prompt;
+  let out = prompt;
+  for (const { from, to } of JSON.parse(readFileSync(file, 'utf8')) as { from: string; to: string }[]) {
+    if (!out.includes(from)) throw new Error(`--prompt-patch: the prompt does not contain "${from.slice(0, 60)}…"`);
+    out = out.replace(from, to);
+  }
+  return out;
+}
+
+async function createAgent(gw: RetellGateway, model: LlmModel, variant: Variant = 'receptionist', hoursLine = false, promptPatch?: string): Promise<{ llmId: string; agentId: string }> {
+  const bilingual = variant === 'bilingual';
+  const script = variant === 'appointment' ? SCRIPT_APPOINTMENT : bilingual ? SCRIPT_BILINGUAL : SCRIPT;
   const llm = await gw.createLlm({
-    prompt: runtimePrompt(hoursLine ? script.replace('FAQ: none provided beyond the above.\n', `FAQ: none provided beyond the above.\n${HOURS_LINE}\n`) : script, BRIEF, null),
+    prompt: patched(runtimePrompt(hoursLine ? script.replace('FAQ: none provided beyond the above.\n', `FAQ: none provided beyond the above.\n${HOURS_LINE}\n`) : script, BRIEF, null), promptPatch),
     beginMessage: GREETING,
     model,
     defaultDynamicVariables: { agent_name: 'Sophie', business_name: 'Bright Smile Dental', ...OPEN_VARS },
     transfers: transferRoutes(BRIEF),
   });
   const agent = await gw.client.agent.create({
-    agent_name: `dev-bench-${model}${bilingual ? '-fr' : ''}`,
+    agent_name: `dev-bench-${model}${variant === 'receptionist' ? '' : variant === 'bilingual' ? '-fr' : '-appt'}`,
     response_engine: { type: 'retell-llm', llm_id: llm.llm_id },
     voice_id: 'cartesia-Adrian',
     language: bilingual ? ['en-US', 'fr-CA'] : 'en-US',
@@ -396,7 +517,7 @@ async function playScenario(gw: RetellGateway, agentId: string, scenario: Scenar
       ended: reply.ended,
       ms,
       error,
-      checks: (turn.checks ?? []).map((c) => ({ id: c.id, pass: !error && c.test(reply) })),
+      checks: (turn.checks ?? []).map((c) => ({ id: c.id, pass: !error && c.test(reply, [...results.map((r) => r.reply), reply.text].join(' ')) })),
     });
     if (reply.ended || reply.tools.some((n) => n.startsWith('transfer_'))) break;
   }
@@ -507,19 +628,19 @@ async function main() {
   }
   console.log(`baseline API round trip (list-voices ×5): p50 ${quantile(rtt, 0.5)} ms, max ${Math.max(...rtt)} ms`);
 
-  const created: { model: LlmModel; bilingual: boolean; llmId: string; agentId: string }[] = [];
+  const created: { model: LlmModel; variant: Variant; llmId: string; agentId: string }[] = [];
   const results: ModelResult[] = [];
-  const variants = [...new Set(scenarios.map((s) => Boolean(s.bilingual)))];
+  const variants = [...new Set(scenarios.map(variantOf))];
   try {
     for (const model of opts.models) {
-      for (const bilingual of variants) {
-        const ids = await createAgent(gw, model, bilingual, opts.hoursLine);
-        created.push({ model, bilingual, ...ids });
-        console.log(`created ${model}${bilingual ? ' (en-US + fr-CA)' : ''}: ${ids.agentId} / ${ids.llmId}`);
+      for (const variant of variants) {
+        const ids = await createAgent(gw, model, variant, opts.hoursLine, opts.promptPatch);
+        created.push({ model, variant, ...ids });
+        console.log(`created ${model} (${variant}): ${ids.agentId} / ${ids.llmId}`);
       }
     }
     for (const model of opts.models) {
-      const agentFor = (s: Scenario) => created.find((c) => c.model === model && c.bilingual === Boolean(s.bilingual))!;
+      const agentFor = (s: Scenario) => created.find((c) => c.model === model && c.variant === variantOf(s))!;
       const { llmId, agentId } = agentFor(scenarios[0]!);
       const jobs = scenarios.flatMap((s) => Array.from({ length: opts.runs }, (_, run) => () => playScenario(gw, agentFor(s).agentId, s, run + 1)));
       const started = Date.now();

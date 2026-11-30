@@ -31,7 +31,7 @@ export interface CapturedPhoneInput {
 export function checkCapturedPhones(input: CapturedPhoneInput): CapturedPhoneCheck[] {
   if (!input.captured || typeof input.captured !== 'object' || Array.isArray(input.captured)) return [];
   const regions = supportedRegions(input.regions);
-  const spoken = input.callerTurns.flatMap(digitRuns);
+  const spoken = dictatedRuns(input.callerTurns);
   const runs = spoken.map((r) => r.digits);
   const windows = joinedWindows(runs);
   const heard = phoneLengthRuns(runs);
@@ -144,6 +144,28 @@ interface DigitRun {
   digits: string;
   /** Said right after "not": the group the caller is rejecting ("four one six, not nine six"). */
   rejected: boolean;
+  /** The whole utterance was this one run: digits and fillers, no other word. */
+  alone?: boolean;
+}
+
+/** A run this long is a number already; a digits-only turn after it starts a new run. */
+const DICTATION_JOIN_BELOW = 7;
+
+/**
+ * Every caller turn's runs, with a number dictated one piece per turn put back together:
+ * "four", "six", "one", "five", "five", "zero one two three" arrived as six turns because
+ * the agent kept cutting in (30 Nov), and `joinedWindows` joins three runs at most. Only
+ * turns that are nothing but digits are joined, so "a table for 4" never extends a number.
+ */
+function dictatedRuns(turns: readonly string[]): DigitRun[] {
+  const out: DigitRun[] = [];
+  for (const turn of turns) {
+    const runs = digitRuns(turn);
+    const last = out[out.length - 1];
+    if (runs.length === 1 && runs[0]!.alone && last?.alone && last.digits.length < DICTATION_JOIN_BELOW) last.digits += runs[0]!.digits;
+    else out.push(...runs);
+  }
+  return out;
 }
 
 function digitRuns(utterance: string): DigitRun[] {
@@ -154,10 +176,12 @@ function digitRuns(utterance: string): DigitRun[] {
   const runs: DigitRun[] = [];
   let run = '';
   let rejected = false;
+  let otherWords = false;
   const end = (token?: string) => {
     if (run) runs.push({ digits: run, rejected });
     run = '';
     rejected = token === 'not';
+    if (token !== undefined) otherWords = true;
   };
   const digitOf = (token: string | undefined): string | null =>
     token === undefined ? null : /^\d$/.test(token) ? token : (UNITS[token] ?? null);
@@ -183,6 +207,7 @@ function digitRuns(utterance: string): DigitRun[] {
     else end(token);
   }
   end();
+  if (runs.length === 1 && !otherWords) runs[0]!.alone = true;
   return runs;
 }
 

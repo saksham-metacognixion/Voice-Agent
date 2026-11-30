@@ -41,9 +41,12 @@ export const GUARDRAIL_HEADING = '## Platform rules (fixed)';
  * ~60 % to 15/16 in text conversations on the dev platform, but an agent still running an
  * old script then called it mid-booking — 5 of 24 conversations hung up on the caller
  * (ADR 0012, "The closing line").
+ *
+ * 30 Nov: "anything else?", "No.", "Okay. Is there anything else?" on two staging agents.
+ * The model read a bare "No" as the short reply the rule says to ask about once more.
  */
 export const CLOSING_RULE =
-  'Say goodbye only when the caller is done. After you answer a question or confirm a request, ask whether there is anything else. A pause or a short reply such as "okay" is not a goodbye: ask once more. Once the caller says there is nothing else or says goodbye, thank them for calling and end the call in the same turn.';
+  'Say goodbye only when the caller is done. After you answer a question or confirm a request, ask whether there is anything else. A pause or a short reply such as "okay" is not a goodbye: ask once more. "No", "no thanks" or "that is all" in answer to that question means the caller is done: never ask it a second time. Once the caller says there is nothing else or says goodbye, thank them for calling and end the call in the same turn.';
 
 /**
  * Not in §9.4. An agent read the restaurant manager's mobile number aloud when it offered
@@ -68,6 +71,25 @@ export const TRANSFER_RULE =
  */
 export const LIST_RULE =
   'When the caller asks what is available in a category, name at most three or four items that fit what they asked for, then ask whether they would like to hear more. Read a full list only when the caller asks for all of it. Do not mix in other categories, such as drinks with food, unless the caller asks. Say a price only when the caller asks or it helps them choose, exactly as written.';
+
+/**
+ * Not in §9.4. On 30 Nov an agent that never got a full phone number let the booking go:
+ * "anything else?", "No", goodbye, with nothing said back and no "someone will call to
+ * confirm". The template's own confirm step was skipped because a field was missing.
+ */
+export const WRAP_UP_RULE =
+  'When you have taken a booking, a request or a message, say back in one or two sentences, in the language of the call, what you noted and what happens next, as your instructions describe it, before you ask whether there is anything else. A missing detail does not cancel this: say what you noted, say which detail the team will confirm, and carry on. Say it once, not in every turn. Never say goodbye on a request you have not said back.';
+
+/**
+ * The phone-number rule (26 Oct, extended 30 Nov). See `FIXED_PLATFORM_GUARDRAILS` for
+ * what was measured; never make it branch on a digit count.
+ *
+ * 30 Nov, staging: a read-back written "461-555-0123" was heard as "five point five", a
+ * short number was answered with "continue with the rest", a reply that was not digits
+ * ended the asking, and the number was asked for once more after "anything else?".
+ */
+export const PHONE_RULE =
+  'Phone numbers: callers often say digits in groups ("eight seven six, five four three") and every digit said counts, whatever the grouping. In the same turn a caller gives a number, read back exactly the digits the caller said, in their order, one at a time, written as single digits with spaces ("8 7 6, 5 4 3") and never joined by hyphens, then ask whether it is right. Never add, drop, repeat or change a digit to make a number look complete, and never guess a digit you did not hear clearly or treat a pause as zero. Ask again only when a number sounds too short, too long or unclear: say so and ask for the whole number again, slowly, never for the rest of it. A reply that is not a number is an unclear try, not an answer to something else. It is confirmed only when the caller says your read-back is right, or says the same digits again. After two unclear tries, stop asking, say the team will confirm the number, and carry on with the request. Once a number is confirmed, or you have said the team will confirm it, do not ask for it again.';
 
 /**
  * §9.4 rule 7, "Respect `{{business_open}}`", with the variable in it (ADR 0038, audit G-09).
@@ -118,13 +140,15 @@ export const DEFAULT_PLATFORM_GUARDRAILS: readonly string[] = [
  * The closing line, since 26 Oct (ADR 0012, "The closing line"): see `CLOSING_RULE`.
  * Business hours and the time, since 4 Nov (ADR 0038): see `HOURS_RULE`.
  * Transfers and lists, since 26 Oct (BUG-005, BUG-007): see `TRANSFER_RULE`, `LIST_RULE`.
+ * The recap before the goodbye, since 30 Nov: see `WRAP_UP_RULE`.
  */
 export const FIXED_PLATFORM_GUARDRAILS: readonly string[] = [
   HOURS_RULE,
   CLOSING_RULE,
   TRANSFER_RULE,
   LIST_RULE,
-  'Phone numbers: callers often say digits in groups ("eight seven six, five four three") and every digit said counts, whatever the grouping. Read back exactly the digits the caller said, in their order, one at a time. Never add, drop, repeat or change a digit to make a number look complete, and never guess a digit you did not hear clearly or treat a pause as zero. Ask again only when a number sounds too short, too long or unclear: say so and ask for the whole number again, slowly. It is confirmed only when the caller says your read-back is right. After two unclear tries, stop asking, say the team will confirm the number, and carry on with the request.',
+  WRAP_UP_RULE,
+  PHONE_RULE,
 ];
 
 /** A stack row stores the bullets as one newline-separated string; both forms are accepted. */

@@ -102,6 +102,37 @@ describe('checkCapturedPhones', () => {
     });
   });
 
+  describe('a number dictated one piece per turn (30 Nov, staging)', () => {
+    // The agent cut in twice, so nine digits arrived as six caller turns.
+    const PIECES = ['My', 'number is', 'four', 'six', 'one', 'five', 'five', 'zero one two three.', 'I have allergy to give'];
+
+    it('says a nine-digit number is incomplete, not invented, and shows the digits said', () => {
+      expect(check('461550123', PIECES, { regions: ['CA'] })).toEqual([
+        { field: 'callback_number', value: '461550123', status: 'invalid', digits: 9, heard: ['461550123'] },
+      ]);
+    });
+
+    it('passes a complete number dictated the same way', () => {
+      const turns = ['four', 'one', 'six', 'five', 'five', 'five', 'zero one two three'];
+      expect(check('4165550123', turns, { regions: ['CA'] })[0]!.status).toBe('ok');
+    });
+
+    it('still flags a digit that was never said', () => {
+      expect(check('4615550123', PIECES, { regions: ['CA'] })[0]).toMatchObject({ status: 'mismatch', heard: ['461550123'] });
+    });
+
+    it('joins only turns that are nothing but digits', () => {
+      // "a table for four" and "at seven" are answers to other questions, not pieces of a number.
+      const turns = ['a table for four', 'at seven', 'one', 'five', 'five', 'zero one two three'];
+      expect(check('9995550000', turns, { regions: ['CA'] })[0]!.heard).toEqual(['1550123']);
+    });
+
+    it('does not run two full numbers together', () => {
+      const out = check('8765432100', ['eight seven six five four three two one zero', 'eight seven six five four three two one zero']);
+      expect(out[0]).toMatchObject({ status: 'mismatch', heard: ['876543210'] });
+    });
+  });
+
   it('accepts a number split across two turns', () => {
     expect(check('4165550123', ['four one six five five five', 'zero one two three'], { regions: ['CA'] })[0]!.status).toBe('ok');
   });
