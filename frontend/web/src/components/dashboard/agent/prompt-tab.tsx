@@ -12,6 +12,7 @@ import { errorMessage } from '@/src/lib/errors';
 import { useDebouncedCallback } from '@/src/lib/use-debounced';
 import { useLeaveGuard } from '@/src/lib/use-leave-guard';
 import { formatNumber } from '@/src/lib/format';
+import { onNewScriptBase, sameScriptBase, scriptBaseOf, scriptDirty } from '@/src/dashboard/script-base';
 import { useServerCopy } from '@/src/i18n/server-copy';
 
 const MIN_PROMPT = 50;
@@ -48,20 +49,30 @@ export function PromptTab({ agent, canEdit, onDirtyChange }: { agent: AgentDetai
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const baseKey = `${base?.version_no}|${base?.editable_prompt}|${base?.greeting}|${base?.closing}`;
+  // The version the text on screen was loaded from. Unsaved typing is measured against it.
+  const [loaded, setLoaded] = React.useState(() => scriptBaseOf(base));
+  const ownSave = React.useRef(false);
+  const current = scriptBaseOf(base);
 
-  // A new base version (a save, a regenerate elsewhere) resets the editor to it — but not
-  // over unsaved typing: that would silently throw the person's work away.
-  const dirtyRef = React.useRef(false);
-  React.useEffect(() => {
-    if (dirtyRef.current) return;
-    setPrompt(base?.editable_prompt ?? '');
-    setGreeting(base?.greeting ?? '');
-    setClosing(base?.closing ?? '');
+  function loadBase() {
+    setLoaded(current);
+    setPrompt(current.prompt);
+    setGreeting(current.greeting);
+    setClosing(current.closing);
     setLint(base?.lint ?? null);
+    setError(null);
+  }
+
+  // A newer version (a save here, a regenerate) replaces the text, except over unsaved
+  // typing: then the notice below asks which of the two to keep.
+  React.useEffect(() => {
+    const decision = onNewScriptBase({ text: { prompt, greeting, closing }, loaded, next: current, ownSave: ownSave.current });
+    ownSave.current = false;
+    if (decision === 'load') loadBase();
   }, [baseKey]);
 
-  const dirty = Boolean(base) && (prompt !== (base?.editable_prompt ?? '') || greeting !== (base?.greeting ?? '') || closing !== (base?.closing ?? ''));
-  dirtyRef.current = dirty;
+  const dirty = Boolean(base) && scriptDirty({ prompt, greeting, closing }, loaded);
+  const outdated = dirty && !sameScriptBase(loaded, current);
   React.useEffect(() => {
     onDirtyChange?.(dirty);
     return () => onDirtyChange?.(false);
@@ -108,7 +119,7 @@ export function PromptTab({ agent, canEdit, onDirtyChange }: { agent: AgentDetai
   const fieldFindings = (field: string) => lint?.findings.filter((f) => f.field === field) ?? [];
 
   async function save() {
-    if (!base || !dirty || tooShort || tooLong || noGreeting) return;
+    if (!base || !dirty || outdated || tooShort || tooLong || noGreeting) return;
     setSaving(true);
     setError(null);
     debouncedLint.cancel();
@@ -116,7 +127,7 @@ export function PromptTab({ agent, canEdit, onDirtyChange }: { agent: AgentDetai
     setLinting(false);
     try {
       const version = await updateVersionPrompt(api, { id: agent.id, v: String(base.version_no) }, { prompt, greeting: greeting.trim(), closing: closing.trim() || null });
-      dirtyRef.current = false;
+      ownSave.current = true;
       setLint(version.lint);
       track('prompt_saved', { agent_id: agent.id, version_no: version.version_no, base_version: base.version_no, chars: prompt.length });
       toast.success(t('saved', { n: version.version_no }));
@@ -142,13 +153,40 @@ export function PromptTab({ agent, canEdit, onDirtyChange }: { agent: AgentDetai
           <div className="flex items-center gap-2">
             {dirty ? <Badge variant="warning">{tc('common.unsaved')}</Badge> : null}
             {canEdit ? (
-              <Button onClick={() => void save()} disabled={!dirty || tooShort || tooLong || noGreeting} loading={saving}>
+              <Button onClick={() => void save()} disabled={!dirty || outdated || tooShort || tooLong || noGreeting} loading={saving}>
                 <Save /> {t('save')}
               </Button>
             ) : null}
           </div>
         </div>
         {error ? <Alert variant="danger">{error}</Alert> : null}
+        {outdated && canEdit ? (
+          <Alert
+            variant="warning"
+            title={t('outdated.title', { n: current.version_no ?? 0 })}
+            data-testid="script-outdated"
+            actions={
+              <>
+                <Button size="sm" onClick={loadBase}>
+                  {t('outdated.load', { n: current.version_no ?? 0 })}
+                </Button>
+                {/* Keeping the typing moves it onto the new version, so Save writes the next one after it. */}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setLoaded(current);
+                    void runLint(prompt, greeting);
+                  }}
+                >
+                  {t('outdated.keep')}
+                </Button>
+              </>
+            }
+          >
+            {t('outdated.body', { n: current.version_no ?? 0, from: loaded.version_no ?? 0 })}
+          </Alert>
+        ) : null}
 
         <Field id="prompt-greeting" label={t('greeting')} description={t('greetingHint')} error={noGreeting && canEdit ? t('greetingRequired') : fieldFindings('greeting').map((f) => f.message).join(' ') || undefined}>
           <Input id="prompt-greeting" value={greeting} maxLength={500} disabled={!canEdit} onChange={(e) => onGreeting(e.target.value)} invalid={(noGreeting && canEdit) || fieldFindings('greeting').some((f) => f.severity === 'error')} />

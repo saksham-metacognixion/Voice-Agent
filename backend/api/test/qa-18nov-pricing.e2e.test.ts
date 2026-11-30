@@ -88,6 +88,7 @@ beforeAll(async () => {
 
   const stripe = h.app.get(StripeGateway);
   vi.spyOn(stripe, 'ensureProduct').mockResolvedValue('prod_qa18');
+  vi.spyOn(stripe, 'describeProduct').mockResolvedValue(false);
   vi.spyOn(stripe, 'findPriceByLookupKey').mockResolvedValue(null);
   vi.spyOn(stripe, 'createPrice').mockImplementation(async (input) => `price_${input.pack.id}_${input.lookupKey}`);
   vi.spyOn(stripe, 'archivePrice').mockResolvedValue(undefined);

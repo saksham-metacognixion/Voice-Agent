@@ -199,7 +199,14 @@ permissions all or nothing, a one-time Redis `state` that works only in the brow
 refresh token sealed by `CalendarTokenCipher` on the SIP master, owned calendars only,
 `needs_reconnect` as a state (only for `EnvelopeUnreadable` or a refused grant, never a key-service
 outage), a failed attempt revoked only when that cannot end a working connection's grant (`mayRevoke`),
-Settings → Calendar as the screen (27 Nov; no booking yet). Rejected and why, in `docs/decisions/0001-tech-stack.md`: plain Fastify (less ceremony but the spec
+Settings → Calendar as the screen (27 Nov; no booking yet), 0052 booking settings, free times
+and double-booking protection — `booking_settings` per workspace (length, two buffers, notice,
+days ahead, hours in the workspace zone; a proposal until saved), one pure `freeSlots` /
+`slotProblem` in `@portal/schemas` (starts one appointment plus the larger buffer apart),
+busy = Google free/busy + our fresh `pending` rows, a `bookings` row per attempt whose id is
+the event's id, `lock:booking:{ws}`, the `bookings_no_overlap_excl` constraint, free/busy
+again right before the insert, own rows settled from the calendar under the lock, `tool_call_id`
+and (call, time) as the two repeat keys (30 Nov; no tool route yet, no event created at Google yet). Rejected and why, in `docs/decisions/0001-tech-stack.md`: plain Fastify (less ceremony but the spec
 names NestJS), Drizzle (SQL-first migrations but the spec names Prisma), FastAPI (would fork the shared
 zod schema layer), Next.js route handlers only (breaks SSE and BullMQ).
 
@@ -258,7 +265,7 @@ wallet, billing, webhooks, notifications, events, jobs, admin`, plus `config` (p
 `redis`, `retell`, `runtime-cache` (the Redis projection the inbound path reads), `scheduled`,
 and since D6 `activation` (§13.8), `crypto` (envelope encryption, global) and `alerts` (ops
 alerts, global); since D18 `outbound` (click-to-call and its gates, above `calls`); since ADR 0032
-`data-requests` (D6 export zip and delete request, above `calls` and `wallet`, nothing imports it); since ADR 0051 `calendar` (the workspace's Google Calendar connection; `GoogleCalendarGateway` is the only code that talks to Google; nothing imports it yet); since D12 `admin` (admin §9: every `/admin/*` route, `StaffAuditService`,
+`data-requests` (D6 export zip and delete request, above `calls` and `wallet`, nothing imports it); since ADR 0051 `calendar` (the workspace's Google Calendar connection; `GoogleCalendarGateway` is the only code that talks to Google); since ADR 0052 `booking` (settings, `AvailabilityService`, `BookingService`; above `calendar`, nothing imports it yet — the agent's tool route will); since D12 `admin` (admin §9: every `/admin/*` route, `StaffAuditService`,
 `StaffLimitsService`, `ImpersonationService`, plus the customer-namespace `/impersonation`
 routes) — the top of the graph, imports wallet/runtime-cache/billing/webhooks/config/agents/
 events/calls and nothing imports it; since D7 `notifications` (§13.1: the outbox, the email sender, the customer
@@ -548,6 +555,11 @@ job settles.
   (`modules/calls/captured-phones.ts`, `mismatch` / `invalid` / `ok`, with the digits the
   caller did say). Read-time only: the platform's analysis is never rewritten, and nothing
   repairs a number. D2 and the W5 card show the warning (`PhoneCheckNote`).
+  **A part corrected in a later group still counts as said** (30 Nov, `saidWithCorrection`):
+  one later group of 2 to 5 digits laid over a stretch of the earlier dictation of its own
+  length, give or take one digit, with at least 6 digits kept from the dictation; a group
+  said right after "not" is the one the caller rejected and never vouches for a number.
+  A read-back the caller agreed to is never the evidence: that is the 26 Oct case.
 - **A staff transfer number is never in anything the model reads** (ADR 0012, "staff
   transfers", BUG-005). It is the `transfer_call` destination and the `transfer_number_N`
   variables only; `briefForModel`, `transferSection()` and the tool description
@@ -1252,6 +1264,11 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   so edits survive "Hide", and Continue is disabled while it holds unsaved edits
   (`onDirtyChange`). `WizardHeading`'s subtitle is a `<div>`: `AgentContextBanner` is a
   `<p>`, and `<p>` inside `<p>` is a hydration error.
+  **The editor's "unsaved" is measured against the version its text was loaded from**
+  (`src/dashboard/script-base.ts`, 30 Nov), never the newest one: measured against a version
+  that had just arrived, a regenerated script read as unsaved typing and the old text stayed.
+  A newer version loads into an editor nobody typed in (and after its own save); over real
+  typing it shows the `outdated` notice ("Load version N" / "Keep my edits") and Save waits.
 - **The category is `agents.template_id` + `agents.industry`, shown wherever the agent is
   edited** (ADR 0020 §1): `AgentContextBanner` under the W2/W4 headings, `TemplateBadge`
   in the D3 header, the template's `example_texts` as the W2 placeholder
@@ -1538,6 +1555,52 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   (`supportPath()`), the Customer 360 `tickets` tab, and the portal's Help page form +
   "My tickets". Exit check: `test/d13-support.e2e.test.ts` (16 cases).
 
+**Booking (ADR 0052; the tool call is ADR 0050)**
+
+- **Free times and the check on a booking are one calculation**: `freeSlots`, `slotProblem`,
+  `candidateSlots` in `shared/schemas/src/booking.ts`, pure, in instants. Booking hours are wall
+  clock in `tenants.timezone` (`zonedInstant`; never the calendar's zone, never a fixed offset).
+  Starts are `slotStepMinutes` apart (appointment + the larger buffer) from each opening's first
+  minute; a time is free when nothing busy touches `[start − before, end + after)`.
+- **Nothing is bookable until `booking_settings` is saved.** `GET /booking/settings` answers a
+  proposal (`saved: false`) and writes nothing; `BookingSettingsService.context()` answers
+  `settings: null` and every caller refuses on it.
+- **Busy = Google free/busy for the chosen calendar + our `pending` rows younger than
+  `PENDING_FRESH_MS`.** Never our `confirmed` rows: a business cancels by deleting the event in
+  its calendar, and that must free the time.
+- **A booking is `BookingService.book()` and nothing else.** In order: an earlier row for the
+  `tool_call_id` or for (call, time) is the answer; `slotProblem`; `lock:booking:{ws}`; our rows
+  around the time settled from the calendar (`settleHeld`); the `pending` row (the claim, id =
+  event id via `eventIdFor`); free/busy again; the insert. `bookings_no_overlap_excl` is the
+  backstop when the lock was lost. **An insert Google did not answer leaves the row `pending`**
+  (never `failed`, never retried blind); a stated 4xx is `failed`. A repeat that finds its row
+  still `pending` takes the lock and asks the calendar (`settleCutOff`). **A `pending` row
+  younger than `PENDING_FRESH_MS` whose event is not there keeps its time** (`mayStillArrive`:
+  the insert's deadline is ours, and the event can land after we stopped waiting); only an
+  older one is written off `abandoned`. **"Confirmed" is
+  answered only by the request whose own update moved the row** (`settle` returns the count;
+  `answerDisplaced`, ops alert `booking_event_without_booking`), and no event is sent later than
+  `BOOKING_INSERT_BY_MS` into the lock, nor with less than `BOOKING_MIN_INSERT_MS` of the
+  caller's `answerBy` left (the tool route's deadline; a token refresh is not cut to it).
+- **`settleHeld` believes the calendar about where an event is, not only whether it is**: a moved
+  event's row follows it (`follow`), and `eventExists` answers null only after the calendar
+  list says the calendar is still there (Google's 404 is the same for both). The rows are asked
+  about in parallel; nothing is written unless every answer came. Reasons are
+  `bookingFailureReason`, ours, because the agent reads the answer aloud (ADR 0050 finding 12).
+- No network inside `withWorkspace` here either: every step is read, close, Google, reopen.
+- Google's refusals are read by `CalendarService.readingGoogle` / `withCalendar`; do not catch
+  `GoogleGrantRevoked` anywhere else.
+- Exit check: `test/d25-booking.e2e.test.ts` (47) with `test/google-fixtures.ts`.
+  Against Google itself: `pnpm --filter @portal/api verify:booking` (dev only; one real booking,
+  repeat, refusal, 409, delete, rebook; removes its events and rows).
+- **A Stripe Product's description states the rates, and changes only once its version is in
+  effect**: `StripePriceSyncService.describeProducts(version, config)` runs beside
+  `archiveSuperseded`, never in `sync` (the Product is what today's checkout shows).
+  `StripeGateway.describeProduct` reads first and writes only a difference; a failure is logged,
+  never a failed publish. An e2e that stubs the sync stubs it too.
+- A per-calendar error inside a free/busy answer means "calendar gone" only for `notFound`;
+  the form's problems are `bookingSettingsProblems()` kinds, never matched on message text.
+
 **Two currencies (§5.5 #2 — ADR 0049)**
 
 - **USD is the base; CAD is derived in one function.** Packs are published in USD. A CAD figure is
@@ -1793,6 +1856,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
 | `fwdtest:{e164}`             | the "Test forwarding" ringing for a number, `SET NX` 90 s — the lease and the inbound path's cue (D17, ADR 0029)        |
 | `ratelimit:fwd-test:{number}` | forwarding tests this hour, per number (D17)                                                                           |
 | `ratelimit:data-export:{ws}` | D6 "Export all data" zips this hour, 5 max (ADR 0032)                                                                    |
+| `lock:booking:{ws}`          | the one booking being made on the workspace's calendar: `SET NX`, the holder's token, 60 s; not acquired in 4 s (or Redis down) = refused `busy` (ADR 0052) |
 | `calendar:connect:{state}`   | who started a Google Calendar connection and the hash of their browser's cookie key, read once by the callback, 10 min (ADR 0051) |
 | `ratelimit:brief-answers:{ws}` | W2 guided answers sent to the generation model this hour, 30 max (ADR 0047)                                          |
 | `ratelimit:verify-email:{user}` / `…:{hour}` | A2 "Resend": the 60 s cooldown (value = when it started) / sends in one clock hour, 5 max (ADR 0036) |
@@ -1987,6 +2051,11 @@ throws and never waits past its budget (ADR 0010 §6).
   `GET /calendar/google/calendars`, `PUT /calendar/google/calendar {calendar_id}` and
   `DELETE /calendar/google` (owner/admin; `CALENDAR_NOT_CONNECTED`, `CALENDAR_RECONNECT_REQUIRED`,
   `NOT_CONFIGURED`, `UPSTREAM_UNAVAILABLE`).
+- ADR 0052 routes (tag `booking`): `GET /booking/settings` (any member, `bookingSettingsResponse`;
+  `saved: false` = a proposal), `PUT /booking/settings` (owner/admin, `bookingSettingsInput`, the
+  whole set replaced; `VALIDATION_FAILED`, `WORKSPACE_TIMEZONE_INVALID`),
+  `GET /booking/availability?from=&days=` (any member, ≤ 14 dates, read from Google now;
+  `BOOKING_NOT_CONFIGURED`, `CALENDAR_NOT_SELECTED` and the calendar routes' codes). No route books.
 - Webhook routes take no JWT: `/webhooks/retell`, `/webhooks/retell/inbound/:number_token`,
   `/webhooks/stripe`, `/webhooks/auth`.
 
@@ -1998,7 +2067,8 @@ credit_ledger, purchases, packs, webhook_events, jobs, alerts`, plus since D7 `n
 (the outbox) and `reconciliation_runs` (global, staff-only), and since D18 `outbound_calls`
 and `dnc_entries`, and since ADR 0049 `exchange_rates` (global, staff-only, never updated in its
 rate or deleted), and since ADR 0051 `calendar_connections` (one per workspace, the refresh
-token as an envelope).
+token as an envelope), and since ADR 0052 `booking_settings` (one per workspace) and `bookings`
+(one per attempt; `pending`/`confirmed` rows never overlap on a calendar).
 
 Admin (§8): `staff_users, staff_role_limits, pricing_drafts, pricing_configs, stripe_price_map,
 promo_codes, custom_deals, tenant_overrides, agent_stack_configs, retell_cost_inputs,
@@ -2024,7 +2094,9 @@ paid | payment_failed | voided | marked_uncollectible`, `charge.dispute.created`
 `StripeEventHandler.HANDLED`; subscribe the dashboard endpoint to exactly that.
 
 **Google** (ADR 0051): OAuth 2.0 web client, `oauth2/v2/auth`, `oauth2.googleapis.com/token` and
-`/revoke`, `calendar/v3/users/me/calendarList` (and `/primary`). Scopes `calendar.freebusy`, `calendar.events.owned`,
+`/revoke`, `calendar/v3/users/me/calendarList` (and `/primary`), and since ADR 0052
+`calendar/v3/freeBusy`, `calendar/v3/calendars/{id}/events` (insert under an id of ours, get) and
+`calendarList/{id}` (is the calendar still there, asked after an event's 404). Scopes `calendar.freebusy`, `calendar.events.owned`,
 `calendar.calendarlist.readonly`. The app is in testing mode (a grant lasts 7 days) until Google
 verifies it.
 

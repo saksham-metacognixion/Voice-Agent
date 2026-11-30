@@ -25,6 +25,7 @@ export * from './numbers.js';
 export * from './widget.js';
 export * from './outbound.js';
 export * from './calendar.js';
+export * from './booking.js';
 export * from './activation.js';
 export * from './notifications.js';
 export * from './responses.js';

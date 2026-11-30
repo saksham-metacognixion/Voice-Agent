@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PRICING_V1 } from '../../../../db/prisma/seed-data/pricing-v1';
 import { StripeConfig } from './stripe.config';
-import { StripeGateway } from './stripe.gateway';
+import { packDescription, StripeGateway } from './stripe.gateway';
 
 /*
  * What we ask Stripe for when a checkout begins (§13.7, ADR 0049). The SDK is replaced at
@@ -18,14 +18,21 @@ function gateway() {
   (g as unknown as { sdk: unknown }).sdk = { checkout: { sessions: { create } } };
   return { g, create };
 }
-const base = { purchaseId: PURCHASE, workspaceId: WORKSPACE, pack: starter, configVersion: 3 };
+const base = { purchaseId: PURCHASE, workspaceId: WORKSPACE, pack: starter, rates: PRICING_V1.rates, configVersion: 3 };
 type Args = {
   adaptive_pricing: { enabled: boolean };
-  line_items: Array<{ price?: string; price_data?: { currency: string; unit_amount: number } }>;
+  line_items: Array<{ price?: string; price_data?: { currency: string; unit_amount: number; product_data: { description: string } } }>;
   invoice_creation: { enabled: boolean; invoice_data: { metadata: Record<string, string> } };
   payment_intent_data: { metadata: Record<string, string>; setup_future_usage?: string };
   client_reference_id: string;
 };
+
+describe('packDescription', () => {
+  it('names the pack size and what a minute costs on each tier, from the published rates', () => {
+    expect(packDescription(starter, PRICING_V1.rates)).toBe('150 credits · 1 credit = 1 minute of a Standard agent · 1.5 credits = 1 minute of a Premium agent');
+    expect(packDescription(starter, { ...PRICING_V1.rates, premium_per_min: 2 })).toContain('2 credits = 1 minute of a Premium agent');
+  });
+});
 
 describe('StripeGateway.createCheckoutSession', () => {
   it('a converted CAD price is charged as inline price data: the purchase amount, in CAD', async () => {
@@ -34,6 +41,7 @@ describe('StripeGateway.createCheckoutSession', () => {
     const args = create.mock.calls[0]![0] as unknown as Args;
     expect(args.line_items[0]!.price).toBeUndefined();
     expect(args.line_items[0]!.price_data).toMatchObject({ currency: 'cad', unit_amount: 7_000 });
+    expect(args.line_items[0]!.price_data!.product_data.description).toBe(packDescription(starter, PRICING_V1.rates));
     // Never the pack's own USD figure.
     expect(args.line_items[0]!.price_data!.unit_amount).not.toBe(starter.price_cents);
   });

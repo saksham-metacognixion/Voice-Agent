@@ -6,6 +6,7 @@ import { CalendarTokenCipher } from '../src/modules/crypto';
 import { GoogleCalendarGateway } from '../src/modules/calendar';
 import { type D5Harness, type TestWorkspace, addMember, createWorkspace, startD5Harness } from './d5-fixtures';
 import { authFor, caller } from './d6-fixtures';
+import { type FakeAccount, FakeGoogle, account } from './google-fixtures';
 
 /*
  * ADR 0051 end to end: a workspace connects its Google account, chooses a calendar and
@@ -23,107 +24,6 @@ process.env.GOOGLE_OAUTH_CLIENT_ID = 'test-client.apps.googleusercontent.com';
 process.env.GOOGLE_OAUTH_CLIENT_SECRET = 'test-client-secret';
 process.env.GOOGLE_OAUTH_REDIRECT_URI = 'https://api.test/calendar/google/callback';
 process.env.PORTAL_URL = 'https://app.test';
-
-interface FakeAccount {
-  email: string;
-  /** Calendars as Google's calendarList would answer them, before `minAccessRole`. */
-  calendars: { id: string; summary: string; accessRole: string; primary?: boolean; timeZone?: string; deleted?: boolean; summaryOverride?: string }[];
-  /** What the person left ticked on the consent screen. */
-  granted: readonly string[];
-}
-
-/** Google's token, revoke and calendarList endpoints, as far as the gateway uses them. */
-class FakeGoogle {
-  private codes = new Map<string, FakeAccount>();
-  private refreshTokens = new Map<string, FakeAccount>();
-  private accessTokens = new Map<string, FakeAccount>();
-  private n = 0;
-  revoked: string[] = [];
-  requests: { url: string; body: string; authorization: string | null }[] = [];
-  /** Set to make one endpoint answer 500 (`token`, `calendarList`, `primary`, `revoke`). */
-  down = new Set<string>();
-  issueRefreshToken = true;
-
-  codeFor(account: FakeAccount): string {
-    const code = `code-${++this.n}`;
-    this.codes.set(code, account);
-    return code;
-  }
-
-  /** The owner removed our access in their Google account. */
-  revokeGrantOf(account: FakeAccount): void {
-    for (const [token, owner] of this.refreshTokens) if (owner === account) this.refreshTokens.delete(token);
-  }
-
-  readonly fetch = async (input: string, init?: RequestInit): Promise<Response> => {
-    const url = new URL(input);
-    const body = typeof init?.body === 'string' ? init.body : '';
-    const authorization = new Headers(init?.headers).get('authorization');
-    this.requests.push({ url: input, body, authorization });
-    const form = new URLSearchParams(body);
-    const answer = (status: number, json: unknown) => new Response(JSON.stringify(json), { status, headers: { 'content-type': 'application/json' } });
-
-    if (url.pathname === '/token') {
-      if (this.down.has('token')) return answer(500, { error: 'internal_failure' });
-      if (form.get('client_id') !== process.env.GOOGLE_OAUTH_CLIENT_ID || form.get('client_secret') !== process.env.GOOGLE_OAUTH_CLIENT_SECRET) return answer(401, { error: 'invalid_client' });
-      if (form.get('grant_type') === 'authorization_code') {
-        const account = this.codes.get(form.get('code') ?? '');
-        if (!account || form.get('redirect_uri') !== process.env.GOOGLE_OAUTH_REDIRECT_URI) return answer(400, { error: 'invalid_grant' });
-        this.codes.delete(form.get('code')!);
-        const access = `access-${++this.n}`;
-        this.accessTokens.set(access, account);
-        const refresh = `refresh-${++this.n}-${account.email}`;
-        if (this.issueRefreshToken) this.refreshTokens.set(refresh, account);
-        return answer(200, { access_token: access, expires_in: 3599, scope: account.granted.join(' '), token_type: 'Bearer', ...(this.issueRefreshToken ? { refresh_token: refresh } : {}) });
-      }
-      const account = this.refreshTokens.get(form.get('refresh_token') ?? '');
-      if (!account) return answer(400, { error: 'invalid_grant', error_description: 'Token has been expired or revoked.' });
-      const access = `access-${++this.n}`;
-      this.accessTokens.set(access, account);
-      return answer(200, { access_token: access, expires_in: 3599, scope: account.granted.join(' '), token_type: 'Bearer' });
-    }
-
-    if (url.pathname === '/revoke') {
-      if (this.down.has('revoke')) return answer(500, {});
-      const token = form.get('token') ?? '';
-      this.revoked.push(token);
-      const account = this.refreshTokens.get(token) ?? this.accessTokens.get(token);
-      if (!account) return answer(400, { error: 'invalid_token' });
-      // Revoking any token ends the whole grant of that account.
-      this.revokeGrantOf(account);
-      return answer(200, {});
-    }
-
-    if (url.pathname === '/calendar/v3/users/me/calendarList/primary') {
-      if (this.down.has('primary')) return answer(500, { error: { code: 500 } });
-      const account = this.accessTokens.get((authorization ?? '').replace(/^Bearer /, ''));
-      if (!account) return answer(401, { error: { code: 401 } });
-      if (!account.granted.includes(GOOGLE_CALENDAR_SCOPES[2]!)) return answer(403, { error: { code: 403 } });
-      return answer(200, { kind: 'calendar#calendarListEntry', id: account.email, primary: true });
-    }
-
-    if (url.pathname === '/calendar/v3/users/me/calendarList') {
-      if (this.down.has('calendarList')) return answer(500, { error: { code: 500 } });
-      const account = this.accessTokens.get((authorization ?? '').replace(/^Bearer /, ''));
-      if (!account) return answer(401, { error: { code: 401 } });
-      const owned = account.calendars.filter((c) => url.searchParams.get('minAccessRole') !== 'owner' || c.accessRole === 'owner');
-      return answer(200, { kind: 'calendar#calendarList', items: owned });
-    }
-    return answer(404, {});
-  };
-}
-
-const account = (email: string, over: Partial<FakeAccount> = {}): FakeAccount => ({
-  email,
-  granted: GOOGLE_CALENDAR_SCOPES,
-  calendars: [
-    { id: email, summary: email, accessRole: 'owner', primary: true, timeZone: 'America/Toronto' },
-    { id: 'bookings@group.calendar.google.com', summary: 'Bookings', accessRole: 'owner', timeZone: 'America/Vancouver' },
-    { id: 'shared@group.calendar.google.com', summary: 'A colleague’s calendar', accessRole: 'writer', timeZone: 'America/Toronto' },
-    { id: 'old@group.calendar.google.com', summary: 'Old', accessRole: 'owner', deleted: true },
-  ],
-  ...over,
-});
 
 let h: D5Harness;
 let app: NestFastifyApplication;

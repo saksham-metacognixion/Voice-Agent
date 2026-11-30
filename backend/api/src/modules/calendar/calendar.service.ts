@@ -15,7 +15,7 @@ import type { WorkspaceContext } from '../auth';
 import { CalendarTokenCipher, EnvelopeUnreadable } from '../crypto';
 import { RedisCache, redisKeys } from '../redis';
 import { CONNECT_STATE_TTL_S, browserKeyHash, browserKeyMatches } from './connect-cookie';
-import { type GoogleCalendar, GoogleCalendarGateway, GoogleGrantRevoked } from './google-calendar.gateway';
+import { type GoogleCalendar, GoogleCalendarGateway, GoogleCalendarMissing, GoogleGrantRevoked, GoogleUnavailable } from './google-calendar.gateway';
 
 export { CONNECT_STATE_TTL_S };
 
@@ -33,6 +33,14 @@ interface IssuedGrant {
   accessToken: string | null;
   /** The account's address once asked for: `undefined` = not asked yet, `null` = Google did not say. */
   account?: string | null;
+}
+
+/** A usable connection with a calendar chosen: what availability and booking work on. */
+export interface CalendarAccess {
+  workspaceId: string;
+  accessToken: string;
+  connectionId: string;
+  calendarId: string;
 }
 
 export interface StartedConnect extends CalendarConnectResponse {
@@ -291,6 +299,37 @@ export class CalendarService {
         throw reconnectRequired();
       }
       throw unreachable();
+    }
+  }
+
+  /**
+   * Runs `work` against the workspace's chosen calendar. No calendar chosen is
+   * `CALENDAR_NOT_SELECTED`; Google's refusals are read by `readingGoogle`.
+   */
+  async withCalendar<T>(workspaceId: string, work: (access: CalendarAccess) => Promise<T>): Promise<T> {
+    const found = await this.accessFor(workspaceId);
+    if (!found.calendarId) throw new AppError('CALENDAR_NOT_SELECTED', 'Choose the calendar appointments go into.');
+    const access: CalendarAccess = { workspaceId, accessToken: found.accessToken, connectionId: found.connectionId, calendarId: found.calendarId };
+    return this.readingGoogle(access, () => work(access));
+  }
+
+  /**
+   * Reads Google's refusals the way every calendar route does: a refused grant marks the
+   * connection once and is `CALENDAR_RECONNECT_REQUIRED`, a calendar that is gone is
+   * `CALENDAR_NOT_SELECTED`, an outage is `UPSTREAM_UNAVAILABLE`. Anything else `work`
+   * throws is the caller's to read.
+   */
+  async readingGoogle<T>(access: CalendarAccess, work: () => Promise<T>): Promise<T> {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof GoogleGrantRevoked) {
+        await this.markReconnect(access.workspaceId, access.connectionId, 'grant_refused');
+        throw reconnectRequired();
+      }
+      if (error instanceof GoogleCalendarMissing) throw new AppError('CALENDAR_NOT_SELECTED', 'The chosen calendar is no longer available. Choose a calendar again.');
+      if (error instanceof GoogleUnavailable) throw unreachable();
+      throw error;
     }
   }
 

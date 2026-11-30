@@ -1,0 +1,656 @@
+{
+ "info": {
+  "_postman_id": "c47833aa-0d03-4015-b901-099a6059d3b1",
+  "name": "Voice Agent D24–D25: Calendar and booking",
+  "description": "Google Calendar connection (ADR 0051) and booking settings / free times (ADR 0052).\n\n**Setup**\n1. Import this collection and one of the two environments (`staging` or `local`), and select the environment top right.\n2. Sign in to the portal for that environment as an **owner or admin** with a verified email.\n3. Copy your access token: browser DevTools → Network → any request to the API → request header `Authorization`, the part after `Bearer `. Paste it into the environment's `token`. **It lasts 15 minutes**; a 401 `TOKEN_EXPIRED` means copy a fresh one.\n4. Run folder A. It fills `workspace_id`.\n\n**Order**: A → connect in the portal (Settings → Calendar) → B → C → D.\n\n**Staging today**: folders A, B and D work. Folder C needs a build with ADR 0052. Only Google accounts listed as test users on the OAuth app can connect, and a grant lasts 7 days while the app is in testing mode.",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "auth": {
+  "type": "bearer",
+  "bearer": [
+   {
+    "key": "token",
+    "value": "{{token}}",
+    "type": "string"
+   }
+  ]
+ },
+ "item": [
+  {
+   "name": "A. Before you start",
+   "description": "Run this folder first. It checks the API is up and fills `workspace_id`.",
+   "item": [
+    {
+     "name": "1. GET /health/ready",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{api_base}}/health/ready",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "health",
+        "ready"
+       ]
+      },
+      "description": "Postgres, Redis and the worker. 503 means one of them is down.",
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "2. GET /workspaces (fills workspace_id)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{api_base}}/workspaces",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "workspaces"
+       ]
+      },
+      "description": "Every workspace of the token's user. When `workspace_id` is empty, the first one where you are owner or admin is stored (connect, choose and disconnect need owner/admin)."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (!pm.environment.get('token')) throw new Error('Set `token` in the environment (see the collection description).');"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200 (401 = token wrong or older than 15 minutes)', () => pm.response.to.have.status(200));",
+         "const list = pm.response.json();",
+         "if (!pm.environment.get('workspace_id')) {",
+         "  const pick = list.find((w) => w.role === 'owner' || w.role === 'admin') || list[0];",
+         "  if (pick) pm.environment.set('workspace_id', pick.id);",
+         "}",
+         "console.log('workspaces:', list.map((w) => w.name + ' (' + w.role + ') ' + w.id).join(' | '));",
+         "pm.test('workspace_id is set', () => pm.expect(pm.environment.get('workspace_id')).to.be.ok);"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "B. Google Calendar connection (ADR 0051)",
+   "description": "The connection itself is made in the portal: **Settings → Calendar → Connect**. The attempt is tied to a cookie in the browser that started it, so a consent URL minted from Postman and opened in a browser comes back `expired`. Use request 2 only to see that the API is configured; use the portal to connect; then run 3 to 5 here.",
+   "item": [
+    {
+     "name": "1. GET /calendar",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/calendar",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "calendar"
+       ]
+      },
+      "description": "`available: false` = the environment has no `GOOGLE_OAUTH_*` values. `connection: null` = nothing connected yet. `status: needs_reconnect` = Google stopped accepting the grant (in testing mode this happens 7 days after consent)."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "const b = pm.response.json();",
+         "pm.test('Google is configured here (available: true)', () => pm.expect(b.available).to.eql(true));",
+         "console.log('connection:', b.connection ? b.connection.status + ' as ' + b.connection.account_email + ', calendar: ' + (b.connection.calendar ? b.connection.calendar.name : 'none chosen') : 'none');"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "2. POST /calendar/google/connect (config check only)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/calendar/google/connect",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "calendar",
+        "google",
+        "connect"
+       ]
+      },
+      "description": "Owner/admin, verified email. Answers Google's consent URL. **Do not finish the consent from this URL** (see the folder description); it only proves the client id and redirect URI are set. Check that `redirect_uri` in the URL is this environment's callback. 503 `NOT_CONFIGURED` = values missing.",
+      "body": {
+       "mode": "raw",
+       "raw": "{}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "const u = new URL(pm.response.json().url);",
+         "pm.test('goes to accounts.google.com', () => pm.expect(u.host).to.eql('accounts.google.com'));",
+         "pm.test('redirect_uri is this API\\'s callback', () => pm.expect(u.searchParams.get('redirect_uri')).to.eql(pm.environment.get('api_base') + '/calendar/google/callback'));",
+         "pm.test('offline access with consent', () => { pm.expect(u.searchParams.get('access_type')).to.eql('offline'); pm.expect(u.searchParams.get('prompt')).to.eql('consent'); });",
+         "console.log('scopes:', u.searchParams.get('scope'));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "3. GET /calendar/google/calendars (fills calendar_id)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/calendar/google/calendars",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "calendar",
+        "google",
+        "calendars"
+       ]
+      },
+      "description": "Owner/admin. The calendars the connected account owns, read from Google now. Stores the primary one in `calendar_id` when it is empty. 409 `CALENDAR_NOT_CONNECTED` = connect in the portal first; 409 `CALENDAR_RECONNECT_REQUIRED` = connect again."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "const items = pm.response.json().items;",
+         "pm.test('at least one calendar', () => pm.expect(items.length).to.be.above(0));",
+         "if (!pm.environment.get('calendar_id')) { const pick = items.find((c) => c.primary) || items[0]; if (pick) pm.environment.set('calendar_id', pick.id); }",
+         "console.log(items.map((c) => (c.selected ? '* ' : '  ') + c.name + ' [' + c.id + ']' + (c.primary ? ' primary' : '')).join('\\n'));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "4. PUT /calendar/google/calendar",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/calendar/google/calendar",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "calendar",
+        "google",
+        "calendar"
+       ]
+      },
+      "description": "Owner/admin. Chooses the calendar appointments go into. Answers the overview with `connection.calendar` set.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"calendar_id\": \"{{calendar_id}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (!pm.environment.get('calendar_id')) throw new Error('Run B3 first, or set `calendar_id`.');"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "pm.test('calendar is the chosen one', () => pm.expect(pm.response.json().connection.calendar.id).to.eql(pm.environment.get('calendar_id')));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "5. PUT /calendar/google/calendar, unknown id (refused)",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/calendar/google/calendar",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "calendar",
+        "google",
+        "calendar"
+       ]
+      },
+      "description": "A calendar the account does not own must be refused and the earlier choice kept.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"calendar_id\": \"not-a-calendar@group.calendar.google.com\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('422 VALIDATION_FAILED on calendar_id', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED'); });",
+         "console.log(pm.response.code, pm.response.text());"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C. Booking settings and free times (ADR 0052)",
+   "description": "**Not on staging yet**: these routes exist only on a build that includes ADR 0052 (a local API today). On staging they answer 404 until that is deployed.",
+   "item": [
+    {
+     "name": "1. GET /booking/settings",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/booking/settings",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "booking",
+        "settings"
+       ]
+      },
+      "description": "Any member. `saved: false` = a proposal; nothing is bookable until it is saved with request 2."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200 (404 = this build has no booking routes)', () => pm.response.to.have.status(200));",
+         "const b = pm.response.json();",
+         "console.log('saved:', b.saved, '| zone:', b.timezone, '| length:', b.settings.appointment_minutes, 'min');"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "2. PUT /booking/settings",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/booking/settings",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "booking",
+        "settings"
+       ]
+      },
+      "description": "Owner/admin. The whole set is replaced. Minutes are multiples of 5; hours are wall clock in the workspace's time zone.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"appointment_minutes\": 30,\n  \"buffer_before_minutes\": 0,\n  \"buffer_after_minutes\": 10,\n  \"min_notice_minutes\": 60,\n  \"max_days_ahead\": 30,\n  \"hours\": {\n    \"days\": {\n      \"mon\": [\n        {\n          \"open\": \"09:00\",\n          \"close\": \"17:00\"\n        }\n      ],\n      \"tue\": [\n        {\n          \"open\": \"09:00\",\n          \"close\": \"17:00\"\n        }\n      ],\n      \"wed\": [\n        {\n          \"open\": \"09:00\",\n          \"close\": \"17:00\"\n        }\n      ],\n      \"thu\": [\n        {\n          \"open\": \"09:00\",\n          \"close\": \"17:00\"\n        }\n      ],\n      \"fri\": [\n        {\n          \"open\": \"09:00\",\n          \"close\": \"17:00\"\n        }\n      ]\n    },\n    \"closed_dates\": []\n  }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "const b = pm.response.json();",
+         "pm.test('saved', () => pm.expect(b.saved).to.eql(true));",
+         "pm.test('30 minutes, 10 after', () => { pm.expect(b.settings.appointment_minutes).to.eql(30); pm.expect(b.settings.buffer_after_minutes).to.eql(10); });"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "3. PUT /booking/settings, 7-minute appointment (422)",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/booking/settings",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "booking",
+        "settings"
+       ]
+      },
+      "description": "Minutes must be a multiple of 5.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"appointment_minutes\": 7,\n  \"buffer_before_minutes\": 0,\n  \"buffer_after_minutes\": 10,\n  \"min_notice_minutes\": 60,\n  \"max_days_ahead\": 30,\n  \"hours\": {\n    \"days\": {\n      \"mon\": [\n        {\n          \"open\": \"09:00\",\n          \"close\": \"17:00\"\n        }\n      ],\n      \"tue\": [\n        {\n          \"open\": \"09:00\",\n          \"close\": \"17:00\"\n        }\n      ],\n      \"wed\": [\n        {\n          \"open\": \"09:00\",\n          \"close\": \"17:00\"\n        }\n      ],\n      \"thu\": [\n        {\n          \"open\": \"09:00\",\n          \"close\": \"17:00\"\n        }\n      ],\n      \"fri\": [\n        {\n          \"open\": \"09:00\",\n          \"close\": \"17:00\"\n        }\n      ]\n    },\n    \"closed_dates\": []\n  }\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('422 VALIDATION_FAILED', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED'); });"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "4. GET /booking/availability (next 7 days)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/booking/availability?days=7",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "booking",
+        "availability"
+       ],
+       "query": [
+        {
+         "key": "days",
+         "value": "7"
+        }
+       ]
+      },
+      "description": "Any member. Free times read from Google now, for the chosen calendar. Starts are appointment + the larger buffer apart (40 minutes with request 2's settings). Put an event in the Google calendar and run again: the times it touches disappear. Codes: `BOOKING_NOT_CONFIGURED` (run C2), `CALENDAR_NOT_CONNECTED`, `CALENDAR_NOT_SELECTED` (run B4), `CALENDAR_RECONNECT_REQUIRED`."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "const b = pm.response.json();",
+         "pm.test('7 dates', () => pm.expect(b.days.length).to.eql(7));",
+         "b.days.forEach((d) => console.log(d.date, d.slots.length + ' free', d.slots.slice(0, 3).map((s) => s.start).join(', ')));",
+         "const all = b.days.flatMap((d) => d.slots);",
+         "pm.test('every slot is one appointment long', () => all.forEach((s) => pm.expect((new Date(s.end) - new Date(s.start)) / 60000).to.eql(b.appointment_minutes)));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "5. GET /booking/availability, 15 days (422)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/booking/availability?days=15",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "booking",
+        "availability"
+       ],
+       "query": [
+        {
+         "key": "days",
+         "value": "15"
+        }
+       ]
+      },
+      "description": "At most 14 dates per request."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('422', () => pm.response.to.have.status(422));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "D. Disconnect (run last)",
+   "description": "Ends the connection. You will have to connect again in the portal afterwards.",
+   "item": [
+    {
+     "name": "1. DELETE /calendar/google",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/calendar/google",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "calendar",
+        "google"
+       ]
+      },
+      "description": "Owner/admin. Removes the connection and asks Google to revoke the grant. `revoked: false` = Google did not confirm; the connection is gone on our side either way."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "pm.test('disconnected', () => pm.expect(pm.response.json().disconnected).to.eql(true));",
+         "pm.environment.unset('calendar_id');"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "2. GET /calendar (connection is null)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/calendar",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "calendar"
+       ]
+      },
+      "description": "After the disconnect."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('connection is null', () => pm.expect(pm.response.json().connection).to.eql(null));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

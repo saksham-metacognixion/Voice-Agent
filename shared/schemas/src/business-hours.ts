@@ -55,13 +55,13 @@ export function isTimeZone(value: string): boolean {
   }
 }
 
-function isRealDate(value: string): boolean {
+export function isRealDate(value: string): boolean {
   const [y, m, d] = value.split('-').map(Number) as [number, number, number];
   const date = new Date(Date.UTC(y, m - 1, d));
   return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
 }
 
-const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+export const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 /** The part of each interval that falls on its own day, as [from, to) minutes. */
 function sameDaySpans(intervals: readonly HoursInterval[]): Array<[number, number]> {
@@ -201,7 +201,7 @@ export function intervalsOn(hours: BusinessHours, date: string, day: Weekday): H
 }
 
 /** A date with no hours of its own at all — closed, or overridden to nothing — is closed until midnight. */
-function closedAllDay(hours: BusinessHours, date: string): boolean {
+export function closedAllDay(hours: BusinessHours, date: string): boolean {
   if (hours.closed_dates.includes(date)) return true;
   const override = (hours.date_overrides ?? []).find((o) => o.date === date);
   return Boolean(override && override.intervals.length === 0);

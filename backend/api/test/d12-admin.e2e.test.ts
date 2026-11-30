@@ -1174,6 +1174,7 @@ describe('SA5 pricing: draft → preview → publish → rollback', () => {
     const stripe = h.app.get(StripeGateway);
     const before = await call('GET', '/pricing', null);
     const ensure = vi.spyOn(stripe, 'ensureProduct').mockResolvedValue('prod_d12');
+    const describe = vi.spyOn(stripe, 'describeProduct').mockResolvedValue(false);
     const find = vi.spyOn(stripe, 'findPriceByLookupKey').mockResolvedValue(null);
     const create = vi.spyOn(stripe, 'createPrice').mockRejectedValueOnce(new Error('rate limited'));
     const archive = vi.spyOn(stripe, 'archivePrice').mockResolvedValue(undefined);
@@ -1191,6 +1192,13 @@ describe('SA5 pricing: draft → preview → publish → rollback', () => {
     expect(pending).not.toBeNull();
     expect((await call('GET', '/pricing', null)).body.version).toBe(before.body.version);
     expect((await lastAudit('pricing.publish_failed'))?.targetId).toBe(String(pending!.version));
+
+    // A version that is not in effect puts its rates on no Product: only the version
+    // checkout sells today may have been described.
+    const newPremium = originalPricing.rates.premium_per_min + 0.25;
+    expect(describe.mock.calls.filter(([, , rates]) => rates.premium_per_min === newPremium)).toEqual([]);
+    // And a description Stripe will not take is not worth a failed publish.
+    describe.mockRejectedValueOnce(new Error('stripe is down'));
 
     create.mockImplementation(async (input) => `price_${input.pack.id}_${input.pack.currency}`);
     const ok = await call('POST', '/admin/pricing/publish', staff.superAdmin.token, {
@@ -1212,6 +1220,9 @@ describe('SA5 pricing: draft → preview → publish → rollback', () => {
     const rows = await adminDb.stripePriceMap.findMany({
       where: { configVersion: publishedVersion },
     });
+    // After the flip, each Product the version sells is described once with the rates now in effect.
+    const described = describe.mock.calls.filter(([, , rates]) => rates.premium_per_min === newPremium).map(([productId]) => productId);
+    expect(described.sort()).toEqual([...new Set(rows.map((r) => r.stripeProductId))].sort());
     expect(rows.length).toBe(originalPricing.packs.filter((p) => p.active).length);
     expect(rows.find((r) => r.packId === 'growth')?.stripePriceId).toBe('price_growth_USD');
 
@@ -1251,6 +1262,7 @@ describe('SA5 pricing: draft → preview → publish → rollback', () => {
     const stripe = h.app.get(StripeGateway);
     const archive = vi.spyOn(stripe, 'archivePrice').mockResolvedValue(undefined);
     vi.spyOn(stripe, 'ensureProduct').mockResolvedValue('prod_d12');
+    vi.spyOn(stripe, 'describeProduct').mockResolvedValue(false);
     vi.spyOn(stripe, 'findPriceByLookupKey').mockResolvedValue(null);
     vi.spyOn(stripe, 'createPrice').mockImplementation(async (input) => `price_rb_${input.pack.id}_${input.lookupKey}`);
     const target = publishedVersion - 1;
@@ -1323,6 +1335,7 @@ describe('SA5 pricing: draft → preview → publish → rollback', () => {
     const stripe = h.app.get(StripeGateway);
     vi.spyOn(stripe, 'archivePrice').mockResolvedValue(undefined);
     vi.spyOn(stripe, 'ensureProduct').mockResolvedValue('prod_d12');
+    vi.spyOn(stripe, 'describeProduct').mockResolvedValue(false);
     vi.spyOn(stripe, 'findPriceByLookupKey').mockResolvedValue(null);
     const create = vi.spyOn(stripe, 'createPrice').mockRejectedValue(new Error('stripe down'));
     const body = { reason_code: 'service_issue' };

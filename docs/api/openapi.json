@@ -14907,6 +14907,329 @@
         ],
         "type": "object"
       },
+      "availabilityResponse": {
+        "properties": {
+          "appointment_minutes": {
+            "type": "integer"
+          },
+          "days": {
+            "items": {
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "slots": {
+                  "items": {
+                    "properties": {
+                      "end": {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      "start": {
+                        "format": "date-time",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "start",
+                      "end"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "date",
+                "slots"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "timezone",
+          "appointment_minutes",
+          "days"
+        ],
+        "type": "object"
+      },
+      "bookingSettingsInput": {
+        "properties": {
+          "appointment_minutes": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 480,
+            "minimum": 5,
+            "multipleOf": 5,
+            "type": "integer"
+          },
+          "buffer_after_minutes": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 120,
+            "minimum": 0,
+            "multipleOf": 5,
+            "type": "integer"
+          },
+          "buffer_before_minutes": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 120,
+            "minimum": 0,
+            "multipleOf": 5,
+            "type": "integer"
+          },
+          "hours": {
+            "properties": {
+              "closed_dates": {
+                "default": [],
+                "items": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "date_overrides": {
+                "items": {
+                  "properties": {
+                    "date": {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                      "type": "string"
+                    },
+                    "intervals": {
+                      "default": [],
+                      "items": {
+                        "properties": {
+                          "close": {
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "type": "string"
+                          },
+                          "open": {
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "open",
+                          "close"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "date"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "days": {
+                "additionalProperties": {
+                  "items": {
+                    "properties": {
+                      "close": {
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                        "type": "string"
+                      },
+                      "open": {
+                        "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "open",
+                      "close"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "default": {},
+                "type": "object"
+              }
+            },
+            "type": "object"
+          },
+          "max_days_ahead": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 90,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "min_notice_minutes": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 10080,
+            "minimum": 0,
+            "multipleOf": 5,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "appointment_minutes",
+          "buffer_before_minutes",
+          "buffer_after_minutes",
+          "min_notice_minutes",
+          "max_days_ahead",
+          "hours"
+        ],
+        "type": "object"
+      },
+      "bookingSettingsResponse": {
+        "properties": {
+          "saved": {
+            "type": "boolean"
+          },
+          "settings": {
+            "properties": {
+              "appointment_minutes": {
+                "exclusiveMaximum": false,
+                "exclusiveMinimum": false,
+                "maximum": 480,
+                "minimum": 5,
+                "multipleOf": 5,
+                "type": "integer"
+              },
+              "buffer_after_minutes": {
+                "exclusiveMaximum": false,
+                "exclusiveMinimum": false,
+                "maximum": 120,
+                "minimum": 0,
+                "multipleOf": 5,
+                "type": "integer"
+              },
+              "buffer_before_minutes": {
+                "exclusiveMaximum": false,
+                "exclusiveMinimum": false,
+                "maximum": 120,
+                "minimum": 0,
+                "multipleOf": 5,
+                "type": "integer"
+              },
+              "hours": {
+                "properties": {
+                  "closed_dates": {
+                    "default": [],
+                    "items": {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "date_overrides": {
+                    "items": {
+                      "properties": {
+                        "date": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                          "type": "string"
+                        },
+                        "intervals": {
+                          "default": [],
+                          "items": {
+                            "properties": {
+                              "close": {
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                                "type": "string"
+                              },
+                              "open": {
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "open",
+                              "close"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "date"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "days": {
+                    "additionalProperties": {
+                      "items": {
+                        "properties": {
+                          "close": {
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "type": "string"
+                          },
+                          "open": {
+                            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "open",
+                          "close"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "default": {},
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              },
+              "max_days_ahead": {
+                "exclusiveMaximum": false,
+                "exclusiveMinimum": false,
+                "maximum": 90,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "min_notice_minutes": {
+                "exclusiveMaximum": false,
+                "exclusiveMinimum": false,
+                "maximum": 10080,
+                "minimum": 0,
+                "multipleOf": 5,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "appointment_minutes",
+              "buffer_before_minutes",
+              "buffer_after_minutes",
+              "min_notice_minutes",
+              "max_days_ahead",
+              "hours"
+            ],
+            "type": "object"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "saved",
+          "settings",
+          "timezone",
+          "updated_at"
+        ],
+        "type": "object"
+      },
       "briefFromAnswersRequest": {
         "properties": {
           "answers": {
@@ -40116,6 +40439,333 @@
         ]
       }
     },
+    "/booking/availability": {
+      "get": {
+        "description": "Spec ADR 0052.",
+        "operationId": "getBookingAvailability",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "exclusiveMaximum": false,
+              "exclusiveMinimum": false,
+              "maximum": 14,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/availabilityResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {BOOKING_NOT_CONFIGURED, CALENDAR_NOT_CONNECTED, CALENDAR_NOT_SELECTED, CALENDAR_RECONNECT_REQUIRED, WORKSPACE_TIMEZONE_INVALID}",
+            "x-error-codes": [
+              "BOOKING_NOT_CONFIGURED",
+              "CALENDAR_NOT_CONNECTED",
+              "CALENDAR_NOT_SELECTED",
+              "CALENDAR_RECONNECT_REQUIRED",
+              "WORKSPACE_TIMEZONE_INVALID"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_CONFIGURED, UPSTREAM_UNAVAILABLE}",
+            "x-error-codes": [
+              "NOT_CONFIGURED",
+              "UPSTREAM_UNAVAILABLE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Free appointment times for up to 14 dates: booking hours minus what the connected calendar reports busy, read from Google now",
+        "tags": [
+          "booking"
+        ],
+        "x-auth": "workspace"
+      }
+    },
+    "/booking/settings": {
+      "get": {
+        "description": "Spec ADR 0052.",
+        "operationId": "getBookingSettings",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bookingSettingsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Appointment length, buffers and booking hours; a proposal marked saved: false until the workspace saves its own",
+        "tags": [
+          "booking"
+        ],
+        "x-auth": "workspace"
+      },
+      "put": {
+        "description": "Spec ADR 0052.",
+        "operationId": "saveBookingSettings",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/bookingSettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bookingSettingsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_TIMEZONE_INVALID}",
+            "x-error-codes": [
+              "WORKSPACE_TIMEZONE_INVALID"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Save the booking settings, the whole set replaced; hours are read in the workspace time zone",
+        "tags": [
+          "booking"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
     "/calendar": {
       "get": {
         "description": "Spec ADR 0051.",
@@ -49595,6 +50245,9 @@
     },
     {
       "name": "agents"
+    },
+    {
+      "name": "booking"
     },
     {
       "name": "calendar"

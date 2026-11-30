@@ -165,6 +165,10 @@ export const ErrorCode = {
   CALENDAR_NOT_CONNECTED: 'CALENDAR_NOT_CONNECTED',
   /** ADR 0051: the calendar account refused our stored grant; the owner has to connect again. */
   CALENDAR_RECONNECT_REQUIRED: 'CALENDAR_RECONNECT_REQUIRED',
+  /** ADR 0052: an account is connected but no calendar has been chosen, or the chosen one is gone. */
+  CALENDAR_NOT_SELECTED: 'CALENDAR_NOT_SELECTED',
+  /** ADR 0052: the workspace has not saved its booking hours and appointment length yet. */
+  BOOKING_NOT_CONFIGURED: 'BOOKING_NOT_CONFIGURED',
   /** D17: a forwarding test is already ringing for this number. */
   FORWARDING_TEST_IN_PROGRESS: 'FORWARDING_TEST_IN_PROGRESS',
   /**
@@ -292,6 +296,8 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   OUTBOUND_IN_PROGRESS: 409,
   CALENDAR_NOT_CONNECTED: 409,
   CALENDAR_RECONNECT_REQUIRED: 409,
+  CALENDAR_NOT_SELECTED: 409,
+  BOOKING_NOT_CONFIGURED: 409,
   FORWARDING_TEST_IN_PROGRESS: 409,
   WIDGET_UNAVAILABLE: 409,
   VALIDATION_FAILED: 422,

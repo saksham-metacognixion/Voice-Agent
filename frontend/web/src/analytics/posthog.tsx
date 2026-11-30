@@ -102,6 +102,8 @@ export type AnalyticsEvent =
   | 'calendar_connect_returned'
   | 'calendar_selected'
   | 'calendar_disconnected'
+  | 'booking_settings_saved'
+  | 'booking_free_times_checked'
   | 'outbound_settings_saved'
   | 'feedback_submitted'
   | 'feedback_applied'

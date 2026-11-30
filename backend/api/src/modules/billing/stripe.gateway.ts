@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import Stripe from 'stripe';
-import type { CurrencyCode, PricingPack } from '@portal/schemas';
+import type { CurrencyCode, PricingPack, PricingRates } from '@portal/schemas';
 import { StripeConfig } from './stripe.config';
 
 /**
@@ -10,6 +10,19 @@ import { StripeConfig } from './stripe.config';
  * otherwise be intermittent and never reproduce on a fast run.
  */
 const CHECKOUT_TTL_S = 31 * 60;
+
+/**
+ * The line Stripe prints under the pack's name on the payment page: what the pack holds and
+ * what a minute costs on each tier. The rates are the published config's, never a constant.
+ */
+export function packDescription(pack: PricingPack, rates: PricingRates): string {
+  const credits = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'credit' : 'credits'}`;
+  return [
+    credits(pack.credits + pack.bonus_credits),
+    `${credits(rates.standard_per_min)} = 1 minute of a Standard agent`,
+    `${credits(rates.premium_per_min)} = 1 minute of a Premium agent`,
+  ].join(' · ');
+}
 
 /** Everything we pin to a session so the webhook can act without a lookup by guesswork. */
 export interface CheckoutMetadata extends Record<string, string> {
@@ -28,6 +41,8 @@ export interface CreateCheckoutInput {
   purchaseId: string;
   workspaceId: string;
   pack: PricingPack;
+  /** The published per-minute rates, for the line under the pack's name. */
+  rates: PricingRates;
   /**
    * What is charged, in minor units, and in which currency (ADR 0049): the purchase row's
    * own figures. For a converted price they differ from `pack.price_cents`, so nothing in
@@ -140,8 +155,6 @@ export class StripeGateway {
       agent_id: input.agentId ?? '',
       env: this.config.env,
     };
-    const totalCredits = input.pack.credits + input.pack.bonus_credits;
-
     const session = await this.client.checkout.sessions.create({
       mode: 'payment',
       // The customer pays the amount and currency our screen showed, nothing else (ADR 0049).
@@ -161,7 +174,7 @@ export class StripeGateway {
                 unit_amount: input.amountCents,
                 product_data: {
                   name: `${input.pack.name} pack`,
-                  description: `${totalCredits.toLocaleString('en-US')} credits · 1 credit = 1 minute of a Standard agent`,
+                  description: packDescription(input.pack, input.rates),
                   metadata: { pack_id: input.pack.id },
                 },
               },
@@ -196,17 +209,35 @@ export class StripeGateway {
    * created. Products outlive prices: a re-priced pack keeps its Product and gets a new
    * Price (Stripe prices are immutable).
    */
-  async ensureProduct(pack: PricingPack): Promise<string> {
+  async ensureProduct(pack: PricingPack, rates: PricingRates): Promise<string> {
+    const description = packDescription(pack, rates);
     // Scoped to this environment for the same reason as the lookup keys: one test account, several environments.
     const found = await this.client.products.search({ query: `metadata['pack_id']:'${pack.id}' AND metadata['env']:'${this.config.env}' AND active:'true'`, limit: 1 });
-    if (found.data[0]) return found.data[0].id;
+    const existing = found.data[0];
+    // An existing Product keeps its description here: it may be what checkout shows today,
+    // and this version may not be in effect yet. `describeProduct` updates it after the flip.
+    if (existing) return existing.id;
     const product = await this.client.products.create({
       name: `${pack.name} pack`,
-      description: `${(pack.credits + pack.bonus_credits).toLocaleString('en-US')} credits · 1 credit = 1 minute of a Standard agent`,
+      description,
       metadata: { pack_id: pack.id, env: this.config.env },
     });
     this.log.log(`stripe product ${product.id} created for pack ${pack.id}`);
     return product.id;
+  }
+
+  /**
+   * Brings the description of a Product we already know up to date. It states the pack's
+   * credits and both per-minute rates, so it changes with a publish that leaves the price
+   * (and so the Product and its Price) alone. Read first, written only when it differs.
+   * True = it was changed.
+   */
+  async describeProduct(productId: string, pack: PricingPack, rates: PricingRates): Promise<boolean> {
+    const description = packDescription(pack, rates);
+    const product = await this.client.products.retrieve(productId);
+    if (product.description === description) return false;
+    await this.client.products.update(productId, { description });
+    return true;
   }
 
   /** Look before you buy: a Price already created under this key, or null. */

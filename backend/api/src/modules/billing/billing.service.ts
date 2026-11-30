@@ -86,7 +86,7 @@ export class BillingService {
     await assertTermsAccepted(ctx.userId);
     const found = await this.config.purchasablePack(body.pack_id);
     if (!found) throw new AppError('PACK_UNAVAILABLE', 'That pack is not available.');
-    const { pack, configVersion } = found;
+    const { pack, rates, configVersion } = found;
     if (body.promo_code) {
       // Promo pricing (admin SA6 `promo_codes`) is not wired into the session yet. Until it
       // is, accepting the field would charge full price and record a promo that was never
@@ -196,6 +196,7 @@ export class BillingService {
         purchaseId: purchase.id,
         workspaceId: ctx.workspaceId,
         pack,
+        rates,
         amountCents: quote.amountCents,
         currency: quote.currency,
         configVersion,

@@ -175,7 +175,7 @@ export class StripePriceSyncService {
         // sells until this version is in effect. `archiveSuperseded()` runs after the flip.
         if (step.action === 'archive') continue;
         if (done.has(key)) continue;
-        const productId = step.productId ?? (await this.stripe.ensureProduct(step.pack));
+        const productId = step.productId ?? (await this.stripe.ensureProduct(step.pack, input.config.rates));
         const lookup = lookupKey(this.stripe.config.env, step.packId, step.currency, input.version);
         // Look before you buy, but only reuse a Price that sells what this version says: a key
         // left by an abandoned attempt at another amount is taken over, never charged.
@@ -279,6 +279,32 @@ export class StripePriceSyncService {
     }
     if (archived) this.log.log(`pricing v${current}: ${archived} superseded Stripe price(s) archived`);
     return archived;
+  }
+
+  /**
+   * Brings the description of every Product the version in effect sells up to date: it
+   * states the credits and the rates, which a publish can change without touching a Price.
+   * Like `archiveSuperseded`, only once `current` is what checkout sells, never during the
+   * sync: the Product is what today's checkout page shows, and a version dated ahead would
+   * put its rates there early. Best-effort: a description is not worth a failed publish, so
+   * a Stripe failure is logged and the next publish or rollback tries again.
+   */
+  async describeProducts(current: number, config: PricingConfig): Promise<number> {
+    if (!this.stripe.config.configured) return 0;
+    let changed = 0;
+    const seen = new Set<string>();
+    for (const row of await this.rowsFor(current)) {
+      const pack = config.packs.find((p) => p.id === row.packId && p.currency === row.currency);
+      if (!row.active || !pack || seen.has(row.stripeProductId)) continue;
+      seen.add(row.stripeProductId);
+      try {
+        if (await this.stripe.describeProduct(row.stripeProductId, pack, config.rates)) changed += 1;
+      } catch (error) {
+        this.log.warn(`pricing v${current}: could not update the description of ${row.stripeProductId} (${row.packId}): ${String(error)}`);
+      }
+    }
+    if (changed) this.log.log(`pricing v${current}: ${changed} Stripe product description(s) updated`);
+    return changed;
   }
 
   private async persist(version: number, row: PriceMapRow): Promise<PriceMapRow> {

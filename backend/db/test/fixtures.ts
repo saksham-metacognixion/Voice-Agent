@@ -49,6 +49,7 @@ export interface Workspace {
   outboundCallId: string;
   dncEntryId: string;
   calendarConnectionId: string;
+  bookingId: string;
 }
 
 /** Builds one fully populated workspace on the owner connection, bypassing RLS. */
@@ -131,6 +132,10 @@ export async function createWorkspace(label: string): Promise<Workspace> {
   });
   const dnc = await ownerDb.dncEntry.create({ data: { tenantId: tenant.id, e164: '+14165550123', source: 'manual' } });
   const calendar = await ownerDb.calendarConnection.create({ data: { tenantId: tenant.id, accountEmail: 'owner@example.test', refreshTokenJson: { sealed: true } } });
+  await ownerDb.bookingSetting.create({ data: { tenantId: tenant.id, appointmentMinutes: 30, hoursJson: { days: { mon: [{ open: '09:00', close: '17:00' }] }, closed_dates: [] } } });
+  const booking = await ownerDb.booking.create({
+    data: { tenantId: tenant.id, calendarId: 'owner@example.test', status: 'confirmed', startsAt: new Date('2027-01-04T14:00:00Z'), endsAt: new Date('2027-01-04T14:30:00Z'), timezone: 'America/Toronto', callerName: 'Dana Lee' },
+  });
 
   return {
     tenantId: tenant.id,
@@ -149,6 +154,7 @@ export async function createWorkspace(label: string): Promise<Workspace> {
     outboundCallId: outbound.id,
     dncEntryId: dnc.id,
     calendarConnectionId: calendar.id,
+    bookingId: booking.id,
   };
 }
 

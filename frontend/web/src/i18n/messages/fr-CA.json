@@ -440,6 +440,8 @@
     "OUTBOUND_IN_PROGRESS": "Un rappel à cette personne est déjà en cours. Attendez qu’il se termine.",
     "CALENDAR_NOT_CONNECTED": "Aucun agenda n’est connecté. Connectez-en un dans les paramètres.",
     "CALENDAR_RECONNECT_REQUIRED": "Votre compte d’agenda n’accepte plus notre accès. Reconnectez-le dans les paramètres.",
+    "CALENDAR_NOT_SELECTED": "Aucun agenda n’est choisi pour les rendez-vous, ou celui qui l’était n’existe plus. Choisissez-en un dans Paramètres → Agenda.",
+    "BOOKING_NOT_CONFIGURED": "Vos paramètres de rendez-vous ne sont pas encore enregistrés. Enregistrez-les dans Paramètres → Agenda.",
     "TERMS_NOT_ACCEPTED": "Acceptez les conditions d’utilisation et la politique de confidentialité pour continuer.",
     "TOKEN_EXPIRED": "Votre session devait être actualisée. Réessayez.",
     "boundary": {
@@ -2425,6 +2427,12 @@
         "noPrompt": "Générez d’abord le script à partir de l’onglet « Fiche ».",
         "greetingRequired": "Chaque agent a besoin d’un message d’accueil : sans lui, l’appelant n’entend que le silence quand l’appel se connecte.",
         "leaveConfirm": "Certaines modifications du script ne sont pas enregistrées. Quitter et les perdre?",
+        "outdated": {
+          "title": "La version {n} a été rédigée pendant que vous modifiiez le script",
+          "body": "Vos modifications non enregistrées partent de la version {from}. Charger la version {n} les supprime. Si vous les conservez, vous pourrez enregistrer votre texte comme version plus récente, et la version {n} restera dans l’historique des versions.",
+          "load": "Charger la version {n}",
+          "keep": "Conserver mes modifications"
+        },
         "ruleFallback": "Vérification",
         "rules": {
           "prompt_empty": "Script vide",
@@ -3518,7 +3526,7 @@
         }
       },
       "calendar": {
-        "notBookingYet": "Votre agent ne prend pas encore de rendez-vous. Connectez votre agenda maintenant : il sera prêt quand la prise de rendez-vous sera activée.",
+        "notBookingYet": "Votre agent ne prend pas encore de rendez-vous. Connectez votre agenda et enregistrez vos paramètres de rendez-vous maintenant : tout sera prêt quand la prise de rendez-vous sera activée.",
         "title": "Google Agenda",
         "body": "L’agenda dans lequel votre agent prendra les rendez-vous. Connectez le compte Google de votre entreprise, puis choisissez un de ses agendas.",
         "unavailable": "La connexion d’un agenda n’est pas encore offerte.",
@@ -3570,6 +3578,67 @@
           "scopes_missing": "Google n’a pas accordé les trois autorisations : rien n’a été connecté. Réessayez en laissant toutes les cases cochées.",
           "expired": "Ce lien de connexion a expiré. Recommencez à partir de cette page.",
           "failed": "Impossible de connecter votre agenda. Réessayez dans un moment."
+        }
+      },
+      "booking": {
+        "title": "Rendez-vous",
+        "body": "La durée d’un rendez-vous et les moments où votre agent peut en prendre un. Les heures sont dans le fuseau horaire de votre espace de travail, {zone}.",
+        "bodyNoZone": "La durée d’un rendez-vous et les moments où votre agent peut en prendre un.",
+        "loadFailed": "Vos paramètres de rendez-vous n’ont pas pu être chargés",
+        "proposal": "Ces paramètres sont une suggestion. Aucun rendez-vous ne peut être pris tant que vous ne les avez pas enregistrés.",
+        "proposalReadOnly": "Ces paramètres sont une suggestion. Aucun rendez-vous ne peut être pris tant qu’un propriétaire ou un administrateur ne les a pas enregistrés.",
+        "length": "Durée d’un rendez-vous",
+        "bufferBefore": "Temps libre avant",
+        "bufferBeforeHint": "Gardé libre avant chaque rendez-vous.",
+        "bufferAfter": "Temps libre après",
+        "bufferAfterHint": "Gardé libre après chaque rendez-vous.",
+        "notice": "Rendez-vous le plus tôt",
+        "noticeHint": "Le délai minimal entre l’appel et le début d’un rendez-vous.",
+        "noticeNone": "Dès maintenant",
+        "noticeOption": "Dans {duration}",
+        "daysAhead": "Rendez-vous le plus loin",
+        "daysAheadHint": "Jusqu’à quand un rendez-vous peut être pris à l’avance.",
+        "daysAheadOption": "{n, plural, one {# jour à l’avance} other {# jours à l’avance}}",
+        "duration": {
+          "none": "Aucun",
+          "minutes": "{n} min",
+          "hours": "{n, plural, one {# heure} other {# heures}}",
+          "days": "{n, plural, one {# jour} other {# jours}}",
+          "hoursMinutes": "{h} h {m} min"
+        },
+        "hoursTitle": "Heures de rendez-vous",
+        "hoursBody": "Les moments où un rendez-vous peut avoir lieu. Elles peuvent être plus courtes que vos heures d’ouverture.",
+        "preview": "Avec ces paramètres, les rendez-vous du {day} commencent à {times}.",
+        "previewMore": "Avec ces paramètres, les rendez-vous du {day} commencent à {times}, et à {more, plural, one {# autre heure} other {# autres heures}}.",
+        "problems": {
+          "no_hours": "Activez au moins une journée, sinon aucun rendez-vous ne peut être pris.",
+          "short": "Une de vos plages est plus courte qu’un rendez-vous. Allongez la plage ou raccourcissez le rendez-vous.",
+          "hours": "Vérifiez les heures de rendez-vous : deux plages se chevauchent, ou une date est inscrite deux fois ou n’existe pas.",
+          "other": "Ces paramètres ne peuvent pas être enregistrés tels quels."
+        },
+        "mfaAction": "Confirmer maintenant",
+        "save": "Enregistrer les paramètres de rendez-vous",
+        "saved": "Paramètres de rendez-vous enregistrés.",
+        "zoneMismatch": {
+          "title": "Votre agenda est dans un autre fuseau horaire",
+          "body": "L’agenda est réglé sur {calendar} et votre espace de travail sur {workspace}. Un événement d’une journée entière compte comme une journée dans le fuseau horaire de l’agenda; ici, il bloque donc une partie de deux journées. Pour garder une journée complète sans rendez-vous, ajoutez-la sous Jours fériés et dates spéciales."
+        },
+        "free": {
+          "title": "{n, plural, one {Heures libres du prochain jour} other {Heures libres des # prochains jours}}",
+          "body": "Ce que votre agent proposerait à un appelant en ce moment : vos heures de rendez-vous, moins ce qui est déjà dans votre agenda.",
+          "blocked": {
+            "unsaved": "Enregistrez vos paramètres de rendez-vous pour vérifier les heures libres.",
+            "no_calendar": "Connectez un agenda ci-dessus pour vérifier les heures libres.",
+            "choose_calendar": "Choisissez un agenda ci-dessus pour vérifier les heures libres.",
+            "reconnect": "Reconnectez votre agenda pour vérifier les heures libres.",
+            "unavailable": "Les heures libres pourront être vérifiées quand la connexion d’un agenda sera offerte."
+          },
+          "check": "Vérifier les heures libres",
+          "again": "Vérifier de nouveau",
+          "failed": "Les heures libres n’ont pas pu être chargées",
+          "more": "{n, plural, one {# autre} other {# autres}}",
+          "noneTitle": "{n, plural, one {Rien n’est libre le prochain jour} other {Rien n’est libre dans les # prochains jours}}",
+          "noneBody": "Votre agenda est plein pendant vos heures de rendez-vous, ou les délais le plus tôt et le plus loin ne laissent aucune place. Modifiez les paramètres ci-dessus ou libérez du temps dans votre agenda."
         }
       }
     },

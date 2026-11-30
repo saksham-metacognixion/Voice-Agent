@@ -373,6 +373,30 @@ describe('GET /calls/:id', () => {
     // Out of the history the list, export and /stats cases below count.
     await adminDb.call.delete({ where: { id } });
   });
+
+  it('passes a number the caller corrected part of in a later turn (30 Nov: "four one six, not nine six")', async () => {
+    const id = callId();
+    await adminDb.call.create({
+      data: {
+        id, tenantId: ws.tenantId, agentId: ws.agentId, channel: 'web', direction: 'inbound', isTest: true,
+        startedAt: new Date(), endedAt: new Date(), durationS: 170, rate: new Prisma.Decimal(1), status: 'analyzed',
+        transcriptJson: [
+          { role: 'agent', content: 'What is the best number to reach you?' },
+          { role: 'user', content: 'four y six five five five zero one two three' },
+          { role: 'agent', content: 'I have 4 9 6, 5 5 5, 0 1 2 3. Is that right?' },
+          { role: 'user', content: 'the number is four one six, not nine six' },
+          { role: 'agent', content: 'Thank you. 4 1 6, 5 5 5, 0 1 2 3?' },
+          { role: 'user', content: 'Yes.' },
+        ],
+        analysisJson: { call_summary: 'Check-up requested, call back on 4165550123.', custom_analysis_data: { callback_number: '4165550123' } },
+      },
+    });
+
+    const res = await get(`/calls/${id}`);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().captured_checks).toEqual([{ field: 'callback_number', value: '4165550123', status: 'ok', digits: 10, heard: [] }]);
+    await adminDb.call.delete({ where: { id } });
+  });
 });
 
 describe('PATCH /calls/:id', () => {

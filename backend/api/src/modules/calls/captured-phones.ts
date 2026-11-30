@@ -31,7 +31,8 @@ export interface CapturedPhoneInput {
 export function checkCapturedPhones(input: CapturedPhoneInput): CapturedPhoneCheck[] {
   if (!input.captured || typeof input.captured !== 'object' || Array.isArray(input.captured)) return [];
   const regions = supportedRegions(input.regions);
-  const runs = input.callerTurns.flatMap(spokenDigitRuns);
+  const spoken = input.callerTurns.flatMap(digitRuns);
+  const runs = spoken.map((r) => r.digits);
   const windows = joinedWindows(runs);
   const heard = phoneLengthRuns(runs);
   const callerForms = input.callerId ? nationalForms(input.callerId, regions) : [];
@@ -47,7 +48,7 @@ export function checkCapturedPhones(input: CapturedPhoneInput): CapturedPhoneChe
     if (!digits) continue;
 
     const forms = nationalForms(ascii, regions);
-    const said = windows.some((w) => forms.some((f) => w.includes(f)));
+    const said = windows.some((w) => forms.some((f) => w.includes(f))) || forms.some((f) => saidWithCorrection(f, spoken));
     const isCallerId = callerForms.some((c) => forms.includes(c));
     let status: CapturedPhoneStatus = 'ok';
     if (input.callerTurns.length > 0 && !said && !isCallerId) status = 'mismatch';
@@ -136,15 +137,27 @@ const REPEATS: Record<string, number> = { double: 2, triple: 3 };
  * any other word does. Nothing is inferred: a run holds exactly the digits said.
  */
 export function spokenDigitRuns(utterance: string): string[] {
+  return digitRuns(utterance).map((r) => r.digits);
+}
+
+interface DigitRun {
+  digits: string;
+  /** Said right after "not": the group the caller is rejecting ("four one six, not nine six"). */
+  rejected: boolean;
+}
+
+function digitRuns(utterance: string): DigitRun[] {
   const tokens = (normaliseArabic(asciiDigits(utterance)).toLowerCase().match(/[a-z]+|[\u0621-\u064a]+|\d+/g) ?? []).map((token) =>
     // «وخمسة»: a digit word with "and" glued to it.
     token.length > 2 && token.startsWith('و') && token.slice(1) in ARABIC_UNITS ? token.slice(1) : token,
   );
-  const runs: string[] = [];
+  const runs: DigitRun[] = [];
   let run = '';
-  const end = () => {
-    if (run) runs.push(run);
+  let rejected = false;
+  const end = (token?: string) => {
+    if (run) runs.push({ digits: run, rejected });
     run = '';
+    rejected = token === 'not';
   };
   const digitOf = (token: string | undefined): string | null =>
     token === undefined ? null : /^\d$/.test(token) ? token : (UNITS[token] ?? null);
@@ -167,7 +180,7 @@ export function spokenDigitRuns(utterance: string): string[] {
     } else if (token === 'hundred' && run) run += '00';
     else if (token === 'thousand' && run) run += '000';
     else if (FILLERS.has(token)) continue;
-    else end();
+    else end(token);
   }
   end();
   return runs;
@@ -189,6 +202,38 @@ function joinedWindows(runs: readonly string[]): string[] {
     }
   }
   return out;
+}
+
+/** A group said to fix part of a number: longer than a stray digit, shorter than a number. */
+const CORRECTION_MIN = 2;
+const CORRECTION_MAX = 5;
+/** Digits of the number that must come from the first dictation, not from the correction. */
+const CORRECTION_KEPT_MIN = 6;
+
+/**
+ * The caller fixed part of the number in a later group: "four y six five five five zero
+ * one two three", then "four one six, not nine six" (30 Nov). The number is the earlier
+ * dictation with that one group laid over a stretch of its own length, give or take a
+ * digit the transcript lost or doubled. Every digit is still one the caller said.
+ */
+function saidWithCorrection(number: string, spoken: readonly DigitRun[]): boolean {
+  const runs = spoken.map((r) => r.digits);
+  for (let g = 1; g < runs.length; g++) {
+    const group = runs[g]!;
+    if (spoken[g]!.rejected || group.length < CORRECTION_MIN || group.length > CORRECTION_MAX) continue;
+    const earlier = joinedWindows(runs.slice(0, g));
+    for (let at = number.indexOf(group); at >= 0; at = number.indexOf(group, at + 1)) {
+      const head = number.slice(0, at);
+      const tail = number.slice(at + group.length);
+      if (head.length + tail.length < CORRECTION_KEPT_MIN) continue;
+      const fits = earlier.some((w) => {
+        const replaced = w.length - head.length - tail.length;
+        return Math.abs(replaced - group.length) <= 1 && w.startsWith(head) && w.endsWith(tail);
+      });
+      if (fits) return true;
+    }
+  }
+  return false;
 }
 
 /** Runs long enough to be a phone number, latest last, at most three. */

@@ -290,6 +290,7 @@ export class AdminPricingService {
     // A version dated ahead that has since come into effect still holds the Prices of the
     // one it replaced; settle that before planning against the current rows.
     await this.prices.archiveSuperseded(current.version);
+    await this.prices.describeProducts(current.version, current.config);
     const version = await this.pendingOrNewVersion(config, staff.staffId);
     const sync = await this.prices.sync({
       version,
@@ -362,7 +363,10 @@ export class AdminPricingService {
     await this.config.invalidateAll();
     // Only now, with the new version in effect, may the Prices it replaced be archived; a
     // dated version's are archived at the next publish or rollback (`archiveSuperseded`).
-    if (effectiveAt.getTime() <= Date.now()) await this.prices.archiveSuperseded(version);
+    if (effectiveAt.getTime() <= Date.now()) {
+      await this.prices.archiveSuperseded(version);
+      await this.prices.describeProducts(version, config);
+    }
     this.log.warn(
       `pricing v${version} published by ${staff.email}, effective ${effectiveAt.toISOString()} (stripe ${sync.status})`,
     );
@@ -462,6 +466,7 @@ export class AdminPricingService {
     // that version instead of stacking another orphan (QA-040).
     const next = await this.pendingOrNewVersion(config, staff.staffId);
     await this.prices.archiveSuperseded(current.version);
+    await this.prices.describeProducts(current.version, current.config);
     const sync = await this.prices.sync({
       version: next,
       config,
@@ -518,6 +523,7 @@ export class AdminPricingService {
     });
     await this.config.invalidateAll();
     await this.prices.archiveSuperseded(next);
+    await this.prices.describeProducts(next, config);
     this.log.warn(`pricing rolled back to v${version} as v${next} by ${staff.email}`);
     return this.version(next);
   }

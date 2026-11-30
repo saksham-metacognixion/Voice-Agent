@@ -22,6 +22,7 @@
  *   ratelimit:data-export:{ws}  D6 "Export all data" zips started this hour (QA-081)
  *   ratelimit:brief-answers:{ws}  W2 guided answers turned into a brief this hour (ADR 0047)
  *   calendar:connect:{state}  who started a calendar connection, until the provider redirects back (ADR 0051)
+ *   lock:booking:{ws}         the one booking being made on the workspace's calendar (ADR 0052)
  *   ratelimit:verify-email:{user}  A2 "Resend": the 60-second cooldown, value = when it started (ADR 0036)
  *   ratelimit:verify-email:{user}:{hour}  A2 "Resend": sends in one clock hour, at most 5 (ADR 0036)
  *   alert:platform_concurrency  the open platform-wide concurrency incident (D7)
@@ -90,6 +91,12 @@ export const redisKeys = {
   dataExportWindow: (workspaceId: string) => `ratelimit:data-export:{${workspaceId}}`,
   /** ADR 0051: one "Connect Google Calendar" attempt, from the click to Google's redirect back. Read once, 10 min. */
   calendarConnectState: (state: string) => `calendar:connect:${state}`,
+  /**
+   * ADR 0052: one booking at a time per workspace calendar. `SET NX` with the holder's
+   * token for as long as the calendar is being checked and written; a booking that cannot
+   * take it in time is refused, never run beside the holder.
+   */
+  bookingLock: (workspaceId: string) => `lock:booking:{${workspaceId}}`,
   /** ADR 0047: W2 guided answers sent to the generation model in the current hour, per workspace. */
   briefAnswersWindow: (workspaceId: string) => `ratelimit:brief-answers:{${workspaceId}}`,
   /** A2 "Resend" cooldown for one person; the value is the epoch ms it started (ADR 0036). */

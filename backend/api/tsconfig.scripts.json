@@ -11,7 +11,8 @@
     "src",
     "test",
     "scripts/d6-staging-verify.ts",
-    "scripts/google-calendar-verify.ts"
+    "scripts/google-calendar-verify.ts",
+    "scripts/booking-verify.ts"
   ],
   "exclude": [
     "node_modules",

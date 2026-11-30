@@ -13,6 +13,7 @@ import * as React from 'react';
 import { track } from '@/src/analytics/posthog';
 import { ConfirmDialog } from '@/src/components/dashboard/confirm-dialog';
 import { LoadError } from '@/src/components/dashboard/query-states';
+import { BookingSettingsCard } from '@/src/components/dashboard/settings/booking-settings';
 import {
   GOOGLE_ACCOUNT_CONNECTIONS_URL, calendarReturn, calendarTabState, initialCalendarChoice, sortCalendars,
 } from '@/src/dashboard/calendar-view';
@@ -30,7 +31,8 @@ const LIST_KEY = ['listGoogleCalendars'];
 /**
  * Settings → Calendar (ADR 0051): the Google account the agent will book into and the one
  * calendar appointments go into. Every member reads it; connecting, choosing and
- * disconnecting are owner/admin, as the API enforces.
+ * disconnecting are owner/admin, as the API enforces. The second card is the booking
+ * settings (ADR 0052, `booking-settings.tsx`).
  *
  * Connecting leaves the portal for Google's consent screen. The API sends the browser back
  * here with `?google=<outcome>`, read once by `useConnectReturn` and then removed.
@@ -67,6 +69,7 @@ export function CalendarTab() {
           {(state === 'choose' || state === 'ready') && data.connection ? <CalendarChoice connection={data.connection} /> : null}
         </CardContent>
       </Card>
+      <BookingSettingsCard calendar={data} />
     </div>
   );
 }

@@ -71,6 +71,37 @@ describe('checkCapturedPhones', () => {
     expect(check('8765432100', turns)[0]!.status).toBe('mismatch');
   });
 
+  describe('a part of the number corrected in a later turn (30 Nov, staging)', () => {
+    // "four one six" was transcribed "four y six"; the agent read back 4 9 6 and the caller fixed it.
+    const NOV30_CALLER = ['I would like to book a check-up.', 'four y six five five five zero one two three', 'the number is four one six, not nine six', 'Yes, that is right.'];
+
+    it('accepts the corrected number, with no warning and nothing "heard"', () => {
+      expect(check('4165550123', NOV30_CALLER, { regions: ['CA'] })).toEqual([
+        { field: 'callback_number', value: '4165550123', status: 'ok', digits: 10, heard: [] },
+      ]);
+      expect(check('+1 (416) 555-0123', NOV30_CALLER, { regions: ['CA'] })[0]!.status).toBe('ok');
+    });
+
+    it('accepts a correction in the middle or at the end of the number', () => {
+      expect(check('4165550123', ['four one six five nine five zero one two three', 'no, five five five'], { regions: ['CA'] })[0]!.status).toBe('ok');
+      expect(check('4165550123', ['four one six five five five zero one two two', 'it ends in two three'], { regions: ['CA'] })[0]!.status).toBe('ok');
+    });
+
+    it('still flags the number the agent misheard, and one the correction does not explain', () => {
+      // "not nine six" is the group the caller rejected; it never vouches for 496….
+      expect(check('4965550123', NOV30_CALLER, { regions: ['CA'] })[0]!.status).toBe('mismatch');
+      expect(check('4165550124', NOV30_CALLER, { regions: ['CA'] })[0]!.status).toBe('mismatch');
+    });
+
+    it('does not take a group said before the number as a correction', () => {
+      expect(check('4165550123', ['extension four one six', 'four y six five five five zero one two three'], { regions: ['CA'] })[0]!.status).toBe('mismatch');
+    });
+
+    it('does not let a short group stand in for most of the number', () => {
+      expect(check('4165550123', ['five five five zero one', 'four one six', 'two three'], { regions: ['CA'] })[0]!.status).toBe('mismatch');
+    });
+  });
+
   it('accepts a number split across two turns', () => {
     expect(check('4165550123', ['four one six five five five', 'zero one two three'], { regions: ['CA'] })[0]!.status).toBe('ok');
   });

@@ -350,6 +350,18 @@ enum CalendarConnectionStatus {
   @@map("calendar_connection_status")
 }
 
+/// ADR 0052: `pending` while the calendar is asked; `confirmed` only once the event exists;
+/// `failed` carries `failure_reason`; `cancelled` = confirmed, then removed from the calendar
+/// by the business. Only `pending` and `confirmed` hold their time.
+enum BookingStatus {
+  pending
+  confirmed
+  failed
+  cancelled
+
+  @@map("booking_status")
+}
+
 /// P2 (D18): an outbound attempt from D2. `pending` while the platform is asked; only
 /// `pending` and `placed` count toward the daily cap, a `failed` attempt never rang.
 enum OutboundCallStatus {
@@ -502,6 +514,8 @@ model Tenant {
   outboundCalls        OutboundCall[]
   dncEntries           DncEntry[]
   calendarConnection   CalendarConnection?
+  bookingSetting       BookingSetting?
+  bookings             Booking[]
 
   @@index([planTier])
   @@index([createdAt])
@@ -1045,6 +1059,63 @@ model CalendarConnection {
   connector User?  @relation(fields: [connectedBy], references: [id], onDelete: SetNull)
 
   @@map("calendar_connections")
+}
+
+/// ADR 0052: appointment length, buffers and booking hours, one row per workspace.
+/// Absent = nothing saved yet, and nothing is bookable.
+model BookingSetting {
+  tenantId             String   @id @map("tenant_id") @db.Uuid
+  appointmentMinutes   Int      @map("appointment_minutes")
+  bufferBeforeMinutes  Int      @default(0) @map("buffer_before_minutes")
+  bufferAfterMinutes   Int      @default(0) @map("buffer_after_minutes")
+  minNoticeMinutes     Int      @default(60) @map("min_notice_minutes")
+  maxDaysAhead         Int      @default(30) @map("max_days_ahead")
+  /// `bookingSettings.hours` in `@portal/schemas`: weekly openings in the workspace's zone.
+  hoursJson            Json     @map("hours_json")
+  updatedBy            String?  @map("updated_by") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("booking_settings")
+}
+
+/// ADR 0052: one attempt to book an appointment, whatever its outcome. The row is written
+/// before the calendar is asked and its id is the calendar event's id, so an attempt cut
+/// off midway can be settled by asking the calendar. Two rows that are `pending` or
+/// `confirmed` never overlap on one calendar (`bookings_no_overlap_excl`, hand-written).
+model Booking {
+  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String        @map("tenant_id") @db.Uuid
+  provider      String        @default("google")
+  calendarId    String        @map("calendar_id")
+  status        BookingStatus @default(pending)
+  startsAt      DateTime      @map("starts_at")
+  endsAt        DateTime      @map("ends_at")
+  /// The workspace zone the time was offered in.
+  timezone      String
+  callerName    String        @map("caller_name")
+  callerPhone   String?       @map("caller_phone")
+  callerEmail   String?       @map("caller_email")
+  notes         String?
+  /// `call` = made by the agent during a call. The voice platform's call id; the `calls` row may not exist yet.
+  source        String        @default("call")
+  callId        String?       @map("call_id")
+  agentId       String?       @map("agent_id") @db.Uuid
+  /// The voice platform's id for one tool invocation; its retry repeats it (ADR 0050).
+  toolCallId    String?       @map("tool_call_id")
+  eventLink     String?       @map("event_link")
+  failureReason String?       @map("failure_reason")
+  settledAt     DateTime?     @map("settled_at")
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @default(now()) @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, startsAt])
+  @@index([tenantId, callId])
+  @@map("bookings")
 }
 
 model Pack {

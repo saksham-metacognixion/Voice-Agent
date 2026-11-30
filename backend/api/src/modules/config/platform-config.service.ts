@@ -6,6 +6,7 @@ import {
   type OutboundPolicy,
   type PricingConfig,
   type PricingPack,
+  type PricingRates,
   type PricingResponse,
   type WalletPolicy,
   type WorkspaceCaps,
@@ -163,10 +164,10 @@ export class PlatformConfigService {
   }
 
   /** An active pack a customer may buy, or undefined. Hidden packs are staff-assignable only. */
-  async purchasablePack(packId: string): Promise<{ pack: PricingPack; configVersion: number } | undefined> {
+  async purchasablePack(packId: string): Promise<{ pack: PricingPack; rates: PricingRates; configVersion: number } | undefined> {
     const current = await this.currentPricing();
     const pack = purchasablePackIn(current.config, packId);
-    return pack ? { pack, configVersion: current.version } : undefined;
+    return pack ? { pack, rates: current.config.rates, configVersion: current.version } : undefined;
   }
 
   /**

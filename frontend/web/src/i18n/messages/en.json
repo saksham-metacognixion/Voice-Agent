@@ -440,6 +440,8 @@
     "OUTBOUND_IN_PROGRESS": "A callback to this person is already in progress. Wait until it ends.",
     "CALENDAR_NOT_CONNECTED": "No calendar is connected. Connect one in Settings.",
     "CALENDAR_RECONNECT_REQUIRED": "Your calendar account stopped accepting our access. Connect it again in Settings.",
+    "CALENDAR_NOT_SELECTED": "No calendar is chosen for appointments, or the chosen one is no longer there. Choose one in Settings → Calendar.",
+    "BOOKING_NOT_CONFIGURED": "Your booking settings are not saved yet. Save them in Settings → Calendar.",
     "TERMS_NOT_ACCEPTED": "Accept the Terms of Service and Privacy Policy to continue.",
     "TOKEN_EXPIRED": "Your session needed refreshing. Try again.",
     "boundary": {
@@ -2425,6 +2427,12 @@
         "noPrompt": "Generate the script from the Brief tab first.",
         "greetingRequired": "Every agent needs a greeting: without one the caller hears silence when the call connects.",
         "leaveConfirm": "You have script edits that are not saved. Leave and lose them?",
+        "outdated": {
+          "title": "Version {n} was written while you were editing",
+          "body": "Your unsaved edits started from version {from}. Loading version {n} discards them. If you keep them, you can save your text as a newer version, and version {n} stays in the version history.",
+          "load": "Load version {n}",
+          "keep": "Keep my edits"
+        },
         "ruleFallback": "Check",
         "rules": {
           "prompt_empty": "Empty script",
@@ -3518,7 +3526,7 @@
         }
       },
       "calendar": {
-        "notBookingYet": "Your agent does not book appointments yet. Connect your calendar now and it will be ready when booking is switched on.",
+        "notBookingYet": "Your agent does not book appointments yet. Connect your calendar and save your booking settings now, and both will be ready when booking is switched on.",
         "title": "Google Calendar",
         "body": "The calendar your agent will book appointments into. Connect your business's Google account, then choose one of its calendars.",
         "unavailable": "Connecting a calendar is not available yet.",
@@ -3570,6 +3578,67 @@
           "scopes_missing": "Google did not give all three permissions, so nothing was connected. Try again and leave every box ticked.",
           "expired": "That connection link expired. Start again from this page.",
           "failed": "Your calendar could not be connected. Try again in a moment."
+        }
+      },
+      "booking": {
+        "title": "Appointments",
+        "body": "How long an appointment lasts and when your agent may book one. Times are in your workspace time zone, {zone}.",
+        "bodyNoZone": "How long an appointment lasts and when your agent may book one.",
+        "loadFailed": "Your booking settings could not be loaded",
+        "proposal": "These are suggested settings. Nothing can be booked until you save them.",
+        "proposalReadOnly": "These are suggested settings. Nothing can be booked until an owner or admin saves them.",
+        "length": "Appointment length",
+        "bufferBefore": "Free time before",
+        "bufferBeforeHint": "Kept clear before each appointment.",
+        "bufferAfter": "Free time after",
+        "bufferAfterHint": "Kept clear after each appointment.",
+        "notice": "Earliest booking",
+        "noticeHint": "How soon after the call an appointment may start.",
+        "noticeNone": "Any time from now",
+        "noticeOption": "{duration} from now",
+        "daysAhead": "Furthest booking",
+        "daysAheadHint": "How far ahead an appointment may be booked.",
+        "daysAheadOption": "{n, plural, one {# day ahead} other {# days ahead}}",
+        "duration": {
+          "none": "None",
+          "minutes": "{n} min",
+          "hours": "{n, plural, one {# hour} other {# hours}}",
+          "days": "{n, plural, one {# day} other {# days}}",
+          "hoursMinutes": "{h} h {m} min"
+        },
+        "hoursTitle": "Booking hours",
+        "hoursBody": "When appointments may take place. This can be narrower than your business hours.",
+        "preview": "With these settings, appointments on {day} start at {times}.",
+        "previewMore": "With these settings, appointments on {day} start at {times}, and {more, plural, one {# more time} other {# more times}}.",
+        "problems": {
+          "no_hours": "Switch on at least one day, or nothing can be booked.",
+          "short": "One of your openings is shorter than one appointment. Make the opening longer or the appointment shorter.",
+          "hours": "Check the booking hours: two openings overlap, or a date is listed twice or is not a real date.",
+          "other": "These settings cannot be saved as they are."
+        },
+        "mfaAction": "Verify now",
+        "save": "Save booking settings",
+        "saved": "Booking settings saved.",
+        "zoneMismatch": {
+          "title": "Your calendar is in a different time zone",
+          "body": "The calendar is set to {calendar} and your workspace to {workspace}. An all-day event counts as a day in the calendar’s time zone, so here it blocks part of two days. To keep a whole day free of appointments, add it under Holidays and special dates."
+        },
+        "free": {
+          "title": "{n, plural, one {Free times in the next day} other {Free times in the next # days}}",
+          "body": "What your agent would offer a caller right now: your booking hours minus what is already in your calendar.",
+          "blocked": {
+            "unsaved": "Save your booking settings to check free times.",
+            "no_calendar": "Connect a calendar above to check free times.",
+            "choose_calendar": "Choose a calendar above to check free times.",
+            "reconnect": "Connect your calendar again to check free times.",
+            "unavailable": "Free times can be checked once a calendar can be connected."
+          },
+          "check": "Check free times",
+          "again": "Check again",
+          "failed": "Free times could not be loaded",
+          "more": "{n, plural, one {# more} other {# more}}",
+          "noneTitle": "{n, plural, one {Nothing is free in the next day} other {Nothing is free in the next # days}}",
+          "noneBody": "Your calendar is full during your booking hours, or the earliest and furthest booking leave no room. Change the settings above or free up time in your calendar."
         }
       }
     },
