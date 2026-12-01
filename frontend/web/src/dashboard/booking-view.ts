@@ -145,3 +145,13 @@ export function calendarZoneMismatch(workspaceZone: string, calendar: CalendarOv
   }
   return null;
 }
+
+/** Why a booking on a call was not made, as one of three plain sentences (the D2 call drawer). */
+export type CallBookingReason = 'slot_taken' | 'not_set_up' | 'not_confirmed';
+
+const NOT_SET_UP = new Set(['booking_not_configured', 'calendar_not_connected', 'calendar_reconnect_required', 'calendar_not_selected']);
+
+export function callBookingReason(failureReason: string | null): CallBookingReason {
+  if (failureReason === 'slot_taken') return 'slot_taken';
+  return failureReason && NOT_SET_UP.has(failureReason) ? 'not_set_up' : 'not_confirmed';
+}

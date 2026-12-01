@@ -1,20 +1,22 @@
 import { Body, Controller, Get, Put, Query } from '@nestjs/common';
-import { type AvailabilityResponse, type BookingSettingsResponse, availabilityQuery } from '@portal/schemas';
+import { type AppointmentItem, type AvailabilityResponse, type BookingSettingsResponse, type Page, appointmentsQuery, availabilityQuery } from '@portal/schemas';
 import { Ctx, Roles } from '../auth';
 import type { WorkspaceContext } from '../auth';
+import { AppointmentsService } from './appointments.service';
 import { AvailabilityService } from './availability.service';
 import { BookingSettingsService } from './booking-settings.service';
 
 /**
  * ADR 0052: what the business sets for booking, and the free times that follow from it.
  * Reading is any member's; saving the settings commits the business and is owner/admin.
- * There is no route that books: the agent's tool call is its own subtask (ADR 0050).
+ * No route here books: the agent's tools do (`BookingToolsController`, ADR 0050).
  */
 @Controller('booking')
 export class BookingController {
   constructor(
     private readonly settings: BookingSettingsService,
     private readonly availability: AvailabilityService,
+    private readonly appointments: AppointmentsService,
   ) {}
 
   @Get('settings')
@@ -31,5 +33,10 @@ export class BookingController {
   @Get('availability')
   free(@Ctx() ctx: WorkspaceContext, @Query() query: Record<string, unknown>): Promise<AvailabilityResponse> {
     return this.availability.forDates(ctx, availabilityQuery.parse(query ?? {}));
+  }
+
+  @Get('appointments')
+  listAppointments(@Ctx() ctx: WorkspaceContext, @Query() query: Record<string, unknown>): Promise<Page<AppointmentItem>> {
+    return this.appointments.list(ctx, appointmentsQuery.parse(query ?? {}));
   }
 }

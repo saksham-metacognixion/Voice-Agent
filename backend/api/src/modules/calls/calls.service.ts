@@ -201,6 +201,8 @@ export class CallsService {
     if (outcome.outcome !== 'ignored' && event.event !== 'call_started' && usedKnowledge(event.call)) {
       await this.queues.enqueueCallKnowledge(event.call.call_id);
     }
+    // ADR 0050: the booking follow-up decides for itself whether this call has anything to follow up.
+    if (outcome.outcome !== 'ignored' && event.event === 'call_ended') await this.queues.enqueueBookingFollowUp(event.call.call_id);
     return outcome;
   }
 

@@ -133,6 +133,8 @@ export function buildUserPrompt(context: GenerationContext): string {
     '',
     ...closingSection(),
     '',
+    ...spokenLinesSection(),
+    '',
     ...callVariablesSection(),
     ...withGap(transferSection(brief)),
   ];
@@ -206,6 +208,9 @@ export function identitySection(
       ? `It introduces itself as ${agentName} from ${context.businessName}.`
       : `It introduces itself as the assistant for ${context.businessName}.`,
     'It never names, or claims to be from, any other company, product, voice platform or AI vendor.',
+    // 1 Dec: the greeting used this name and the goodbye a longer one found in a document.
+    `Write the business as "${context.businessName}" everywhere it is named, the greeting and the closing`,
+    'line included, even where the brief or a document spells it another way.',
   ];
 }
 
@@ -223,13 +228,33 @@ export function closingSection(): string[] {
     'Finishing one task is not the end of the call. After every answer, confirmation or read-back, the',
     'agent asks whether there is anything else and carries on if there is. It says the closing line only',
     'once the caller says they need nothing else or says goodbye, and then it ends the call in the same',
-    'turn. A pause, or a short "okay" or "no" whose meaning is unclear, is not a goodbye: it asks once',
-    'more. "No, that\'s everything" or "bye" is clear: it does not ask again. Never write a step that',
+    'turn. "No", "no thanks", "that\'s everything" or "bye" in answer to that question is clear, however',
+    'short: it says the closing line and does not ask again or repeat the summary. Only a pause or a bare',
+    '"okay" is asked about once more. Never write a step that',
     'closes the call straight after an answer, a confirmation or a read-back: write the confirm step as',
     '"confirm the details back, then ask whether there is anything else", never "before ending". Write',
     'the "## Ending" section as that condition, the line, and the hang-up — "Only once the caller says',
     'they need nothing else or says goodbye, say: … and end the call." — never the bare line. The',
     '`closing` you return is that goodbye line alone.',
+  ];
+}
+
+/**
+ * What a generated script got wrong on 1 Dec: a note in brackets inside a spoken line (the
+ * agent read it out), a name never said back, and a next step the brief does not give.
+ */
+export function spokenLinesSection(): string[] {
+  return [
+    '# Lines the agent says',
+    'The greeting, the closing line and anything in quotes are said word for word: never put a note in',
+    'brackets, a label or an instruction to the agent inside them. Write instructions as their own',
+    'sentences, addressed to the agent.',
+    'Write the steps so that a name, a phone number and an email address are each said back to the',
+    'caller and confirmed when they are taken, and a corrected detail is said back again.',
+    'Where a step promises a next step, write the one the brief gives: who contacts the caller, how and',
+    'when. If the brief gives none, write that the team will contact the caller on the details they gave,',
+    'and add a warning asking the customer to say what the next step is. A caller who is not interested',
+    'is thanked and promised nothing.',
   ];
 }
 
@@ -366,6 +391,30 @@ export function documentsSection(documents: readonly BriefDocument[]): string[] 
   return lines;
 }
 
+/**
+ * How far a feedback patch may reach. 1 Dec, staging: feedback about Saturdays also rewrote
+ * the service description and "corrected" en-US to en-IN, feedback about walk-ins rewrote the
+ * hand-off section and lost its message, and the owner's own Saturday hours were refused as
+ * "invented" because the brief said closed.
+ */
+export const FEEDBACK_SCOPE: readonly string[] = [
+  '# What you may change',
+  'Change only what the feedback asks for. Every other sentence of the prompt stays exactly as it is,',
+  'word for word: do not reword, tidy, reorder, shorten or correct anything the customer did not',
+  'mention. That includes the hand-off section and any message it reads out, the service description,',
+  'names, hours, the variables in double braces and everything about phone numbers. If you notice',
+  'something else worth fixing, leave it alone. Leave `greeting` and `closing` out unless the feedback',
+  'is about them. `changes` lists only what the customer asked for.',
+  'The language is a setting, not part of the script: never change which language the agent speaks or',
+  'a language code in the prompt. If the feedback asks for another language, return `changes: []` and',
+  'explain that the language is chosen in the agent\'s voice settings.',
+  'The customer owns this business. A fact they state about it in the feedback — opening hours, prices,',
+  'services, policies, names — is true, never "invented", even where it differs from the brief: write',
+  'it into the prompt as they gave it. When the feedback changes opening hours, add this as the last',
+  'bullet of `changes`: "Your saved business hours still show the old times. Update them in the brief',
+  'and in your workspace settings too, so the agent knows when you are open."',
+];
+
 /** The §9.6 feedback turn: current brief + current prompt + what the customer said. */
 export function buildFeedbackPrompt(input: {
   brief: Brief;
@@ -376,6 +425,8 @@ export function buildFeedbackPrompt(input: {
 }): string {
   return [
     'Improve this voice agent from the feedback below.',
+    '',
+    ...FEEDBACK_SCOPE,
     '',
     'Return only the brief fields that changed, the full updated prompt, and a short human-readable',
     'bullet per change. If the feedback asks for something the platform rules forbid — claiming to be',

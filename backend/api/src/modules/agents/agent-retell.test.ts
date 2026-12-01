@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { denoisingModeFor, piiConfigFor, type RetellGateway, type TierStack } from '../retell';
-import { AgentRetellService, PHONE_FIELD_RULE, toRetellAnalysisFields, type RetellSyncInput } from './agent-retell.service';
+import { AgentRetellService, isPersonNameField, NAME_FIELD_RULE, SAID_FIELD_RULE, PHONE_FIELD_RULE, toRetellAnalysisFields, type RetellSyncInput } from './agent-retell.service';
 
 /*
  * D5 review finding 8: no compiled-in model, voice or plan ceiling. The tier stack is
@@ -68,6 +68,7 @@ function input(over: Partial<RetellSyncInput> = {}): RetellSyncInput {
     denoise: false,
     piiRemoval: false,
     recordingNotice: null,
+    booking: false,
     ...over,
   };
 }
@@ -121,6 +122,22 @@ describe('AgentRetellService.syncDraft', () => {
   });
 });
 
+describe('booking on a version (ADR 0050)', () => {
+  const llmOf = (gw: ReturnType<typeof gateway>) => gw.calls.find((c) => c.method === 'createLlm')!.args[0] as { prompt: string; booking?: boolean };
+
+  it('sends the booking tools and their rules only for a version with booking on', async () => {
+    const on = gateway();
+    await new AgentRetellService(on).syncDraft(input({ booking: true }));
+    expect(llmOf(on).booking).toBe(true);
+    expect(llmOf(on).prompt).toContain('## Appointments (fixed)');
+
+    const off = gateway();
+    await new AgentRetellService(off).syncDraft(input());
+    expect(llmOf(off).booking).toBe(false);
+    expect(llmOf(off).prompt).not.toContain('## Appointments (fixed)');
+  });
+});
+
 describe('toRetellAnalysisFields', () => {
   it('maps our types onto Retell’s, including enum choices', () => {
     expect(
@@ -131,7 +148,7 @@ describe('toRetellAnalysisFields', () => {
         { name: 'callback', type: 'boolean', description: 'Wants a call back.' },
       ]),
     ).toEqual([
-      { type: 'string', name: 'reason', description: 'Why they rang.' },
+      { type: 'string', name: 'reason', description: `Why they rang. ${SAID_FIELD_RULE}` },
       { type: 'enum', name: 'urgency', description: 'How urgent.', choices: ['low', 'high'] },
       { type: 'number', name: 'party_size', description: 'How many.' },
       { type: 'boolean', name: 'callback', description: 'Wants a call back.' },
@@ -160,13 +177,40 @@ describe('toRetellAnalysisFields', () => {
   });
 
   it('tells the analysis to copy a phone field from the caller, never the read-back (26 Oct)', () => {
-    const [phone, name] = toRetellAnalysisFields([
+    const [phone, service] = toRetellAnalysisFields([
       { name: 'callback_number', type: 'text', description: 'The number to call back on.' },
-      { name: 'caller_name', type: 'text', description: 'The name the booking is under.' },
+      { name: 'service', type: 'text', description: 'The service the appointment is for.' },
     ]);
-    expect(phone?.description).toBe(`The number to call back on. ${PHONE_FIELD_RULE}`);
+    expect(phone?.description).toBe(`The number to call back on. ${PHONE_FIELD_RULE} ${SAID_FIELD_RULE}`);
     expect(phone?.description).toMatch(/not from the agent's read-back/);
-    expect(name?.description).toBe('The name the booking is under.');
+    expect(service?.description).toBe(`The service the appointment is for. ${SAID_FIELD_RULE}`);
+  });
+
+  it('tells the analysis to keep a person\'s name in full (1 Dec: "Priya Sharma" saved as "Sharma")', () => {
+    const [name, business, flag] = toRetellAnalysisFields([
+      { name: 'caller_name', type: 'text', description: 'The name the caller gave.' },
+      { name: 'business_name', type: 'text', description: 'The company they called about.' },
+      { name: 'customer_name', type: 'boolean', description: 'Whether a name was given.' },
+    ]);
+    expect(name?.description).toBe(`The name the caller gave. ${NAME_FIELD_RULE} ${SAID_FIELD_RULE}`);
+    expect(name?.description).toMatch(/first name and the last name/);
+    expect(business?.description).toBe(`The company they called about. ${SAID_FIELD_RULE}`);
+    expect(flag?.description).toBe('Whether a name was given.');
+  });
+
+  it('tells the analysis to leave a text field empty rather than work it out (1 Dec: Region "Canada" from a 416 number)', () => {
+    const [region, score] = toRetellAnalysisFields([
+      { name: 'region', type: 'text', description: 'The country or region the caller is in.' },
+      { name: 'score', type: 'number', description: 'Lead quality from 1 to 5.' },
+    ]);
+    expect(region?.description).toMatch(/If the caller did not say it, leave it empty/);
+    expect(region?.description).toMatch(/never work it out from a phone number, an area code, the kind of business/);
+    expect(score?.description).toBe('Lead quality from 1 to 5.');
+  });
+
+  it('reads a person\'s name field by its words', () => {
+    for (const yes of ['name', 'caller_name', 'customerName', 'full_name', 'patient-name', 'contact_name']) expect(isPersonNameField(yes), yes).toBe(true);
+    for (const no of ['business_name', 'pet_name', 'first_name', 'lastName', 'service', 'tournament', 'nickname_of_dog']) expect(isPersonNameField(no), no).toBe(false);
   });
 });
 

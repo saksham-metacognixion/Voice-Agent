@@ -81,6 +81,11 @@ export class RetellConfig {
     return `${this.publicUrl}/webhooks/retell`;
   }
 
+  /** Where the agent's booking tools post during a call (ADR 0050). */
+  bookingToolUrl(tool: string): string {
+    return `${this.publicUrl}/webhooks/retell/tools/${tool}`;
+  }
+
   /** Per-number inbound authorisation (§13.9). The token maps to phone_numbers.id. */
   inboundWebhookUrl(numberToken: string): string {
     if (!/^[A-Za-z0-9_-]{8,}$/.test(numberToken)) {

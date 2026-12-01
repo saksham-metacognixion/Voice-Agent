@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { BillingModule } from './modules/billing';
+import { BookingModule } from './modules/booking';
+import { CalendarModule } from './modules/calendar';
 import { CallsModule } from './modules/calls';
 import { PlatformConfigModule } from './modules/config';
 import { EventsModule } from './modules/events';
@@ -54,6 +56,8 @@ import { WorkspacesModule } from './modules/workspaces';
     ActivationModule,
     VoicesModule,
     WebhooksModule,
+    CalendarModule,
+    BookingModule,
     ScheduledModule,
   ],
 })

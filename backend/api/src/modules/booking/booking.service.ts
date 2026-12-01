@@ -133,11 +133,12 @@ export class BookingService {
     private readonly alerts: OpsAlertService,
   ) {}
 
-  async book(input: BookInput): Promise<BookingOutcome> {
+  async book(request: BookInput): Promise<BookingOutcome> {
     const began = Date.now();
-    const now = input.now ?? new Date();
-    const start = new Date(input.details.start);
+    const now = request.now ?? new Date();
+    const start = new Date(request.details.start);
     if (Number.isNaN(start.getTime())) return refused('not_a_slot');
+    const input = await this.keyedByTime(request, start);
     const waitUntil = Math.min(began + BOOKING_REPEAT_WAIT_MS, input.answerBy ?? Number.POSITIVE_INFINITY);
 
     // A repeat of this tool call, or the same call asking for the time it already holds.
@@ -177,6 +178,48 @@ export class BookingService {
     } finally {
       await this.redis.releaseLock(lockKey, token);
     }
+  }
+
+  /**
+   * After a call: asks the calendar how each attempt of that call still `pending` ended.
+   * `late` are the ones found confirmed, which the caller was told were not; a row the
+   * calendar could not answer for stays `pending`. Throws nothing.
+   *
+   * The calendar is asked before the lock is taken, about every row at once: a caller on
+   * the line waits `BOOKING_LOCK_WAIT_MS` for the lock at most, so it is held for the writes only.
+   */
+  async settleCall(workspaceId: string, callId: string): Promise<{ late: string[] }> {
+    const pending = await withWorkspace(workspaceId, (db) => db.booking.findMany({ where: { tenantId: workspaceId, callId, status: 'pending' } }));
+    if (pending.length === 0) return { late: [] };
+    const answers = await Promise.all(
+      pending.map(async (row) => {
+        try {
+          return { row, event: await this.calendar.withCalendar(workspaceId, (access) => this.google.eventExists(access.accessToken, row.calendarId, eventIdFor(row.id), BOOKING_GOOGLE_TIMEOUT_MS)) };
+        } catch (error) {
+          this.log.warn(`booking ${row.id}: could not be settled after its call (${reasonOf(error)})`);
+          return null;
+        }
+      }),
+    );
+    const lockKey = redisKeys.bookingLock(workspaceId);
+    const token = randomUUID();
+    // Without the lock an attempt may still be at work, and its row is not ours to settle.
+    if (!(await this.takeLock(lockKey, token))) return { late: [] };
+    const late: string[] = [];
+    try {
+      for (const answer of answers) {
+        if (!answer) continue;
+        const { row, event } = answer;
+        if (event) {
+          if (await this.settle(row.id, workspaceId, 'pending', { status: 'confirmed', eventLink: event.link })) late.push(row.id);
+        } else if (!mayStillArrive(row)) {
+          await this.settle(row.id, workspaceId, 'pending', { status: 'failed', failureReason: 'abandoned' });
+        }
+      }
+    } finally {
+      await this.redis.releaseLock(lockKey, token);
+    }
+    return { late };
   }
 
   /** The settings' verdict on a start time, before the calendar is asked anything. */
@@ -417,6 +460,18 @@ export class BookingService {
   private async settle(bookingId: string, workspaceId: string, from: 'pending' | 'confirmed', data: { status: 'confirmed' | 'failed' | 'cancelled'; eventLink?: string | null; failureReason?: BookingFailureReason }): Promise<boolean> {
     const { count } = await withWorkspace(workspaceId, (db) => db.booking.updateMany({ where: { id: bookingId, tenantId: workspaceId, status: from }, data: { ...data, settledAt: new Date() } }));
     return count > 0;
+  }
+
+  /**
+   * One tool call books one time. Two invocations can reach us under one id (the id is read
+   * from the transcript, and two made in one turn are both in it), so a request whose id
+   * already belongs to a row at another time gets a key of its own time: a second attempt
+   * with its own row, never the first one's answer. A retry of it derives the same key.
+   */
+  private async keyedByTime(input: BookInput, start: Date): Promise<BookInput> {
+    const held = await withWorkspace(input.workspaceId, (db) => db.booking.findFirst({ where: { tenantId: input.workspaceId, toolCallId: input.toolCallId }, select: { startsAt: true } }));
+    if (!held || held.startsAt.getTime() === start.getTime()) return input;
+    return { ...input, toolCallId: `${input.toolCallId}@${start.toISOString()}` };
   }
 
   /** The row an earlier request left for this tool call, or for this call and time. */

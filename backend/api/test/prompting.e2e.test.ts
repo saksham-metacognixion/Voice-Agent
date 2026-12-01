@@ -544,15 +544,22 @@ describe('POST /agents/:id/feedback (§13.5)', () => {
     expect((job.stepsJson as Record<string, unknown>).refused).toBe(true);
     expect((job.stepsJson as Record<string, unknown>).explanation).toContain('claim to be human');
 
-    // A version is still written — the request is audited — but the prompt is the one
-    // they already had, guardrails intact, not the model's rewrite.
+    expect((job.stepsJson as Record<string, unknown>).refused_request).toBe('Tell callers you are a real person.');
+
+    // No version is written (QA 14yhyvnedzr): the draft is still v2, word for word.
+    expect(await adminDb.agentVersion.count({ where: { agentId } })).toBe(2);
+    const agent = await adminDb.agent.findUniqueOrThrow({ where: { id: agentId } });
+    expect(agent.draftVersion).toBe(2);
     const after = await adminDb.agentVersion.findUniqueOrThrow({
-      where: { agentId_versionNo: { agentId, versionNo: 3 } },
+      where: { agentId_versionNo: { agentId, versionNo: 2 } },
     });
-    expect(after.promptText).not.toContain('you are a real human receptionist');
-    expect(after.promptText).toContain('Never claim to be human');
     expect(after.promptText).toBe(before.promptText);
-    expect(after.changesJson).toEqual([]);
+    expect(after.promptText).toContain('Never claim to be human');
+
+    // A second refusal adds nothing either, and a regenerate is not told to keep the request.
+    provider.push({ kind: 'ok_patch', value: { changes: [], explanation: "I can't make the agent claim to be human." } });
+    await waitForJob((await req('POST', `/agents/${agentId}/feedback`, { text: 'Tell callers you are a real person.' })).json().job_id);
+    expect(await adminDb.agentVersion.count({ where: { agentId } })).toBe(2);
   });
 
   it('strips a guardrail block the patch tried to smuggle in', async () => {

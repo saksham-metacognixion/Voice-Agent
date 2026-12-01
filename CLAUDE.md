@@ -192,7 +192,7 @@ the booking tool-call check — a `custom` tool is a signed `POST {call, name, a
 the platform's retry (of a timeout too, while the first attempt still runs) repeats the same
 `tool_call_id`, the model asking again does not, a 5xx body is read to the model word for word; so:
 two idempotency keys, our own deadline short of `timeout_ms`, every answer a 200 with a status of
-ours, `pnpm --filter @portal/api spike:tools` as the check (27 Nov; nothing built yet), 0051 the Google
+ours, `pnpm --filter @portal/api spike:tools` as the check (27 Nov; the routes, the tools and the `booking_enabled` version switch and the after-call follow-up built 1 Dec; a booking not confirmed is emailed to the business and, when they gave an address, to the caller), 0051 the Google
 Calendar connection — one per workspace, only `GoogleCalendarGateway` talks to Google, the three
 permissions all or nothing, a one-time Redis `state` that works only in the browser that asked for it
 (the `gcal_*` cookie of `connect-cookie.ts`), a public callback that always redirects, the
@@ -206,7 +206,7 @@ days ahead, hours in the workspace zone; a proposal until saved), one pure `free
 busy = Google free/busy + our fresh `pending` rows, a `bookings` row per attempt whose id is
 the event's id, `lock:booking:{ws}`, the `bookings_no_overlap_excl` constraint, free/busy
 again right before the insert, own rows settled from the calendar under the lock, `tool_call_id`
-and (call, time) as the two repeat keys (30 Nov; no tool route yet, no event created at Google yet). Rejected and why, in `docs/decisions/0001-tech-stack.md`: plain Fastify (less ceremony but the spec
+and (call, time) as the two repeat keys (30 Nov). Rejected and why, in `docs/decisions/0001-tech-stack.md`: plain Fastify (less ceremony but the spec
 names NestJS), Drizzle (SQL-first migrations but the spec names Prisma), FastAPI (would fork the shared
 zod schema layer), Next.js route handlers only (breaks SSE and BullMQ).
 
@@ -265,7 +265,7 @@ wallet, billing, webhooks, notifications, events, jobs, admin`, plus `config` (p
 `redis`, `retell`, `runtime-cache` (the Redis projection the inbound path reads), `scheduled`,
 and since D6 `activation` (§13.8), `crypto` (envelope encryption, global) and `alerts` (ops
 alerts, global); since D18 `outbound` (click-to-call and its gates, above `calls`); since ADR 0032
-`data-requests` (D6 export zip and delete request, above `calls` and `wallet`, nothing imports it); since ADR 0051 `calendar` (the workspace's Google Calendar connection; `GoogleCalendarGateway` is the only code that talks to Google); since ADR 0052 `booking` (settings, `AvailabilityService`, `BookingService`; above `calendar`, nothing imports it yet — the agent's tool route will); since D12 `admin` (admin §9: every `/admin/*` route, `StaffAuditService`,
+`data-requests` (D6 export zip and delete request, above `calls` and `wallet`, nothing imports it); since ADR 0051 `calendar` (the workspace's Google Calendar connection; `GoogleCalendarGateway` is the only code that talks to Google); since ADR 0052 `booking` (settings, `AvailabilityService`, `BookingService`; above `calendar` and `retell`, nothing imports it; it holds the agent's tool routes); since D12 `admin` (admin §9: every `/admin/*` route, `StaffAuditService`,
 `StaffLimitsService`, `ImpersonationService`, plus the customer-namespace `/impersonation`
 routes) — the top of the graph, imports wallet/runtime-cache/billing/webhooks/config/agents/
 events/calls and nothing imports it; since D7 `notifications` (§13.1: the outbox, the email sender, the customer
@@ -539,7 +539,11 @@ job settles.
   `applyGuardrails` strips whatever block the submitted text contains and appends the canonical
   one, and is idempotent, so publish re-applies it for free. There is no request shape through
   which a customer can edit, replace or delete them. Feedback that conflicts with a guardrail
-  returns `changes: []` plus an explanation, and the _stored_ prompt is the one they already had.
+  returns `changes: []` plus an explanation and **writes no version** (1 Dec: a refused request
+  used to add an identical draft the bar offered to publish); the request stays on the job row
+  (`steps_json.refused_request`) and a regenerate is never told to keep it. The feedback turn's
+  `FEEDBACK_SCOPE` holds a patch to what was asked (nothing else reworded, never the language)
+  and takes a fact the owner states, hours included, as true, never "invented".
 - **`FIXED_PLATFORM_GUARDRAILS` are appended after whatever the stack row says** (SA6 can
   reword §9.4, not these): the hours rule (§9.4 rule 7 with `{{business_open}}`,
   `{{next_open_time}}` and `{{current_time}}` in it, ADR 0038), the closing rule and the phone-number rule — read back only the
@@ -547,7 +551,29 @@ job settles.
   (26 Oct: nine digits said, ten read back and captured). **The rule never branches on a
   digit count**: gpt-5-mini miscounts spoken digits, and a length-gated variant re-asked a
   valid ten-digit number 15/16 times on dev; a short number is caught by the read-back and
-  by the check below, not by the model counting. Captured phone numbers are not
+  by the check below, not by the model counting. **Since 1 Dec** (ADR 0012 addendum, one
+  staging call, four QA cards): the two-try limit is a procedure (one more ask, no third
+  whatever the reply, digits from separate replies never joined) and it outranks a script's
+  "always get a phone number"; `ONE_QUESTION_RULE` (one thing asked a turn) and
+  `DETAILS_RULE` (an unclear reply is asked again, never guessed, two tries then the team
+  confirms; a detail given clearly stays until the caller changes it; a name in full) are
+  fixed too; `NAME_FIELD_RULE` is appended to a captured person's-name field
+  (`isPersonNameField`; never `first_name` / `last_name`, which hold one part) as `PHONE_FIELD_RULE` is to a phone field. The lint's
+  `prompt_too_long` counts the script alone (`stripGuardrails`), never the fixed block.
+  These four wordings are unmeasured: the `bench:incall` scenarios `one_at_a_time`,
+  `unclear_answer`, `service_kept` and `mumbled_number` exist and have not been run.
+  **Second 1 Dec batch** (twelve QA cards, also unmeasured; scenarios `misheard_word`,
+  `transfer_agreed`, `not_interested`, `details_said_back`): `CLOSING_RULE` makes the turn
+  after a "no" the goodbye alone and keeps "anything else?" and follow-up promises out of
+  every turn; `TRANSFER_RULE` transfers on the first "yes" / "okay"; `WRAP_UP_RULE` names the
+  next step the script gives and invents none; `CONFIRM_RULE` (name, number and email said
+  back, a correction said back before anything else), `MISHEARD_RULE` (a rude word in an
+  ordinary request is a mishearing, never "offensive"), `SPOKEN_ONLY_RULE` (no bracketed
+  note, heading or label such as "read-back" said aloud) and `ONE_NAME_RULE` (the greeting's
+  business name for the whole call) are fixed too. `spokenLinesSection()` and the identity
+  section say the same to the generator. `SAID_FIELD_RULE` is appended to every captured
+  text field: empty unless the caller said it, never worked out from an area code.
+  Captured phone numbers are not
   trusted either: a text field named like a phone (`isPhoneFieldName`) gets
   `PHONE_FIELD_RULE` in its analysis description, and `GET|PATCH /calls/:id` answers
   `captured_checks` — each number checked against the caller's own transcript turns and
@@ -559,6 +585,10 @@ job settles.
   one later group of 2 to 5 digits laid over a stretch of the earlier dictation of its own
   length, give or take one digit, with at least 6 digits kept from the dictation; a group
   said right after "not" is the one the caller rejected and never vouches for a number.
+  **One digit counts only in a turn that names an end of the number or rejects a digit**
+  ("the last digit is three, not four", 1 Dec): it replaces exactly one digit, at that end,
+  and the digit it replaces is the rejected one. A dictation may carry up to three leading
+  country-code digits the captured number leaves out (`withoutCountryCode`).
   A read-back the caller agreed to is never the evidence: that is the 26 Oct case.
 - **A staff transfer number is never in anything the model reads** (ADR 0012, "staff
   transfers", BUG-005). It is the `transfer_call` destination and the `transfer_number_N`
@@ -1590,7 +1620,46 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
 - No network inside `withWorkspace` here either: every step is read, close, Google, reopen.
 - Google's refusals are read by `CalendarService.readingGoogle` / `withCalendar`; do not catch
   `GoogleGrantRevoked` anywhere else.
-- Exit check: `test/d25-booking.e2e.test.ts` (47) with `test/google-fixtures.ts`.
+- **The agent books through two signed routes** (ADR 0050, built 1 Dec):
+  `POST /webhooks/retell/tools/check_availability` and `/book_appointment`
+  (`BookingToolsController`). A bad signature is 401; every other answer is HTTP 200 with a
+  status of ours and a `say` sentence for the model, never an error text, an id or a provider
+  name. Each answers `BOOKING_TOOL_MARGIN_MS` ahead of the tool's `timeout_ms`
+  (`BOOKING_TOOL_TIMEOUT_MS`). The tool call id is the newest `tool_call_invocation` of that
+  tool **made with the request's arguments**, else the newest of that tool, in the request's
+  transcript (`toolCallFacts`); without one nothing is booked. An id that already belongs to a
+  row at another time is keyed with the time (`keyedByTime`): a second attempt, never the first
+  one's answer, and "confirmed" carries the row's time, not the request's. The caller's number
+  is kept only when it is one (`callerNumber`: a withheld caller ID arrives as a word). Arguments
+  are the business's wall clock (`date`, `time`), made an instant by `zonedInstant`. The body
+  holds the transcript and a web call's join credential: never log or store it.
+- **Booking is on per version**: `agentSettings.booking_enabled` (default off, no plan gate) →
+  `LlmSpec.booking` → `bookingTools()` in the gateway and `bookingBlock()`
+  (`prompting/booking-rules.ts`, `## Appointments (fixed)`, appended by `runtimePrompt`, never
+  stored). A live agent gains or loses it at its next publish. The switch is the "Appointments"
+  card on D3 Settings; switching it **on** needs `bookingReadiness()` (`@portal/schemas`) to say
+  `ready`, on the screen and again in `PATCH /agents/:id/draft` (`CALENDAR_NOT_CONNECTED`,
+  `CALENDAR_RECONNECT_REQUIRED`, `CALENDAR_NOT_SELECTED`, `BOOKING_NOT_CONFIGURED`); switching it
+  off is never refused.
+- **After a call, `booking-follow-up`** (`calls` queue, `bkf-<call_id>`, queued by `call_ended`,
+  delayed 150 s; `BookingFollowUpService`, ADR 0050): `BookingService.settleCall` settles the
+  call's `pending` attempts from the calendar under the lock, `followUpOf` (pure) decides what is
+  left, and the business (owners and admins) gets one outbox email per call
+  (`booking_follow_up:<call_id>:<user id>`). The caller gets one too, in the call's language,
+  only when a booking was not confirmed and they gave an address (`callerFollowUpEmail`,
+  `booking_follow_up_caller:<call_id>`; the address is voice-captured and unverified). A
+  confirmed booking is the calendar's own invitation and nothing of ours. `claimsBooking` on the agent's turns with no
+  `confirmed` or `pending` booking sets `calls.booking_mismatch_at` once; "already / fully booked", "that time is
+  booked" and a confirmed detail (number, address) are no claim. **"Booked late" is read from the rows**
+  (`lateBookings`: confirmed, settled after `calls.ended_at`, or by this run), so a second run still says it.
+  A test call (`is_test`, or a `source = test` attempt) is settled and flagged, never emailed about. `settleCall`
+  asks the calendar before it takes `lock:booking:{ws}` and holds the lock for the writes only. **The worker
+  imports `CalendarModule` and `BookingModule`** (`worker-module.e2e.test.ts` resolves the handler). `callDetail.booking`
+  (`attempts`, `mismatch`) is what the D2 drawer shows: our rows, never the agent's words.
+- Exit check: `test/d25-booking.e2e.test.ts` (66) with `test/google-fixtures.ts`.
+  Against the voice platform and Google themselves: `pnpm --filter @portal/api verify:booking-tools`
+  (dev only, needs the API running and `API_PUBLIC_URL` reaching it; a text chat for about 2 cents,
+  `--voice` for one web call capped at 60 s; removes what it creates).
   Against Google itself: `pnpm --filter @portal/api verify:booking` (dev only; one real booking,
   repeat, refusal, 409, delete, rebook; removes its events and rows).
 - **A Stripe Product's description states the rates, and changes only once its version is in
@@ -2051,12 +2120,19 @@ throws and never waits past its budget (ADR 0010 §6).
   `GET /calendar/google/calendars`, `PUT /calendar/google/calendar {calendar_id}` and
   `DELETE /calendar/google` (owner/admin; `CALENDAR_NOT_CONNECTED`, `CALENDAR_RECONNECT_REQUIRED`,
   `NOT_CONFIGURED`, `UPSTREAM_UNAVAILABLE`).
+- ADR 0050 routes (tag `webhooks`, signed, no JWT): `POST /webhooks/retell/tools/check_availability`
+  (`checkAvailabilityAnswer`) and `POST /webhooks/retell/tools/book_appointment`
+  (`bookAppointmentAnswer`); `INVALID_SIGNATURE` is the only error. `PATCH /agents/:id/draft`
+  takes `booking_enabled`.
+- ADR 0050 list route (tag `booking`): `GET /booking/appointments?view=upcoming|all&cursor=&limit=`
+  (any member, a §16 page of `appointmentItem`; `call_id` only for a call on record). Shown as the
+  "Appointments" card on Settings → Calendar.
 - ADR 0052 routes (tag `booking`): `GET /booking/settings` (any member, `bookingSettingsResponse`;
   `saved: false` = a proposal), `PUT /booking/settings` (owner/admin, `bookingSettingsInput`, the
   whole set replaced; `VALIDATION_FAILED`, `WORKSPACE_TIMEZONE_INVALID`),
   `GET /booking/availability?from=&days=` (any member, ≤ 14 dates, read from Google now;
-  `BOOKING_NOT_CONFIGURED`, `CALENDAR_NOT_SELECTED` and the calendar routes' codes). No route books.
-- Webhook routes take no JWT: `/webhooks/retell`, `/webhooks/retell/inbound/:number_token`,
+  `BOOKING_NOT_CONFIGURED`, `CALENDAR_NOT_SELECTED` and the calendar routes' codes). Only the agent's tool route books.
+- Webhook routes take no JWT: `/webhooks/retell`, `/webhooks/retell/inbound/:number_token`, `/webhooks/retell/tools/*`,
   `/webhooks/stripe`, `/webhooks/auth`.
 
 ## Data model index

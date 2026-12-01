@@ -60,6 +60,8 @@ export const JOBS = {
   liftSignInBlock: 'lift-sign-in-block',
   /** D16: what the agent looked up during one call (`CallKnowledgeService`). `jobId = kb-<call_id>`, freed when it settles. */
   callKnowledge: 'call-knowledge',
+  /** ADR 0050: after a call, settle its bookings, email the business about any not confirmed, flag a false "booked". `jobId = bkf-<call_id>`, delayed. */
+  bookingFollowUp: 'booking-follow-up',
   /** D17: the inbound path saw a "Test forwarding" come back. `jobId = fwdtest-landed-<test id>`. */
   forwardingTestLanded: 'forwarding-test-landed',
   /** D17: the ring window of a forwarding test is over; `not_landed` unless it landed. `jobId = fwdtest-expire-<test id>`, delayed. */
@@ -184,6 +186,13 @@ export interface LiftSignInBlockJob {
 }
 
 export interface CallKnowledgeJob {
+  callId: string;
+}
+
+/** Longer than a booking attempt may still be on its way to the calendar (`PENDING_FRESH_MS`, 2 minutes). */
+export const BOOKING_FOLLOW_UP_DELAY_MS = 150_000;
+
+export interface BookingFollowUpJob {
   callId: string;
 }
 

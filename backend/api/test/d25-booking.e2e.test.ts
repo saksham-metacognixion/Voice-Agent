@@ -4,7 +4,7 @@ import { type BookingSettings, localClock, shiftDate, zonedInstant } from '@port
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { OpsAlertService } from '../src/modules/alerts';
-import { type BookInput, BookingService, eventIdFor } from '../src/modules/booking';
+import { type BookInput, BookingFollowUpService, BookingService, eventIdFor } from '../src/modules/booking';
 import { GoogleCalendarGateway } from '../src/modules/calendar';
 import { RedisCache, redisKeys } from '../src/modules/redis';
 import { type D5Harness, type TestWorkspace, addMember, createWorkspace, startD5Harness } from './d5-fixtures';
@@ -715,5 +715,366 @@ describe('what the business does in its own calendar', () => {
     who.calendars.find((c) => c.id === BOOKINGS)!.deleted = true;
     expect(await bookings.book(request(ws, at(MONDAY, '09:00')))).toMatchObject({ status: 'not_confirmed', reason: 'calendar_not_selected' });
     expect(await rows(ws)).toMatchObject([{ status: 'failed', failureReason: 'calendar_not_selected' }]);
+  });
+});
+
+/*
+ * ADR 0050: the two routes the agent's tools post to during a call. The voice gateway is
+ * the harness's stand-in, so a signature verifies unless a test says otherwise.
+ */
+describe("the agent's booking tools", () => {
+  type ToolBody = { status: string; date?: string; time?: string; times?: string[]; more?: boolean; say: string };
+
+  /** The envelope the platform posts: the call, the tool's name, the model's arguments (ADR 0050, findings 1 to 5). */
+  const envelope = (ws: TestWorkspace | null, tool: string, args: Record<string, unknown>, over: { callId?: string; toolCallId?: string | null; platformAgentId?: string; callerNumber?: string } = {}) => ({
+    name: tool,
+    args,
+    call: {
+      call_id: over.callId ?? `call_${randomUUID()}`,
+      agent_id: over.platformAgentId ?? 'agent_platform',
+      metadata: ws ? { tenant_id: ws.workspaceId, agent_id: randomUUID(), version_no: 1, tier: 'standard', test: false } : {},
+      retell_llm_dynamic_variables: { caller_number: over.callerNumber ?? '+14165550188' },
+      access_token: 'join-credential',
+      transcript_with_tool_calls: [
+        { role: 'agent', content: 'Let me check.' },
+        ...(over.toolCallId === null ? [] : [{ role: 'tool_call_invocation', tool_call_id: over.toolCallId ?? `call_${randomUUID()}`, name: tool, arguments: '{}', type: 'custom' }]),
+      ],
+    },
+  });
+  const post = async (tool: string, payload: unknown) => {
+    const res = await app.inject({ method: 'POST', url: `/webhooks/retell/tools/${tool}`, headers: { 'content-type': 'application/json', 'x-retell-signature': 'fake' }, payload: payload as object });
+    return { status: res.statusCode, body: res.json() as ToolBody };
+  };
+
+  it('answers the free times of the date in the business’s own time, and none for a closed day', async () => {
+    const { ws } = await bookable('tl-free');
+    google.addByHand(BOOKINGS, iso(MONDAY, '09:30'), iso(MONDAY, '10:00'));
+    const monday = await post('check_availability', envelope(ws, 'check_availability', { date: MONDAY }));
+    expect(monday.status).toBe(200);
+    expect(monday.body).toMatchObject({ status: 'ok', date: MONDAY, times: ['09:00', '10:00', '10:30', '11:00', '11:30'] });
+
+    const wednesday = await post('check_availability', envelope(ws, 'check_availability', { date: shiftDate(MONDAY, 2).date }));
+    expect(wednesday.body).toMatchObject({ status: 'ok', times: [] });
+    expect(wednesday.body.say).toMatch(/no free times/i);
+  });
+
+  it('books a returned time on the calendar, with the caller’s number and an invitation', async () => {
+    const { ws } = await bookable('tl-book');
+    const callId = `call_${randomUUID()}`;
+    const res = await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '09:30', name: 'Dana Lee', email: 'Dana@Example.test', phone: '', notes: 'Cleaning' }, { callId, toolCallId: 'call_tool_1' }));
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ status: 'confirmed', date: MONDAY, time: '09:30' });
+    expect(res.body.say).toMatch(/invitation/);
+    expect(await rows(ws)).toMatchObject([{ status: 'confirmed', startsAt: at(MONDAY, '09:30'), callerName: 'Dana Lee', callerEmail: 'dana@example.test', callerPhone: '+14165550188', notes: 'Cleaning', callId, toolCallId: 'call_tool_1', source: 'call' }]);
+    expect(google.inserts).toHaveLength(1);
+    expect(google.inserts[0]!.sendUpdates).toBe('all');
+  });
+
+  it('answers the platform’s retry and the model asking again with the one booking', async () => {
+    const { ws } = await bookable('tl-repeat');
+    const args = { date: MONDAY, time: '10:00', name: 'Dana Lee' };
+    const first = envelope(ws, 'book_appointment', args, { callId: 'call_repeat', toolCallId: 'call_tool_same' });
+    expect((await post('book_appointment', first)).body.status).toBe('confirmed');
+    expect((await post('book_appointment', first)).body.status).toBe('confirmed');
+    expect((await post('book_appointment', envelope(ws, 'book_appointment', args, { callId: 'call_repeat', toolCallId: 'call_tool_new' }))).body.status).toBe('confirmed');
+    expect(google.inserts).toHaveLength(1);
+    expect(await rows(ws)).toHaveLength(1);
+  });
+
+  it('books each time when two invocations arrive under one id, and answers each with its own time', async () => {
+    const { ws } = await bookable('tl-two');
+    const book = (time: string) => post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time, name: 'Dana Lee' }, { callId: 'call_two', toolCallId: 'call_tool_shared' }));
+    expect((await book('10:00')).body).toMatchObject({ status: 'confirmed', date: MONDAY, time: '10:00' });
+    expect((await book('11:00')).body).toMatchObject({ status: 'confirmed', date: MONDAY, time: '11:00' });
+    expect((await book('11:00')).body).toMatchObject({ status: 'confirmed', time: '11:00' });
+    expect(google.inserts).toHaveLength(2);
+    expect(await rows(ws)).toMatchObject([{ status: 'confirmed', startsAt: at(MONDAY, '10:00') }, { status: 'confirmed', startsAt: at(MONDAY, '11:00') }]);
+  });
+
+  it('keeps no caller number that is not a number', async () => {
+    const { ws } = await bookable('tl-withheld');
+    expect((await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '09:00', name: 'Dana Lee' }, { callerNumber: 'anonymous' }))).body.status).toBe('confirmed');
+    expect(await rows(ws)).toMatchObject([{ status: 'confirmed', callerPhone: null }]);
+    expect(String(google.inserts[0]!.body.description)).not.toMatch(/Phone/);
+  });
+
+  it('tells the model what to do next when the time is gone, in words of ours', async () => {
+    const { ws } = await bookable('tl-taken');
+    google.addByHand(BOOKINGS, iso(MONDAY, '09:00'), iso(MONDAY, '09:30'));
+    const res = await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '09:00', name: 'Dana Lee' }));
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('not_confirmed');
+    expect(res.body.say).toMatch(/just been taken/);
+    expect(JSON.stringify(res.body)).not.toMatch(/google|slot_taken|calendar_/i);
+  });
+
+  it('books nothing without a tool call id, and nothing from arguments it cannot read', async () => {
+    const { ws } = await bookable('tl-nokey');
+    const noKey = await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '09:00', name: 'Dana Lee' }, { toolCallId: null }));
+    expect(noKey).toMatchObject({ status: 200, body: { status: 'not_confirmed' } });
+    const badEmail = await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '09:00', name: 'Dana Lee', email: 'dana at example' }));
+    expect(badEmail.body.status).toBe('not_confirmed');
+    expect(badEmail.body.say).toMatch(/email address/);
+    const badTime = await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '9am', name: 'Dana Lee' }));
+    expect(badTime.body.status).toBe('not_confirmed');
+    const badDate = await post('check_availability', envelope(ws, 'check_availability', { date: 'tomorrow' }));
+    expect(badDate).toMatchObject({ status: 200, body: { status: 'unavailable', times: [] } });
+    expect(await rows(ws)).toHaveLength(0);
+    expect(google.inserts).toHaveLength(0);
+  });
+
+  it('finds the workspace from the platform agent when the call carries no metadata', async () => {
+    const { ws } = await bookable('tl-agent');
+    const platformAgentId = `agent_${randomUUID().replace(/-/g, '')}`;
+    const agent = await adminDb.agent.create({ data: { tenantId: ws.workspaceId, name: 'Sophie', retellAgentId: platformAgentId } });
+    const res = await post('book_appointment', envelope(null, 'book_appointment', { date: MONDAY, time: '11:00', name: 'Dana Lee' }, { platformAgentId }));
+    expect(res.body.status).toBe('confirmed');
+    expect(await rows(ws)).toMatchObject([{ status: 'confirmed', agentId: agent.id }]);
+
+    const stranger = await post('book_appointment', envelope(null, 'book_appointment', { date: MONDAY, time: '11:30', name: 'Dana Lee' }, { platformAgentId: 'agent_unknown' }));
+    expect(stranger).toMatchObject({ status: 200, body: { status: 'not_confirmed' } });
+    expect(await rows(ws)).toHaveLength(1);
+  });
+
+  it('says booking is not available when the workspace has not set it up, and when the calendar is down', async () => {
+    const bare = await createWorkspace('tl-bare');
+    const check = await post('check_availability', envelope(bare, 'check_availability', { date: MONDAY }));
+    expect(check).toMatchObject({ status: 200, body: { status: 'unavailable', times: [] } });
+    const book = await post('book_appointment', envelope(bare, 'book_appointment', { date: MONDAY, time: '09:00', name: 'Dana Lee' }));
+    expect(book).toMatchObject({ status: 200, body: { status: 'not_confirmed' } });
+    expect(book.body.say).toMatch(/cannot be booked on this call/);
+
+    const { ws } = await bookable('tl-down');
+    google.down.add('freeBusy');
+    const down = await post('check_availability', envelope(ws, 'check_availability', { date: MONDAY }));
+    expect(down).toMatchObject({ status: 200, body: { status: 'unavailable', times: [] } });
+    expect(JSON.stringify(down.body)).not.toMatch(/google|503|upstream/i);
+  });
+
+  it('refuses a request whose signature does not verify, and does nothing', async () => {
+    const { ws } = await bookable('tl-sig');
+    const gateway = h.retell as unknown as { verifyWebhookSignature: () => Promise<boolean> };
+    const original = gateway.verifyWebhookSignature;
+    gateway.verifyWebhookSignature = () => Promise.resolve(false);
+    try {
+      const res = await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '09:00', name: 'Dana Lee' }));
+      expect(res.status).toBe(401);
+      expect((await post('check_availability', envelope(ws, 'check_availability', { date: MONDAY }))).status).toBe(401);
+    } finally {
+      gateway.verifyWebhookSignature = original;
+    }
+    expect(await rows(ws)).toHaveLength(0);
+    expect(google.inserts).toHaveLength(0);
+  });
+});
+
+/*
+ * ADR 0050, after the call: the `booking-follow-up` job. The email sender is the log sender
+ * here, so an email is read as its outbox row.
+ */
+describe('the follow-up after a call', () => {
+  const followUp = () => app.get(BookingFollowUpService);
+  const endedCall = async (ws: TestWorkspace, over: { transcript?: string[]; agentId?: string; agentVersion?: number; isTest?: boolean } = {}) => {
+    const id = `call_${randomUUID().replace(/-/g, '')}`;
+    await adminDb.call.create({
+      data: {
+        id,
+        tenantId: ws.workspaceId,
+        channel: 'phone',
+        status: 'ended',
+        startedAt: new Date(Date.now() - 120_000),
+        endedAt: new Date(Date.now() - 60_000),
+        durationS: 60,
+        creditsCharged: 1,
+        isTest: over.isTest ?? false,
+        agentId: over.agentId ?? null,
+        agentVersion: over.agentVersion ?? null,
+        transcriptJson: (over.transcript ?? ['Thanks for calling.']).map((content) => ({ role: 'agent', content })),
+      },
+    });
+    return id;
+  };
+  /** These calls are created already ended; a booking the caller heard confirmed was settled before the end. */
+  const hangUp = (callId: string) => adminDb.call.update({ where: { id: callId }, data: { endedAt: new Date() } });
+  const emails = (ws: TestWorkspace) => adminDb.notification.findMany({ where: { tenantId: ws.workspaceId, kind: 'booking_follow_up' } });
+  const bodyOf = (row: { payloadJson: unknown }) => (row.payloadJson as { text: string }).text;
+  const detail = async (ws: TestWorkspace, callId: string) => (await call('GET', `/calls/${callId}`, await auth(ws.sub, ws.workspaceId))).body as { booking: { mismatch: boolean; attempts: { status: string; failure_reason: string | null }[] } | null };
+
+  it('emails the business once about a booking that failed, however often the job runs', async () => {
+    const { ws } = await bookable('fu-failed');
+    const callId = await endedCall(ws);
+    google.addByHand(BOOKINGS, iso(MONDAY, '09:00'), iso(MONDAY, '09:30'));
+    expect(await bookings.book(request(ws, at(MONDAY, '09:00'), { callId, phone: '+14165550188' }))).toMatchObject({ status: 'not_confirmed', reason: 'slot_taken' });
+
+    expect(await followUp().run(callId)).toMatchObject({ outcome: 'followed_up', emails: 1, falseClaim: false });
+    expect(await followUp().run(callId)).toMatchObject({ outcome: 'followed_up', emails: 0 });
+    const sent = await emails(ws);
+    expect(sent).toHaveLength(1);
+    expect(bodyOf(sent[0]!)).toContain(`Dana Lee, +14165550188: ${MONDAY} at 09:00 (the time was no longer free)`);
+    expect((await detail(ws, callId)).booking).toMatchObject({ mismatch: false, attempts: [{ status: 'failed', failure_reason: 'slot_taken' }] });
+  });
+
+  it('writes off an attempt the calendar never got, and emails about it', async () => {
+    const { ws } = await bookable('fu-timeout');
+    const callId = await endedCall(ws);
+    google.down.add('insert');
+    expect(await bookings.book(request(ws, at(MONDAY, '09:00'), { callId }))).toMatchObject({ status: 'not_confirmed', reason: 'calendar_unavailable' });
+    google.down.clear();
+    await ageOpenAttempts(ws);
+
+    expect(await followUp().run(callId)).toMatchObject({ outcome: 'followed_up', emails: 1 });
+    expect(await rows(ws)).toMatchObject([{ status: 'failed', failureReason: 'abandoned' }]);
+    expect(bodyOf((await emails(ws))[0]!)).toMatch(/was not booked/);
+  });
+
+  it('tells the business an appointment is in the calendar when its answer came too late for the call', async () => {
+    const { ws } = await bookable('fu-late');
+    const callId = await endedCall(ws);
+    google.down.add('insertAnswerLost');
+    expect(await bookings.book(request(ws, at(MONDAY, '09:00'), { callId }))).toMatchObject({ status: 'not_confirmed', reason: 'calendar_unavailable' });
+    google.down.clear();
+
+    expect(await followUp().run(callId)).toMatchObject({ outcome: 'followed_up', emails: 1, falseClaim: false });
+    expect(await rows(ws)).toMatchObject([{ status: 'confirmed' }]);
+    const [email] = await emails(ws);
+    expect(email!.subject).toMatch(/booked after the call/);
+    expect(bodyOf(email!)).toMatch(/is in your calendar, but the caller was told it was not confirmed/);
+  });
+
+  it('still says so when the booking was found in the calendar by an earlier run that sent nothing', async () => {
+    const { ws } = await bookable('fu-late-retry');
+    const callId = await endedCall(ws);
+    google.down.add('insertAnswerLost');
+    expect((await bookings.book(request(ws, at(MONDAY, '09:00'), { callId }))).status).toBe('not_confirmed');
+    google.down.clear();
+    // The first run settled the row and died before its email.
+    expect(await bookings.settleCall(ws.workspaceId, callId)).toMatchObject({ late: [expect.any(String)] });
+
+    expect(await followUp().run(callId)).toMatchObject({ outcome: 'followed_up', emails: 1 });
+    expect((await emails(ws))[0]!.subject).toMatch(/booked after the call/);
+  });
+
+  it('settles a test call and emails nobody about it', async () => {
+    const { ws } = await bookable('fu-test');
+    const callerEmails = () => adminDb.notification.findMany({ where: { tenantId: ws.workspaceId, kind: 'booking_follow_up_caller' } });
+    const callId = await endedCall(ws, { isTest: true });
+    google.addByHand(BOOKINGS, iso(MONDAY, '09:00'), iso(MONDAY, '09:30'));
+    expect((await bookings.book({ ...request(ws, at(MONDAY, '09:00'), { callId, email: 'tester@example.test' }), source: 'test' })).status).toBe('not_confirmed');
+    google.down.add('insert');
+    expect((await bookings.book({ ...request(ws, at(MONDAY, '10:00'), { callId }), source: 'test' })).status).toBe('not_confirmed');
+    google.down.clear();
+    await ageOpenAttempts(ws);
+
+    expect(await followUp().run(callId)).toEqual({ outcome: 'test_call', callId, falseClaim: false });
+    expect((await rows(ws)).map((row) => `${row.status}:${row.failureReason}`).sort()).toEqual(['failed:abandoned', 'failed:slot_taken']);
+    expect(await emails(ws)).toHaveLength(0);
+    expect(await callerEmails()).toHaveLength(0);
+  });
+
+  it('also writes to the caller who gave an address, once, and not when the booking reached the calendar late', async () => {
+    const { ws } = await bookable('fu-caller');
+    const callerEmails = () => adminDb.notification.findMany({ where: { tenantId: ws.workspaceId, kind: 'booking_follow_up_caller' } });
+    const callId = await endedCall(ws);
+    google.addByHand(BOOKINGS, iso(MONDAY, '09:00'), iso(MONDAY, '09:30'));
+    expect((await bookings.book(request(ws, at(MONDAY, '09:00'), { callId, email: 'dana@example.test' }))).status).toBe('not_confirmed');
+
+    expect(await followUp().run(callId)).toMatchObject({ outcome: 'followed_up', emails: 1, callerEmailed: true });
+    expect(await followUp().run(callId)).toMatchObject({ emails: 0, callerEmailed: false });
+    const sent = await callerEmails();
+    expect(sent).toMatchObject([{ recipient: 'dana@example.test', userId: null, subject: expect.stringContaining('is not confirmed yet') }]);
+    expect(bodyOf(sent[0]!)).toContain('will contact you to confirm a time');
+    expect(await emails(ws)).toHaveLength(1);
+
+    // The calendar's own invitation already reached this caller: nothing more from us.
+    const late = await endedCall(ws);
+    google.down.add('insertAnswerLost');
+    expect((await bookings.book(request(ws, at(MONDAY, '10:00'), { callId: late, email: 'lee@example.test' }))).status).toBe('not_confirmed');
+    google.down.clear();
+    expect(await followUp().run(late)).toMatchObject({ outcome: 'followed_up', callerEmailed: false });
+    expect(await callerEmails()).toHaveLength(1);
+  });
+
+  it('sends nothing for a call that ended with its appointment confirmed', async () => {
+    const { ws } = await bookable('fu-ok');
+    const callId = await endedCall(ws, { transcript: ['Your appointment is confirmed for Monday at 9.'] });
+    google.addByHand(BOOKINGS, iso(MONDAY, '09:00'), iso(MONDAY, '09:30'));
+    expect((await bookings.book(request(ws, at(MONDAY, '09:00'), { callId }))).status).toBe('not_confirmed');
+    expect((await bookings.book(request(ws, at(MONDAY, '10:00'), { callId }))).status).toBe('confirmed');
+    await hangUp(callId);
+
+    expect(await followUp().run(callId)).toEqual({ outcome: 'nothing_to_follow_up', callId });
+    expect(await emails(ws)).toHaveLength(0);
+    expect((await detail(ws, callId)).booking).toMatchObject({ mismatch: false, attempts: [{ status: 'failed' }, { status: 'confirmed' }] });
+  });
+
+  it('flags a call where the agent said "booked" and no booking was made', async () => {
+    const { ws } = await bookable('fu-claim');
+    const agent = await adminDb.agent.create({ data: { tenantId: ws.workspaceId, name: 'Sophie' } });
+    await adminDb.agentVersion.create({ data: { agentId: agent.id, versionNo: 1, source: 'manual', briefJson: {}, settingsJson: { booking_enabled: true } } });
+    const callId = await endedCall(ws, { agentId: agent.id, agentVersion: 1, transcript: ['Let me book that.', "You're booked for Monday at 9 AM."] });
+
+    expect(await followUp().run(callId)).toMatchObject({ outcome: 'followed_up', emails: 1, falseClaim: true });
+    expect((await adminDb.call.findUniqueOrThrow({ where: { id: callId } })).bookingMismatchAt).toBeInstanceOf(Date);
+    expect((await detail(ws, callId)).booking).toEqual({ attempts: [], mismatch: true });
+    expect(bodyOf((await emails(ws))[0]!)).toMatch(/said an appointment was booked, and no appointment was made/);
+
+    // The same words with "not" are no claim.
+    const honest = await endedCall(ws, { agentId: agent.id, agentVersion: 1, transcript: ['The appointment is not confirmed yet. The team will follow up.'] });
+    expect(await followUp().run(honest)).toEqual({ outcome: 'nothing_to_follow_up', callId: honest });
+    expect((await detail(ws, honest)).booking).toBeNull();
+  });
+
+  it('leaves alone a call on an agent without booking, a call still in progress and a call it does not know', async () => {
+    const { ws } = await bookable('fu-skip');
+    const plain = await endedCall(ws, { transcript: ['Your table is booked.'] });
+    expect(await followUp().run(plain)).toEqual({ outcome: 'skipped', reason: 'no_booking' });
+    const live = await endedCall(ws);
+    await adminDb.call.update({ where: { id: live }, data: { status: 'in_progress' } });
+    expect(await followUp().run(live)).toEqual({ outcome: 'skipped', reason: 'not_ended' });
+    expect(await followUp().run('call_unknown')).toEqual({ outcome: 'skipped', reason: 'no_call' });
+    expect(await emails(ws)).toHaveLength(0);
+    expect((await adminDb.call.findUniqueOrThrow({ where: { id: plain } })).bookingMismatchAt).toBeNull();
+  });
+});
+
+describe('the appointments list', () => {
+  type Item = { id: string; status: string; starts_at: string; caller_name: string; caller_phone: string | null; failure_reason: string | null; call_id: string | null };
+  const list = async (ws: TestWorkspace, query = '') => (await call('GET', `/booking/appointments${query}`, await auth(ws.sub, ws.workspaceId))) as { status: number; body: { items: Item[]; next_cursor: string | null; code?: string } };
+
+  it('shows upcoming appointments soonest first, and every attempt with its reason on request', async () => {
+    const { ws } = await bookable('ap-list');
+    const callId = `call_${randomUUID().replace(/-/g, '')}`;
+    await adminDb.call.create({ data: { id: callId, tenantId: ws.workspaceId, channel: 'phone', status: 'ended', startedAt: new Date(), endedAt: new Date(), durationS: 60, creditsCharged: 1 } });
+    google.addByHand(BOOKINGS, iso(MONDAY, '09:00'), iso(MONDAY, '09:30'));
+    expect((await bookings.book(request(ws, at(MONDAY, '09:00'), { callId, name: 'Taken Time' }))).status).toBe('not_confirmed');
+    expect((await bookings.book(request(ws, at(MONDAY, '11:00'), { callId, name: 'Later Caller', phone: '+14165550188' }))).status).toBe('confirmed');
+    expect((await bookings.book(request(ws, at(MONDAY, '10:00'), { name: 'Earlier Caller' }))).status).toBe('confirmed');
+
+    const upcoming = await list(ws);
+    expect(upcoming.status).toBe(200);
+    expect(upcoming.body.items.map((a) => [a.caller_name, a.status])).toEqual([['Earlier Caller', 'confirmed'], ['Later Caller', 'confirmed']]);
+    // Only a call the workspace has on record can be opened.
+    expect(upcoming.body.items.map((a) => a.call_id)).toEqual([null, callId]);
+    expect(upcoming.body.items[1]).toMatchObject({ caller_phone: '+14165550188', failure_reason: null });
+
+    const all = await list(ws, '?view=all');
+    expect(all.body.items.map((a) => a.caller_name)).toEqual(['Earlier Caller', 'Later Caller', 'Taken Time']);
+    expect(all.body.items[2]).toMatchObject({ status: 'failed', failure_reason: 'slot_taken', call_id: callId });
+  });
+
+  it('pages, leaves out what has ended, and keeps workspaces apart', async () => {
+    const { ws } = await bookable('ap-page');
+    for (const time of ['09:00', '09:30', '10:00']) expect((await bookings.book(request(ws, at(MONDAY, time)))).status).toBe('confirmed');
+    const first = await list(ws, '?limit=2');
+    expect(first.body.items).toHaveLength(2);
+    const second = await list(ws, `?limit=2&cursor=${encodeURIComponent(first.body.next_cursor!)}`);
+    expect(second.body.items).toHaveLength(1);
+    expect(second.body.next_cursor).toBeNull();
+    expect(new Set([...first.body.items, ...second.body.items].map((a) => a.id)).size).toBe(3);
+
+    await adminDb.booking.updateMany({ where: { tenantId: ws.workspaceId }, data: { startsAt: new Date(Date.now() - 7_200_000), endsAt: new Date(Date.now() - 3_600_000) } }).catch(() => undefined);
+    const other = await createWorkspace('ap-other');
+    expect((await list(other, '?view=all')).body.items).toEqual([]);
+    expect((await list(ws, '?view=bogus')).status).toBe(422);
   });
 });

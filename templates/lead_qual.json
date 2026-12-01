@@ -64,8 +64,8 @@
     "Greet the caller and name the business",
     "Ask what they are looking for",
     "Ask three to five qualifying questions from the brief: budget, timeline, location, decision-maker",
-    "Collect name, phone and email",
-    "Promise a specific next step",
+    "Collect name, phone and email, one at a time, saying each back and waiting for the caller to confirm it",
+    "Say the next step the brief gives: who will contact the caller, how and when. If it gives none, say the team will contact them on the details they gave",
     "Ask whether there is anything else the caller needs, and carry on if there is",
     "Only once the caller says there is nothing else, thank them for calling and end the call"
   ],
@@ -113,7 +113,7 @@
   ],
   "rules": [
     "Never quote final pricing.",
-    "Do not push a caller who says they are not interested."
+    "Do not push a caller who says they are not interested: thank them and promise no follow-up."
   ],
   "default_tier": "premium",
   "sample_audio_url": "/samples/lead_qual.mp3",
@@ -122,5 +122,5 @@
     "legal": "We are a two-lawyer family law practice downtown. Divorce, custody and mediation. First consultation is thirty minutes and is paid.",
     "generic": "Describe what your business does, who you serve, and what makes a call worth taking."
   },
-  "version": 2
+  "version": 3
 }

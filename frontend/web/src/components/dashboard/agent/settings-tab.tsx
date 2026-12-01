@@ -1,7 +1,7 @@
 'use client';
 
-import { useApi, useUpdateAgentDraft } from '@portal/api-client';
-import type { AgentDetail, AgentTier } from '@portal/schemas';
+import { useApi, useGetBookingSettings, useGetCalendar, useUpdateAgentDraft } from '@portal/api-client';
+import { type AgentDetail, type AgentTier, bookingReadiness } from '@portal/schemas';
 import { Alert, Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Field, Input, RadioCard, RadioGroup, Slider, Switch, toast } from '@portal/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -42,10 +42,18 @@ export function SettingsTab({ agent, canEdit, canAdmin }: { agent: AgentDetail; 
   const [pii, setPii] = React.useState(settings?.pii_removal ?? false);
   const denoiseGate = usePlanGate('denoise');
   const piiGate = usePlanGate('pii_removal');
+  const [booking, setBooking] = React.useState(settings?.booking_enabled ?? false);
+  const calendar = useGetCalendar(api);
+  const bookingSettings = useGetBookingSettings(api);
+  // Unknown while either answer is on its way: the switch waits rather than guessing.
+  const readiness =
+    calendar.data && bookingSettings.data
+      ? bookingReadiness(calendar.data.connection ? { status: calendar.data.connection.status, hasCalendar: calendar.data.connection.calendar !== null } : null, bookingSettings.data.saved)
+      : null;
   const [confirmDelete, setConfirmDelete] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  const dirty = name.trim() !== agent.name || (industry.trim() || '') !== (agent.industry ?? '') || (settings ? tier !== settings.tier || maxS !== settings.max_call_duration_s || recording !== settings.recording_enabled || denoise !== settings.denoise || pii !== settings.pii_removal : false);
+  const dirty = name.trim() !== agent.name || (industry.trim() || '') !== (agent.industry ?? '') || (settings ? tier !== settings.tier || maxS !== settings.max_call_duration_s || recording !== settings.recording_enabled || denoise !== settings.denoise || pii !== settings.pii_removal || booking !== settings.booking_enabled : false);
 
   async function save() {
     setError(null);
@@ -60,6 +68,7 @@ export function SettingsTab({ agent, canEdit, canAdmin }: { agent: AgentDetail; 
           ...(settings && recording !== settings.recording_enabled ? { recording_enabled: recording } : {}),
           ...(settings && denoise !== settings.denoise ? { denoise } : {}),
           ...(settings && pii !== settings.pii_removal ? { pii_removal: pii } : {}),
+          ...(settings && booking !== settings.booking_enabled ? { booking_enabled: booking } : {}),
         },
       });
       await refresh();
@@ -128,6 +137,28 @@ export function SettingsTab({ agent, canEdit, canAdmin }: { agent: AgentDetail; 
                 {t('liveNow', { tier: agent.tier === 'premium' ? tc('common.premium') : tc('common.standard'), duration: formatDuration(agent.max_call_duration_s), recording: agent.recording_enabled ? t('on') : t('off') })}
               </p>
             ) : null}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('booking')}</CardTitle>
+            <CardDescription>{t('bookingHint')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium">{t('bookingSwitch')}</p>
+                <p className="text-xs text-muted-foreground">{t('bookingSwitchHint')}</p>
+                {readiness && readiness !== 'ready' ? (
+                  <p className="mt-1 text-xs text-warning-emphasis">
+                    {t.rich(`bookingNeeds.${readiness}`, { link: (chunks) => <Link href={settingsPath('calendar')} className="underline underline-offset-2">{chunks}</Link> })}
+                  </p>
+                ) : null}
+              </div>
+              {/* Not set up, it can still be switched off: the API refuses only switching it on. */}
+              <Switch checked={booking} disabled={!canEdit || !settings || (readiness !== 'ready' && !booking)} onCheckedChange={setBooking} aria-label={t('bookingSwitch')} />
+            </div>
           </CardContent>
         </Card>
 

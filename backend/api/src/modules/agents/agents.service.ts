@@ -20,6 +20,7 @@ import {
   type SaveVersionResponse,
   type Scenario,
   agentSettings as agentSettingsSchema,
+  bookingReadiness,
   analysisField,
   agentLanguage,
   brief as briefSchema,
@@ -401,6 +402,7 @@ export class AgentsService {
     patch: AgentDraftPatch,
   ): Promise<AgentDetail> {
     await this.assertDraftGates(ctx, patch);
+    if (patch.booking_enabled === true) await this.assertBookingReady(ctx);
     const stack = await this.stack.current();
     const settingsPatch = settingsPatchOf(patch);
     // An edited list is the customer's from now on: a regenerate keeps it as it is
@@ -885,6 +887,25 @@ export class AgentsService {
   }
 
   /**
+   * Booking is switched on only for a workspace that can be booked: a connected calendar,
+   * one chosen, settings saved (ADR 0050). Switching it off is never refused. The tools
+   * still answer for themselves on a call, since a calendar can be disconnected after a publish.
+   */
+  private async assertBookingReady(ctx: WorkspaceContext): Promise<void> {
+    const { connection, settings } = await withWorkspace(ctx, async (db) => ({
+      connection: await db.calendarConnection.findUnique({ where: { tenantId: ctx.workspaceId }, select: { status: true, calendarId: true } }),
+      settings: await db.bookingSetting.findUnique({ where: { tenantId: ctx.workspaceId }, select: { tenantId: true } }),
+    }));
+    const readiness = bookingReadiness(connection ? { status: connection.status, hasCalendar: connection.calendarId !== null } : null, settings !== null);
+    if (readiness === 'ready') return;
+    const field = [{ field: 'booking_enabled', message: 'Booking is not set up yet' }];
+    if (readiness === 'calendar_not_connected') throw new AppError('CALENDAR_NOT_CONNECTED', 'Connect a calendar in Settings before your agent can book appointments.', field);
+    if (readiness === 'calendar_reconnect_required') throw new AppError('CALENDAR_RECONNECT_REQUIRED', 'Your calendar account stopped accepting our access. Connect it again in Settings.', field);
+    if (readiness === 'calendar_not_selected') throw new AppError('CALENDAR_NOT_SELECTED', 'Choose a calendar for appointments in Settings before your agent can book.', field);
+    throw new AppError('BOOKING_NOT_CONFIGURED', 'Save your appointment settings in Settings before your agent can book.', field);
+  }
+
+  /**
    * The plan gates on a draft edit (QA-079): turning denoise or PII removal **on**, and
    * editing the analysis fields at all, need the plan's gate — the same `PLAN_LIMIT` the
    * knowledge and SIP routes answer. Turning an add-on off never does, so a workspace
@@ -1086,6 +1107,7 @@ export function settingsPatchOf(patch: AgentDraftPatch): Partial<AgentSettings> 
   if (patch.recording_enabled !== undefined) out.recording_enabled = patch.recording_enabled;
   if (patch.denoise !== undefined) out.denoise = patch.denoise;
   if (patch.pii_removal !== undefined) out.pii_removal = patch.pii_removal;
+  if (patch.booking_enabled !== undefined) out.booking_enabled = patch.booking_enabled;
   return out;
 }
 

@@ -222,6 +222,22 @@ describe('the closing rule', () => {
     // Naming the tool made agents on old scripts hang up mid-booking (ADR 0012).
     expect(CLOSING_RULE).not.toMatch(/end_call/);
   });
+
+  it('takes "No" to that question as the caller being done', () => {
+    // 30 Nov, staging: "anything else?", "No.", "Okay. Is there anything else?"
+    expect(CLOSING_RULE).toMatch(/"no", "nope", "no thanks", "that is all", "I said no" or anything else that means no, the caller is done, however short the reply/);
+    expect(CLOSING_RULE).toMatch(/Never ask whether there is anything else twice in a row/);
+  });
+
+  it('goes straight to the goodbye after that "no", and keeps the question out of every turn', () => {
+    // 1 Dec, staging: the summary again and a second "anything else?"; "a sales rep will follow up… anything else?" each turn.
+    expect(CLOSING_RULE).toMatch(/your next turn is the goodbye and nothing else, with no summary, no detail said again and no further question/);
+    expect(CLOSING_RULE).toMatch(/never add that question, or a promise of a follow-up, to the end of every turn/);
+  });
+
+  it('promises nothing to a caller who is not interested', () => {
+    expect(CLOSING_RULE).toMatch(/not interested, or who has changed their mind, is done as well, and is never told that someone will be in touch/);
+  });
 });
 
 /*
@@ -247,6 +263,8 @@ describe('the transfer and list rules', () => {
     expect(TRANSFER_RULE).toMatch(/does not go through.*offer to take a message/);
     // Only where a hand-off rule says so: an agent without one must not offer transfers.
     expect(TRANSFER_RULE).toMatch(/When a hand-off rule says to transfer/);
+    // 1 Dec, staging: the offer repeated after "Okay" and after "Yes".
+    expect(TRANSFER_RULE).toMatch(/"Yes", "okay", "sure" or "please" is agreement: start the transfer in that same turn and never ask a second time/);
   });
 
   // QA-083: the number's own message, per call, word for word; the old words when blank.

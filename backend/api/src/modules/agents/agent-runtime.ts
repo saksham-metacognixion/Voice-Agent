@@ -16,6 +16,8 @@ export interface RuntimeAddOns {
   /** The version's `recording_enabled`, as the platform's storage setting (ADR 0035). No plan gate. */
   recording: boolean;
   retentionDays: number;
+  /** The version's `booking_enabled`: the booking tools and rules (ADR 0050). No plan gate. */
+  booking: boolean;
 }
 
 /**
@@ -45,5 +47,6 @@ export function runtimeAddOns(
     }),
     recording: settings.recording_enabled,
     retentionDays: privacy.retentionDays,
+    booking: settings.booking_enabled,
   };
 }

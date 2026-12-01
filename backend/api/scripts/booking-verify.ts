@@ -18,19 +18,13 @@
  * Refuses to run outside APP_ENV=dev. Prints no token.
  */
 import 'reflect-metadata';
-import { Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { adminDb, disconnect } from '@portal/db';
 import { randomUUID } from 'node:crypto';
+import { AppModule } from '../src/app.module';
 import { isDevEnv } from '../src/common/env';
-import { AlertsModule } from '../src/modules/alerts';
-import { AvailabilityService, BookingModule, BookingService, eventIdFor } from '../src/modules/booking';
+import { AvailabilityService, BookingService, eventIdFor } from '../src/modules/booking';
 import { CalendarService, GoogleCalendarGateway } from '../src/modules/calendar';
-import { CryptoModule } from '../src/modules/crypto';
-import { RedisModule } from '../src/modules/redis';
-
-@Module({ imports: [RedisModule, CryptoModule, AlertsModule, BookingModule] })
-class VerifyModule {}
 
 const arg = (flag: string) => {
   const i = process.argv.indexOf(flag);
@@ -46,7 +40,7 @@ function check(label: string, ok: boolean, detail = '') {
 
 async function main() {
   if (!isDevEnv()) throw new Error('verify:booking runs on a dev box only (APP_ENV=dev).');
-  const app = await NestFactory.createApplicationContext(VerifyModule, { logger: ['warn', 'error'] });
+  const app = await NestFactory.createApplicationContext(AppModule, { logger: ['warn', 'error'] });
   const booking = app.get(BookingService);
   const availability = app.get(AvailabilityService);
   const calendar = app.get(CalendarService);

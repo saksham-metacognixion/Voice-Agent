@@ -699,6 +699,11 @@ export const agentSettings = z.object({
    * instead of rebuilding it from the template and the model's additions.
    */
   analysis_fields_edited: z.boolean().default(false),
+  /**
+   * The agent may book appointments on the workspace's calendar during a call (ADR 0050).
+   * The two booking tools and the booking rules are sent only for a version with this on.
+   */
+  booking_enabled: z.boolean().default(false),
 });
 export type AgentSettings = z.infer<typeof agentSettings>;
 
@@ -716,6 +721,7 @@ export function defaultAgentSettings(tier: z.infer<typeof agentTier> = 'standard
     denoise: false,
     pii_removal: false,
     analysis_fields_edited: false,
+    booking_enabled: false,
   };
 }
 
@@ -748,6 +754,8 @@ export const agentDraftPatch = z.object({
   denoise: z.boolean().optional(),
   /** D3 Settings, plan gate `pii_removal` (QA-079). */
   pii_removal: z.boolean().optional(),
+  /** Booking during a call (ADR 0050). Reaches a live agent at its next publish. */
+  booking_enabled: z.boolean().optional(),
   /**
    * The D3 Brief tab's analysis-fields editor (§9.8, plan gate `analysis_fields`): the
    * whole list, replacing the version's. Names are unique — the platform keys the

@@ -1,6 +1,6 @@
 import type { AvailabilityResponse, BookingSettings, CalendarOverview } from '@portal/schemas';
 import { describe, expect, it } from 'vitest';
-import { BUFFER_OPTIONS, LENGTH_OPTIONS, bookingFormProblem, calendarZoneMismatch, durationParts, freeDays, freeTimesReadiness, optionsWith, startsPreview } from './booking-view';
+import { BUFFER_OPTIONS, LENGTH_OPTIONS, bookingFormProblem, callBookingReason, calendarZoneMismatch, durationParts, freeDays, freeTimesReadiness, optionsWith, startsPreview } from './booking-view';
 
 const settings = (over: Partial<BookingSettings> = {}): BookingSettings => ({
   appointment_minutes: 30,
@@ -134,5 +134,13 @@ describe('calendarZoneMismatch', () => {
     expect(calendarZoneMismatch('America/New_York', withZone(null), winter)).toBeNull();
     expect(calendarZoneMismatch('America/New_York', withZone('Asia/Kolkata', 'needs_reconnect'), winter)).toBeNull();
     expect(calendarZoneMismatch('America/New_York', withZone('Not/AZone'), winter)).toBeNull();
+  });
+});
+
+describe('callBookingReason', () => {
+  it('reads the stored reason as one of three sentences the business can act on', () => {
+    expect(callBookingReason('slot_taken')).toBe('slot_taken');
+    expect(['booking_not_configured', 'calendar_not_connected', 'calendar_reconnect_required', 'calendar_not_selected'].map(callBookingReason)).toEqual(Array(4).fill('not_set_up'));
+    expect(['calendar_unavailable', 'calendar_rejected', 'busy', 'abandoned', 'something_new', null].map(callBookingReason)).toEqual(Array(6).fill('not_confirmed'));
   });
 });

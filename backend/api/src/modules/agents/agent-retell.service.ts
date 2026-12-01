@@ -3,6 +3,7 @@ import { adminDb } from '@portal/db';
 import type { AgentLanguage, AnalysisField, Brief } from '@portal/schemas';
 import { isPhoneFieldName, transferTargets } from '@portal/schemas';
 import { AppError } from '../../common/errors/app-error';
+import { bookingBlock } from '../prompting/booking-rules';
 import { languageBlock } from '../prompting/dialects';
 import { runtimePrompt } from '../prompting/documents';
 import { greetingWithNotice } from '../prompting/recording-notice';
@@ -177,7 +178,7 @@ export class AgentRetellService {
       //
       // An Arabic agent also gets its dialect, the live voice's gender and how to say a
       // number, in code like the rest of this tail (ADR 0027, `dialects.ts`).
-      prompt: runtimePrompt(input.promptText, input.brief, input.guardrails, languageBlock(input.primaryLanguage, voiceGender)),
+      prompt: runtimePrompt(input.promptText, input.brief, input.guardrails, languageBlock(input.primaryLanguage, voiceGender), input.booking ? bookingBlock() : null),
       //
       // A recording agent says so first (QA-081): the notice is put in front of the
       // greeting here, at every sync, and never stored — `recording-notice.ts`.
@@ -192,6 +193,7 @@ export class AgentRetellService {
       knowledgeBaseIds: input.retellKbId ? [input.retellKbId] : undefined,
       defaultDynamicVariables: this.dynamicVariables(input),
       transfers: transferRoutes(input.brief),
+      booking: input.booking,
     };
   }
 
@@ -342,6 +344,8 @@ export interface RetellSyncInput {
   recording: boolean;
   /** `tenants.retention_days`, mirrored to the platform as its own backstop (ADR 0035). */
   retentionDays: number;
+  /** The version's `booking_enabled`: adds the booking tools and their rules (ADR 0050). */
+  booking: boolean;
 }
 
 export interface RetellSyncResult {
@@ -378,9 +382,26 @@ export function toRetellAnalysisFields(fields: AnalysisField[]): PostCallAnalysi
     return {
       type: field.type === 'text' ? 'string' : field.type,
       name: field.name,
-      description: field.type === 'text' && isPhoneFieldName(field.name) ? `${field.description} ${PHONE_FIELD_RULE}` : field.description,
+      description: field.type === 'text' ? describedTextField(field) : field.description,
     };
   });
+}
+
+function describedTextField(field: AnalysisField): string {
+  if (isPhoneFieldName(field.name)) return `${field.description} ${PHONE_FIELD_RULE} ${SAID_FIELD_RULE}`;
+  if (isPersonNameField(field.name)) return `${field.description} ${NAME_FIELD_RULE} ${SAID_FIELD_RULE}`;
+  return `${field.description} ${SAID_FIELD_RULE}`;
+}
+
+/** `caller_name`, `customer_name`, `full_name`, `name`; not `business_name`, `pet_name` or one part of a name (`first_name`). */
+export function isPersonNameField(name: string): boolean {
+  const words = name
+    .replace(/([a-z])([A-Z])/g, '$1_$2')
+    .toLowerCase()
+    .split(/[^a-z]+/)
+    .filter(Boolean);
+  if (!words.includes('name')) return false;
+  return words.length === 1 || ['caller', 'customer', 'client', 'patient', 'guest', 'contact', 'full'].some((w) => words.includes(w));
 }
 
 /**
@@ -391,6 +412,17 @@ export function toRetellAnalysisFields(fields: AnalysisField[]): PostCallAnalysi
  */
 export const PHONE_FIELD_RULE =
   "Copy the digits exactly as the caller said them, in their order, from the caller's own words and not from the agent's read-back. Never add, drop or change a digit, even when the number looks incomplete.";
+
+/** 1 Dec, staging: the caller said "Priya Sharma" and the analysis kept "Sharma". */
+export const NAME_FIELD_RULE =
+  'Give the name in full as the caller said it, the first name and the last name when both were said, even when the agent repeated only part of it.';
+
+/**
+ * 1 Dec, staging: Region "Canada" from a 416 area code and Location "dental clinic" from the
+ * kind of business, neither said by the caller. Appended to every captured text field.
+ */
+export const SAID_FIELD_RULE =
+  'Fill this only with what the caller said about it in this call. If the caller did not say it, leave it empty: never work it out from a phone number, an area code, the kind of business or another answer, and never put a different kind of detail here.';
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

@@ -554,6 +554,57 @@ data the agent can draw on.
 real model on dev. `bench:generation` and a text chat with a transfer rule and a menu are
 the check.
 
+## Addendum — one question a turn, unclear answers, the phone-number limit (1 Dec 2026)
+
+One staging test call on the appointment template (Luna Salon, QA cards 14yhyvnedj0 to
+14yhyvnedj3) showed four things:
+
+1. After "I would like to book a haircut" the agent asked for the cut, new or existing
+   client, two days and times, a name and a phone number in one sentence.
+2. "New client" was transcribed "It's your client" and noted as "existing client", one turn
+   after the agent said it would not assume.
+3. "Events." and "Trial.", transcribed in answer to other questions, turned the haircut into
+   a bridal trial in every later summary, unasked. "Priya Sharma" was kept as "Sharma".
+4. A mumbled phone number was asked for about nine times, fragments from separate replies
+   were read back as "the digits so far", and the booking waited for a whole number.
+
+**Decisions.** All four are fixed rules, so a live agent has them at its next sync whatever
+its script or stack row says.
+
+- `ONE_QUESTION_RULE`: one thing asked in a turn; details the caller volunteers together
+  are all kept.
+- `DETAILS_RULE`: a reply that does not clearly answer the question is asked again, never
+  guessed or matched to the nearest choice; after two unclear replies the detail is left
+  for the team and the call moves on (without that limit the rule would repeat finding 4
+  for every field). A detail given clearly stays until the caller clearly changes it; in
+  doubt the agent names both and asks. A name is kept in full.
+- `PHONE_RULE`: the 30 Nov "after two unclear tries" left the model to decide what a try
+  was, and a script's "always get a phone number" outranked it. The limit is now a
+  procedure (one more ask; whatever the reply, no third), it says it comes before any
+  instruction to always get a number, and digits from separate replies are never joined.
+  The rule still does not branch on a digit count.
+- `NAME_FIELD_RULE` is appended to a captured person's-name field (`isPersonNameField`)
+  the way `PHONE_FIELD_RULE` is to a phone field, so "What it captured" keeps the name in
+  full even when the agent repeated part of it.
+- The appointment template (version 3) asks for the name and the phone number in two
+  steps, and its `service` field is "as the caller named it". This reaches new agents and
+  regenerated ones; `pnpm db:seed` loads it.
+- The fixed block grew to about 5 900 characters, past the 6 000 the §9.5 lint allowed for
+  the whole prompt. `prompt_too_long` now counts the script alone (`stripGuardrails`): the
+  portal's text for it is "Shorten it", and nobody can shorten the platform's rules.
+
+**Not measured.** `bench:incall` has four scenarios for this call (`one_at_a_time`,
+`unclear_answer`, `service_kept`, `mumbled_number`) on the appointment script. They were
+not run: the run is billed and the owner left paid checks to QA. Until one is run, the
+wording is unproven on either in-call model. To measure:
+`pnpm --filter @portal/api bench:incall -- --scenarios one_at_a_time,unclear_answer,service_kept,mumbled_number,dropped_number,disputed_read_back,short_number,booking --out /tmp/bench.json`
+(about $1 at the 30 Nov rate). A split utterance is the case to read in the transcripts:
+a caller who pauses mid-number is now asked for the whole number once and, if the second
+reply is also partial, left for the team.
+
+**Rollout.** Deploy, then `pnpm --filter @portal/api agents:republish --apply` per
+environment for live agents; a draft has the rules at its next test call.
+
 ## What is deliberately still open
 
 - **Voice preview is the provider's sample clip**, not the customer's greeting spoken aloud.
@@ -567,3 +618,32 @@ the check.
 - **`GET /voices` filters languages in the API**, not in Postgres: prefix matching in both
   directions (`fr` finds `fr-CA`, `en-US` finds `en`) is not expressible as a Prisma filter
   on a string array, and the catalogue is three hundred rows.
+
+## Addendum, 1 Dec 2026 (second QA batch, twelve cards)
+
+Found on staging the same day as the four cards above.
+
+- **A refused feedback writes no version.** §2 of this ADR kept one "for audit"; in use it was an
+  identical draft the publish bar offered as a change, one per attempt. The job row keeps the
+  request (`steps_json.refused_request`) and the explanation. `previousFeedback` skips older
+  refused rows (empty `changes_json`).
+- **`FEEDBACK_SCOPE`** in the feedback turn: change only what was asked, every other sentence word
+  for word, never the language; a fact the owner states (hours, prices, services) is true and not
+  "invented". For hours the patch adds a bullet telling the owner to update the saved hours, since
+  `{{business_open}}` comes from them.
+- **Fixed rules**: `CLOSING_RULE` (the turn after "no" is the goodbye alone; no "anything else?" or
+  follow-up promise on every turn; nothing promised to a caller who declined), `TRANSFER_RULE`
+  (transfer on the first agreement), `WRAP_UP_RULE` (the next step the script gives, none invented),
+  and four new ones: `CONFIRM_RULE`, `MISHEARD_RULE`, `SPOKEN_ONLY_RULE`, `ONE_NAME_RULE`.
+  The generation turn says the same (`spokenLinesSection`, the identity section's one name, and a
+  `closingSection` that no longer calls a bare "no" unclear, which is where the second
+  "anything else?" came from).
+- **`SAID_FIELD_RULE`** on every captured text field: Region "Canada" came from a 416 area code.
+- **`captured-phones.ts`**: a one-digit correction in words, see CLAUDE.md.
+- The lead template (v3) spells out the next step and promises nothing to a caller who declines.
+
+Not measured: none of the rule wordings has been through `bench:incall`, and the feedback turn has
+not been run against the real model. The scenarios `misheard_word`, `transfer_agreed`,
+`not_interested` and `details_said_back` are there for it. Live agents take the fixed rules at
+their next sync or publish; the script-side changes need a regenerate.
+

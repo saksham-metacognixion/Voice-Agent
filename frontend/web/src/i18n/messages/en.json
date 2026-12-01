@@ -2161,6 +2161,23 @@
           "website": "A website page",
           "removed": "A source since removed"
         },
+        "booking": {
+          "title": "Appointments",
+          "body": "What your agent tried to book on this call, from our records.",
+          "mismatch": "Your agent told the caller an appointment was booked, but none was made. Listen to the call and contact the caller.",
+          "statuses": {
+            "pending": "Not known yet",
+            "confirmed": "Booked",
+            "failed": "Not booked",
+            "cancelled": "Removed from the calendar"
+          },
+          "reasons": {
+            "slot_taken": "That time was no longer free.",
+            "not_set_up": "Appointments were not set up when the call came in.",
+            "not_confirmed": "The calendar did not confirm it."
+          },
+          "pendingNote": "We could not check whether this reached your calendar. Look at that time in your calendar."
+        },
         "callback": {
           "title": "Call back",
           "body": "Your agent calls <num>{number}</num> back from <num>{from}</num>.",
@@ -2573,7 +2590,17 @@
         "denoiseHint": "Stronger filtering that also drops voices in the background, for callers in a shop, a car or on the street.",
         "pii": "Remove sensitive details",
         "piiHint": "After each call, card and bank numbers, ID and account numbers, passwords, PINs and dates of birth are removed from the transcript and the recording. Names and phone numbers are kept.",
-        "voicemail": "Voicemail detection applies to callbacks you place. Set it in <link>Settings → Outbound calling</link>."
+        "voicemail": "Voicemail detection applies to callbacks you place. Set it in <link>Settings → Outbound calling</link>.",
+        "booking": "Appointments",
+        "bookingHint": "This applies to the draft and goes live at the next publish.",
+        "bookingSwitch": "Book appointments during calls",
+        "bookingSwitchHint": "Your agent offers free times from your calendar and books one while the caller is on the line.",
+        "bookingNeeds": {
+          "calendar_not_connected": "Connect a calendar first, in <link>Settings → Calendar</link>.",
+          "calendar_reconnect_required": "Your calendar has to be connected again, in <link>Settings → Calendar</link>.",
+          "calendar_not_selected": "Choose a calendar for appointments first, in <link>Settings → Calendar</link>.",
+          "booking_not_configured": "Save your appointment settings first, in <link>Settings → Calendar</link>."
+        }
       },
       "website": {
         "title": "Website button",
@@ -3526,7 +3553,7 @@
         }
       },
       "calendar": {
-        "notBookingYet": "Your agent does not book appointments yet. Connect your calendar and save your booking settings now, and both will be ready when booking is switched on.",
+        "bookingSwitchNotice": "An agent books appointments once booking is switched on for it. Switch it on in the agent's Settings, then publish.",
         "title": "Google Calendar",
         "body": "The calendar your agent will book appointments into. Connect your business's Google account, then choose one of its calendars.",
         "unavailable": "Connecting a calendar is not available yet.",
@@ -3640,6 +3667,26 @@
           "noneTitle": "{n, plural, one {Nothing is free in the next day} other {Nothing is free in the next # days}}",
           "noneBody": "Your calendar is full during your booking hours, or the earliest and furthest booking leave no room. Change the settings above or free up time in your calendar."
         }
+      },
+      "appointments": {
+        "title": "Appointments",
+        "body": "What your agents booked on calls, from our records.",
+        "view": "Show",
+        "views": {
+          "upcoming": "Upcoming",
+          "all": "All attempts"
+        },
+        "columns": {
+          "when": "When",
+          "caller": "Caller",
+          "status": "Status",
+          "call": "Call"
+        },
+        "openCall": "Open call",
+        "noCall": "No call on record",
+        "emptyUpcoming": "No upcoming appointments. One appears here when an agent books it on a call.",
+        "emptyAll": "No agent has tried to book an appointment yet.",
+        "label": "Appointments"
       }
     },
     "help": {

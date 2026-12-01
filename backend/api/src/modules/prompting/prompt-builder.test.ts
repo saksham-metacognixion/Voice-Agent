@@ -14,6 +14,8 @@ import {
   DEFAULT_SYSTEM_PROMPT,
   briefForModel,
   buildFeedbackPrompt,
+  FEEDBACK_SCOPE,
+  spokenLinesSection,
   buildUserPrompt,
   closingSection,
   documentsSection,
@@ -227,6 +229,46 @@ describe('buildFeedbackPrompt', () => {
     });
     expect(user).toContain('changes: []');
     expect(user).toContain('cannot be changed');
+  });
+
+  // 1 Dec, staging: QA cards 14yhyvnee24 and 14yhyvnee22.
+  it('limits the patch to what the customer asked for', () => {
+    const user = buildFeedbackPrompt({ brief: BRIEF, prompt: 'You are Sophie.', greeting: null, feedback: 'Mention walk-ins', primaryLanguage: 'en-US' });
+    expect(user).toContain(FEEDBACK_SCOPE.join('\n'));
+    expect(user).toMatch(/Change only what the feedback asks for\. Every other sentence of the prompt stays exactly as it is/);
+    expect(user).toMatch(/the hand-off section and any message it reads out/);
+    expect(user).toMatch(/never change which language the agent speaks or\s+a language code in the prompt/);
+    expect(user.indexOf('# What you may change')).toBeLessThan(user.indexOf('# Current prompt'));
+  });
+
+  it('takes a fact the owner states as true, hours included, and says where the saved hours are', () => {
+    const scope = FEEDBACK_SCOPE.join(' ');
+    expect(scope).toMatch(/opening hours, prices, services, policies, names — is true, never "invented", even where it differs from the brief/);
+    expect(scope).toMatch(/Update them in the brief and in your workspace settings too/);
+  });
+});
+
+describe('spokenLinesSection (1 Dec, staging)', () => {
+  it('is in the generation turn', () => {
+    expect(buildUserPrompt({ ...CONTEXT, template: null })).toContain(spokenLinesSection().join('\n'));
+  });
+
+  it('keeps notes out of spoken lines, has contact details said back, and invents no next step', () => {
+    const section = spokenLinesSection().join(' ');
+    expect(section).toMatch(/never put a note in brackets, a label or an instruction to the agent inside them/);
+    expect(section).toMatch(/a name, a phone number and an email address are each said back/);
+    expect(section).toMatch(/If the brief gives none, write that the team will contact the caller on the details they gave, and add a warning/);
+  });
+
+  it('the identity section holds the script to one business name', () => {
+    const lines = identitySection({ businessName: 'Luna Salon', brief: BRIEF }).join(' ');
+    expect(lines).toMatch(/Write the business as "Luna Salon" everywhere it is named, the greeting and the closing line included/);
+  });
+
+  it('a bare "no" to "anything else?" is written as the end of the call', () => {
+    const closing = closingSection().join(' ');
+    expect(closing).toMatch(/"No", "no thanks", "that's everything" or "bye" in answer to that question is clear, however short/);
+    expect(closing).not.toMatch(/"okay" or "no" whose meaning is unclear/);
   });
 });
 

@@ -357,24 +357,38 @@ export class GenerationWorker {
 
     /*
      * §9.6: "feedback that conflicts with a guardrail returns changes: [] plus an
-     * explanation". That is a *successful* patch with nothing changed, not a failure — so
-     * it still creates a version (the customer's words are recorded in `feedback_text` for
-     * audit) and the prompt is the one they already had, guardrails re-applied.
-     *
-     * A refusal carries no `updated_prompt` — there was nothing to rewrite — so the stored
-     * prompt is the one the customer already had, guardrails re-applied. `?? base.promptText`
-     * is not defensive programming: it is the refusal path, and the zod refine guarantees a
-     * prompt exists whenever `changes` is non-empty.
+     * explanation". A successful job with nothing changed, and no version: a refused
+     * request used to add an identical draft the bar then offered to publish (1 Dec).
+     * The customer's words stay on the job row.
      */
-    const refused = patched.changes.length === 0;
-    const mergedBrief = refused
-      ? context.brief
-      : mergeBriefPatch(context.brief, patched.updated_brief);
-    const promptText = applyGuardrails(
-      refused ? base.promptText : (patched.updated_prompt ?? base.promptText),
-      stack.guardrails,
-    );
-    const greeting = (refused ? base.greeting : (patched.greeting ?? base.greeting)) ?? null;
+    if (patched.changes.length === 0) {
+      const steps = await this.jobs.addSteps(data.jobId, {
+        provider: this.provider.name,
+        model: answer.model,
+        provider_latency_ms: answer.latencyMs,
+        provider_attempts: answer.attempts,
+        queue_latency_ms: queueLatencyMs(requested, startedAt),
+        context_ms: contextMs,
+        usage: answer.usage ?? null,
+        changes: 0,
+        refused: true,
+        explanation: patched.explanation ?? null,
+        refused_request: (data.feedbackText ?? '').slice(0, 500),
+      });
+      await this.publish(data, AgentEvents.patched, {
+        job_id: data.jobId,
+        version_no: base.versionNo,
+        changes: [],
+        explanation: patched.explanation ?? null,
+        lint: [],
+      });
+      this.log.log(`agent ${data.agentId}: feedback refused, v${base.versionNo} kept (model ${answer.latencyMs} ms)`);
+      return { outcome: 'unchanged', versionNo: base.versionNo, steps: { ...steps, total_ms: Date.now() - startedAt } };
+    }
+
+    const mergedBrief = mergeBriefPatch(context.brief, patched.updated_brief);
+    const promptText = applyGuardrails(patched.updated_prompt ?? base.promptText, stack.guardrails);
+    const greeting = patched.greeting ?? base.greeting ?? null;
 
     const lint = lintPrompt(
       {
@@ -392,7 +406,7 @@ export class GenerationWorker {
       brief: mergedBrief,
       promptText,
       greeting,
-      closing: (refused ? base.closing : (patched.closing ?? base.closing)) ?? null,
+      closing: patched.closing ?? base.closing ?? null,
       analysisFields: parseAnalysisFields(base.analysisSchemaJson),
       settings: context.settings,
       briefCard: base.briefCardJson,
@@ -418,7 +432,7 @@ export class GenerationWorker {
       db_ms: dbMs,
       usage: answer.usage ?? null,
       changes: patched.changes.length,
-      refused,
+      refused: false,
       explanation: patched.explanation ?? null,
     });
 
@@ -441,7 +455,7 @@ export class GenerationWorker {
       `agent ${data.agentId}: feedback v${versionNo} with ${patched.changes.length} change(s) in ${totalMs} ms (model ${answer.latencyMs} · retell ${retellSyncMs})`,
     );
     return {
-      outcome: refused ? 'unchanged' : 'patched',
+      outcome: 'patched',
       versionNo,
       steps: {
         ...steps,
@@ -508,8 +522,8 @@ export class GenerationWorker {
       const feedback = await db.agentVersion.findMany({
         where: { agentId: data.agentId, source: 'feedback', feedbackText: { not: null } },
         orderBy: { versionNo: 'desc' },
-        take: 5,
-        select: { feedbackText: true },
+        take: 10,
+        select: { feedbackText: true, changesJson: true },
       });
 
       // What the agent can look up (W4, the menu): named in the prompt so the script
@@ -531,7 +545,12 @@ export class GenerationWorker {
         draft,
         knowledge,
         numberTransferTargets: await agentNumberTransferTargets(db, data.agentId),
-        previousFeedback: feedback.map((row) => row.feedbackText!).reverse(),
+        // A refused request (no changes) was never an improvement: older rows still hold some.
+        previousFeedback: feedback
+          .filter((row) => !Array.isArray(row.changesJson) || row.changesJson.length > 0)
+          .slice(0, 5)
+          .map((row) => row.feedbackText!)
+          .reverse(),
       };
     });
 

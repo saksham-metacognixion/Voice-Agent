@@ -146,7 +146,17 @@ interface DigitRun {
   rejected: boolean;
   /** The whole utterance was this one run: digits and fillers, no other word. */
   alone?: boolean;
+  /** The utterance names an end of the number or rejects a digit ("the last digit is three, not four"). */
+  fix?: Fix;
 }
+
+interface Fix {
+  /** "last" / "first": which end of the number the caller named, when they did. */
+  end: 'first' | 'last' | null;
+  /** The single digit said right after "not" in that utterance, when there is one. */
+  not: string | null;
+}
+
 
 /** A run this long is a number already; a digits-only turn after it starts a new run. */
 const DICTATION_JOIN_BELOW = 7;
@@ -208,6 +218,13 @@ function digitRuns(utterance: string): DigitRun[] {
   }
   end();
   if (runs.length === 1 && !otherWords) runs[0]!.alone = true;
+  const words = tokens.join(' ');
+  const fix: Fix = {
+    end: /\b(last|final)\b/.test(words) ? 'last' : /\bfirst\b/.test(words) ? 'first' : null,
+    not: runs.find((r) => r.rejected && r.digits.length === 1)?.digits ?? null,
+  };
+  // Only a turn that names an end of the number or rejects a digit is a correction.
+  if (fix.end || fix.not) for (const r of runs) r.fix = fix;
   return runs;
 }
 
@@ -234,31 +251,49 @@ const CORRECTION_MIN = 2;
 const CORRECTION_MAX = 5;
 /** Digits of the number that must come from the first dictation, not from the correction. */
 const CORRECTION_KEPT_MIN = 6;
+/** Leading digits of a dictation that may be a country code the captured number leaves out. */
+const COUNTRY_CODE_MAX = 3;
 
 /**
  * The caller fixed part of the number in a later group: "four y six five five five zero
  * one two three", then "four one six, not nine six" (30 Nov). The number is the earlier
  * dictation with that one group laid over a stretch of its own length, give or take a
  * digit the transcript lost or doubled. Every digit is still one the caller said.
+ *
+ * One digit counts only in a turn worded as a correction ("the last digit is three, not
+ * four", 1 Dec): it replaces exactly one digit, at the end the caller named, and the
+ * digit it replaces is the one they rejected. A stray "3" elsewhere vouches for nothing.
  */
 function saidWithCorrection(number: string, spoken: readonly DigitRun[]): boolean {
   const runs = spoken.map((r) => r.digits);
   for (let g = 1; g < runs.length; g++) {
     const group = runs[g]!;
-    if (spoken[g]!.rejected || group.length < CORRECTION_MIN || group.length > CORRECTION_MAX) continue;
-    const earlier = joinedWindows(runs.slice(0, g));
+    const fix = group.length === 1 ? spoken[g]!.fix : undefined;
+    if (spoken[g]!.rejected || group.length > CORRECTION_MAX) continue;
+    if (group.length < CORRECTION_MIN && !fix) continue;
+    const earlier = joinedWindows(runs.slice(0, g)).flatMap(withoutCountryCode);
     for (let at = number.indexOf(group); at >= 0; at = number.indexOf(group, at + 1)) {
       const head = number.slice(0, at);
       const tail = number.slice(at + group.length);
       if (head.length + tail.length < CORRECTION_KEPT_MIN) continue;
+      if (fix && ((fix.end === 'last' && tail) || (fix.end === 'first' && head))) continue;
       const fits = earlier.some((w) => {
+        if (!w.startsWith(head) || !w.endsWith(tail)) return false;
         const replaced = w.length - head.length - tail.length;
-        return Math.abs(replaced - group.length) <= 1 && w.startsWith(head) && w.endsWith(tail);
+        if (!fix) return Math.abs(replaced - group.length) <= 1;
+        return replaced === 1 && (fix.not === null || w[head.length] === fix.not);
       });
       if (fits) return true;
     }
   }
   return false;
+}
+
+/** A dictation as said, and without up to three leading digits ("plus one, four one six…"). */
+function withoutCountryCode(window: string): string[] {
+  const out = [window];
+  for (let k = 1; k <= COUNTRY_CODE_MAX && window.length - k >= CORRECTION_KEPT_MIN + 1; k++) out.push(window.slice(k));
+  return out;
 }
 
 /** Runs long enough to be a phone number, latest last, at most three. */

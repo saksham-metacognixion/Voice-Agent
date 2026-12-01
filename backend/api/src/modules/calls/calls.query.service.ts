@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Prisma, withWorkspace } from '@portal/db';
 import {
   CALLS_EXPORT_MAX_ROWS,
+  type CallBookingAttempt,
   type CallDetail,
   type CallDisplayStatus,
   type CallFilters,
@@ -82,6 +83,7 @@ const DETAIL_SELECT = {
   kbRetrievals: true,
   kbHits: true,
   kbUsageJson: true,
+  bookingMismatchAt: true,
   tenant: { select: { country: true } },
   agent: { select: { primaryLanguage: true, languages: true } },
 } satisfies Prisma.CallSelect;
@@ -194,17 +196,17 @@ export class CallsQueryService {
   async get(ctx: WorkspaceContext, callId: string): Promise<CallDetail> {
     const found = await withWorkspace(ctx, async (db) => {
       const row = await db.call.findFirst({ where: { id: callId, tenantId: ctx.workspaceId }, select: DETAIL_SELECT });
-      return row ? { row, names: await sourceNames(db, row, ctx.workspaceId) } : null;
+      return row ? { row, names: await sourceNames(db, row, ctx.workspaceId), attempts: await bookingAttempts(db, row.id, ctx.workspaceId) } : null;
     });
     if (!found) throw AppError.notFound('Call');
-    const { row, names } = found;
+    const { row, names, attempts } = found;
     if (unsettledCallKind(row)) {
       // Someone is waiting on this call. If the platform dropped its call_ended /
       // call_analyzed, settle it now rather than at the next 5-minute call-recovery tick
       // (ADR 0011 §7). Not awaited; JobQueues bounds, dedupes and logs the enqueue.
       void this.queues.enqueueRecoverCall(row.id);
     }
-    return toDetail(row, names);
+    return toDetail(row, names, attempts);
   }
 
   /** D2 detail actions: mark handled, leave a note. */
@@ -220,10 +222,10 @@ export class CallsQueryService {
         },
         select: DETAIL_SELECT,
       });
-      return { row, names: await sourceNames(db, row, ctx.workspaceId) };
+      return { row, names: await sourceNames(db, row, ctx.workspaceId), attempts: await bookingAttempts(db, row.id, ctx.workspaceId) };
     });
     if (!updated) throw AppError.notFound('Call');
-    return toDetail(updated.row, updated.names);
+    return toDetail(updated.row, updated.names, updated.attempts);
   }
 
   /**
@@ -443,7 +445,21 @@ function invalidCursor(): AppError {
   return new AppError('INVALID_CURSOR', 'That page link is no longer valid. Start from the first page.');
 }
 
-function toDetail(row: DetailRow, names: ReadonlyMap<string, string>): CallDetail {
+/** What the agent tried to book on this call, oldest first (ADR 0050). Our rows, not the agent's words. */
+async function bookingAttempts(db: Prisma.TransactionClient, callId: string, workspaceId: string): Promise<CallBookingAttempt[]> {
+  const rows = await db.booking.findMany({ where: { tenantId: workspaceId, callId }, orderBy: { createdAt: 'asc' }, take: 20 });
+  return rows.map((row) => ({
+    id: row.id,
+    status: row.status,
+    starts_at: row.startsAt.toISOString(),
+    ends_at: row.endsAt.toISOString(),
+    timezone: row.timezone,
+    caller_name: row.callerName,
+    failure_reason: row.status === 'failed' ? row.failureReason : null,
+  }));
+}
+
+function toDetail(row: DetailRow, names: ReadonlyMap<string, string>, attempts: CallBookingAttempt[]): CallDetail {
   return {
     ...toSummary(row),
     transcript_text: row.transcriptText,
@@ -461,6 +477,7 @@ function toDetail(row: DetailRow, names: ReadonlyMap<string, string>): CallDetai
         }
       : null,
     knowledge: knowledgeUseOf(row.kbRetrievals, row.kbHits, row.kbUsageJson, names),
+    booking: attempts.length || row.bookingMismatchAt ? { attempts, mismatch: row.bookingMismatchAt !== null } : null,
   };
 }
 

@@ -102,6 +102,33 @@ describe('checkCapturedPhones', () => {
     });
   });
 
+  describe('one digit corrected in words (1 Dec, staging)', () => {
+    const DEC1_CALLER = ['plus one, four one six, five five five, zero one two four', 'The last digit is three, not four.', 'Yes.'];
+
+    it('accepts the corrected number, said with its country code', () => {
+      expect(check('4165550123', DEC1_CALLER, { regions: ['CA'] })).toEqual([
+        { field: 'callback_number', value: '4165550123', status: 'ok', digits: 10, heard: [] },
+      ]);
+      expect(check('+14165550123', DEC1_CALLER, { regions: ['CA'] })[0]!.status).toBe('ok');
+    });
+
+    it('accepts "it should be three, not four" and a named first digit', () => {
+      expect(check('4165550123', ['four one six five five five zero one two four', 'it should be three, not four'], { regions: ['CA'] })[0]!.status).toBe('ok');
+      expect(check('4165550123', ['five one six five five five zero one two three', 'the first digit is four'], { regions: ['CA'] })[0]!.status).toBe('ok');
+    });
+
+    it('holds the digit to the end the caller named and to the digit they rejected', () => {
+      // "last" never vouches for a middle digit, nor "not four" for a digit that was not a four.
+      expect(check('4165530123', ['four one six five five five zero one two four', 'the last digit is three'], { regions: ['CA'] })[0]!.status).toBe('mismatch');
+      expect(check('4135550124', ['four one six five five five zero one two four', 'three, not four'], { regions: ['CA'] })[0]!.status).toBe('mismatch');
+    });
+
+    it('does not take a stray digit later in the call as a correction', () => {
+      expect(check('4165550123', ['four one six five five five zero one two four', 'a table for three please'], { regions: ['CA'] })[0]!.status).toBe('mismatch');
+      expect(check('4165550123', ['four one six five five five zero one two four', 'three'], { regions: ['CA'] })[0]!.status).toBe('mismatch');
+    });
+  });
+
   describe('a number dictated one piece per turn (30 Nov, staging)', () => {
     // The agent cut in twice, so nine digits arrived as six caller turns.
     const PIECES = ['My', 'number is', 'four', 'six', 'one', 'five', 'five', 'zero one two three.', 'I have allergy to give'];

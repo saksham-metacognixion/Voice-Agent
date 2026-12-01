@@ -66,6 +66,17 @@ export class AvailabilityService {
     return { settings, timezone: context.timezone, slots: freeSlots({ settings, timeZone: context.timezone, busy, from: from.getTime(), to: to.getTime(), now: now.getTime() }) };
   }
 
+  /** The free start times on one local date, as minutes after midnight. What `check_availability` answers with (ADR 0050). */
+  async onDate(workspaceId: string, date: string, now = new Date(), googleTimeoutMs?: number): Promise<{ timezone: string; minutes: number[] }> {
+    const context = await this.settings.context(workspaceId);
+    const from = context.timezoneValid ? zonedInstant(date, 0, context.timezone) : null;
+    const to = context.timezoneValid ? zonedInstant(shiftDate(date, 1).date, 0, context.timezone) : null;
+    if (from === null || to === null) throw new AppError('WORKSPACE_TIMEZONE_INVALID', 'The workspace time zone is not one we recognise. Set it in Settings.');
+    const free = await this.freeTimesIn(context, workspaceId, new Date(from), new Date(to), now, googleTimeoutMs);
+    const minutes = free.slots.map((slot) => localClock(new Date(slot.start), free.timezone)?.minutes).filter((m): m is number => m !== undefined);
+    return { timezone: free.timezone, minutes };
+  }
+
   /** GET /booking/availability: the free times of up to fourteen local dates, grouped by date. */
   async forDates(ctx: WorkspaceContext, query: AvailabilityQuery, now = new Date()): Promise<AvailabilityResponse> {
     const context = await this.settings.context(ctx.workspaceId);

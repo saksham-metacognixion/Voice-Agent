@@ -1,16 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BOOKING_TOOL_MARGIN_MS,
+  BOOKING_TOOL_NAMES,
+  BOOKING_TOOL_TIMEOUT_MS,
   type BookingSettings,
   type TimeSpan,
+  bookAppointmentArgs,
   bookingDetails,
+  bookingReadiness,
   bookingSettingsInput,
   bookingWindows,
   candidateSlots,
+  checkAvailabilityArgs,
   defaultBookingSettings,
   freeSlots,
   slotIsClear,
   slotProblem,
   slotStepMinutes,
+  wallTime,
   zonedInstant,
 } from './booking.js';
 
@@ -249,5 +256,39 @@ describe('bookingDetails', () => {
     expect(bookingDetails.safeParse({ start: '2026-12-07T14:30:00Z', name: '  ' }).success).toBe(false);
     expect(bookingDetails.safeParse({ start: 'tomorrow at ten', name: 'Dana' }).success).toBe(false);
     expect(bookingDetails.safeParse({ start: '2026-12-07T14:30:00Z', name: 'Dana', email: 'dana at example' }).success).toBe(false);
+  });
+});
+
+describe('the agent tool arguments (ADR 0050)', () => {
+  it('takes a date and a 24-hour time as the business reads them', () => {
+    expect(checkAvailabilityArgs.safeParse({ date: '2026-12-07' }).success).toBe(true);
+    expect(checkAvailabilityArgs.safeParse({ date: '2026-02-30' }).success).toBe(false);
+    expect(checkAvailabilityArgs.safeParse({ date: 'tomorrow' }).success).toBe(false);
+    expect(bookAppointmentArgs.safeParse({ date: '2026-12-07', time: '9:00', name: 'Dana' }).success).toBe(false);
+    expect(bookAppointmentArgs.safeParse({ date: '2026-12-07', time: '24:00', name: 'Dana' }).success).toBe(false);
+  });
+
+  it('reads an optional argument sent empty as not sent, and lowers the email', () => {
+    expect(bookAppointmentArgs.parse({ date: '2026-12-07', time: '09:00', name: ' Dana Lee ', email: '', phone: '  ', notes: null })).toEqual({ date: '2026-12-07', time: '09:00', name: 'Dana Lee' });
+    expect(bookAppointmentArgs.parse({ date: '2026-12-07', time: '09:00', name: 'Dana', email: 'Dana@Example.Test' }).email).toBe('dana@example.test');
+    expect(bookAppointmentArgs.safeParse({ date: '2026-12-07', time: '09:00', name: 'Dana', email: 'dana at example' }).success).toBe(false);
+  });
+
+  it('writes minutes after midnight as HH:MM', () => {
+    expect([0, 545, 870, 1439].map(wallTime)).toEqual(['00:00', '09:05', '14:30', '23:59']);
+  });
+
+  it('answers ahead of the platform timeout on both tools', () => {
+    for (const tool of BOOKING_TOOL_NAMES) expect(BOOKING_TOOL_TIMEOUT_MS[tool] - BOOKING_TOOL_MARGIN_MS).toBeGreaterThanOrEqual(3_000);
+  });
+});
+
+describe('bookingReadiness', () => {
+  it('names the first thing still missing, in the order a business sets it up', () => {
+    expect(bookingReadiness(null, true)).toBe('calendar_not_connected');
+    expect(bookingReadiness({ status: 'needs_reconnect', hasCalendar: true }, true)).toBe('calendar_reconnect_required');
+    expect(bookingReadiness({ status: 'active', hasCalendar: false }, true)).toBe('calendar_not_selected');
+    expect(bookingReadiness({ status: 'active', hasCalendar: true }, false)).toBe('booking_not_configured');
+    expect(bookingReadiness({ status: 'active', hasCalendar: true }, true)).toBe('ready');
   });
 });

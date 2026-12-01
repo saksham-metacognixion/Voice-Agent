@@ -41,5 +41,10 @@ describe('WorkerModule', () => {
     const { UsersService } = await import('../src/modules/auth');
     expect(moduleRef.get(WebhookProcessingService)).toBeDefined();
     expect(moduleRef.get(UsersService)).toBeDefined();
+
+    // A module the worker does not import registers nothing, and its jobs then fail on every call.
+    await moduleRef.init();
+    const { JOBS, JobHandlerRegistry, QUEUES } = await import('../src/modules/jobs');
+    expect(moduleRef.get(JobHandlerRegistry).resolve(QUEUES.calls, JOBS.bookingFollowUp)).toBeDefined();
   });
 });

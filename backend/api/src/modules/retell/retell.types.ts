@@ -166,6 +166,8 @@ export interface LlmSpec {
    * the digits (BUG-005).
    */
   transfers?: TransferTarget[];
+  /** Adds the two booking tools (ADR 0050). Only for a version with booking on. */
+  booking?: boolean;
 }
 
 /** One staff number to transfer to, and the brief's conditions that lead there. */

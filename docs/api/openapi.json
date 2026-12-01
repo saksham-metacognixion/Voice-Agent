@@ -12049,6 +12049,10 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "booking_enabled": {
+                    "default": false,
+                    "type": "boolean"
+                  },
                   "denoise": {
                     "default": false,
                     "type": "boolean"
@@ -12882,6 +12886,10 @@
                     "default": false,
                     "type": "boolean"
                   },
+                  "booking_enabled": {
+                    "default": false,
+                    "type": "boolean"
+                  },
                   "denoise": {
                     "default": false,
                     "type": "boolean"
@@ -13263,6 +13271,9 @@
             },
             "maxItems": 15,
             "type": "array"
+          },
+          "booking_enabled": {
+            "type": "boolean"
           },
           "brief": {
             "properties": {
@@ -14418,6 +14429,10 @@
                 "default": false,
                 "type": "boolean"
               },
+              "booking_enabled": {
+                "default": false,
+                "type": "boolean"
+              },
               "denoise": {
                 "default": false,
                 "type": "boolean"
@@ -14763,6 +14778,70 @@
         },
         "type": "object"
       },
+      "appointmentItem": {
+        "properties": {
+          "call_id": {
+            "nullable": true,
+            "type": "string"
+          },
+          "caller_email": {
+            "nullable": true,
+            "type": "string"
+          },
+          "caller_name": {
+            "type": "string"
+          },
+          "caller_phone": {
+            "nullable": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "failure_reason": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "confirmed",
+              "failed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "starts_at",
+          "ends_at",
+          "timezone",
+          "caller_name",
+          "caller_phone",
+          "caller_email",
+          "failure_reason",
+          "call_id",
+          "created_at"
+        ],
+        "type": "object"
+      },
       "auditEntryResponse": {
         "properties": {
           "action": {
@@ -14955,6 +15034,31 @@
           "timezone",
           "appointment_minutes",
           "days"
+        ],
+        "type": "object"
+      },
+      "bookAppointmentAnswer": {
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "say": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "not_confirmed"
+            ],
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "say"
         ],
         "type": "object"
       },
@@ -15876,6 +15980,67 @@
           "analysis_json": {
             "nullable": true
           },
+          "booking": {
+            "default": null,
+            "nullable": true,
+            "properties": {
+              "attempts": {
+                "items": {
+                  "properties": {
+                    "caller_name": {
+                      "type": "string"
+                    },
+                    "ends_at": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "failure_reason": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "starts_at": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "pending",
+                        "confirmed",
+                        "failed",
+                        "cancelled"
+                      ],
+                      "type": "string"
+                    },
+                    "timezone": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "starts_at",
+                    "ends_at",
+                    "timezone",
+                    "caller_name",
+                    "failure_reason"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "mismatch": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "attempts",
+              "mismatch"
+            ],
+            "type": "object"
+          },
           "captured_checks": {
             "default": [],
             "items": {
@@ -16667,6 +16832,38 @@
           "body",
           "category",
           "updated_at"
+        ],
+        "type": "object"
+      },
+      "checkAvailabilityAnswer": {
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "more": {
+            "type": "boolean"
+          },
+          "say": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          "times": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "times",
+          "say"
         ],
         "type": "object"
       },
@@ -37169,8 +37366,12 @@
                 }
               }
             },
-            "description": "Error envelope; `code` ∈ {VERSION_IMMUTABLE}",
+            "description": "Error envelope; `code` ∈ {BOOKING_NOT_CONFIGURED, CALENDAR_NOT_CONNECTED, CALENDAR_NOT_SELECTED, CALENDAR_RECONNECT_REQUIRED, VERSION_IMMUTABLE}",
             "x-error-codes": [
+              "BOOKING_NOT_CONFIGURED",
+              "CALENDAR_NOT_CONNECTED",
+              "CALENDAR_NOT_SELECTED",
+              "CALENDAR_RECONNECT_REQUIRED",
               "VERSION_IMMUTABLE"
             ]
           },
@@ -40437,6 +40638,147 @@
           "owner",
           "admin"
         ]
+      }
+    },
+    "/booking/appointments": {
+      "get": {
+        "description": "Spec ADR 0050.",
+        "operationId": "listAppointments",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "exclusiveMaximum": false,
+              "exclusiveMinimum": false,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "view",
+            "required": false,
+            "schema": {
+              "default": "upcoming",
+              "enum": [
+                "upcoming",
+                "all"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/appointmentItem"
+                      },
+                      "type": "array"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page (§16 cursor pagination)."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_CURSOR, WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "INVALID_CURSOR",
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "The workspace's booking attempts from our own records: upcoming appointments soonest first, or every attempt newest first",
+        "tags": [
+          "booking"
+        ],
+        "x-auth": "workspace"
       }
     },
     "/booking/availability": {
@@ -48736,6 +49078,98 @@
         },
         "security": [],
         "summary": "§13.9 inbound authorisation — Redis only, p95 < 300 ms; answers 200 {} or {call_inbound}",
+        "tags": [
+          "webhooks"
+        ],
+        "x-auth": "webhook:retell",
+        "x-client": false
+      }
+    },
+    "/webhooks/retell/tools/book_appointment": {
+      "post": {
+        "description": "Spec ADR 0050.",
+        "operationId": "retellToolBookAppointment",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RetellSignature"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/bookAppointmentAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "204": {
+            "description": "Duplicate of an event already processed — nothing to do (§13.10)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_SIGNATURE}",
+            "x-error-codes": [
+              "INVALID_SIGNATURE"
+            ]
+          }
+        },
+        "security": [],
+        "summary": "The agent's book_appointment tool during a call: one booking per tool call id. Always 200 with a status of ours once the signature verified",
+        "tags": [
+          "webhooks"
+        ],
+        "x-auth": "webhook:retell",
+        "x-client": false
+      }
+    },
+    "/webhooks/retell/tools/check_availability": {
+      "post": {
+        "description": "Spec ADR 0050.",
+        "operationId": "retellToolCheckAvailability",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RetellSignature"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/checkAvailabilityAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "204": {
+            "description": "Duplicate of an event already processed — nothing to do (§13.10)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_SIGNATURE}",
+            "x-error-codes": [
+              "INVALID_SIGNATURE"
+            ]
+          }
+        },
+        "security": [],
+        "summary": "The agent's check_availability tool during a call: the free times on one date. Always 200 with a status of ours once the signature verified",
         "tags": [
           "webhooks"
         ],

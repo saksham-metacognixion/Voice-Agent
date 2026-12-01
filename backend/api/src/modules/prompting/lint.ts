@@ -131,10 +131,13 @@ export function lintPrompt(input: LintInput, config: LintConfig = DEFAULT_LINT_C
   if (!prompt) {
     add('prompt_empty', 'This version has no prompt yet. Generate one before publishing.', 'prompt');
   } else {
-    if (prompt.length > config.max_prompt_chars) {
+    // The script alone: the portal says "Shorten it", and nobody can shorten the fixed
+    // block, which a new platform rule would otherwise push every agent over (1 Dec).
+    const scriptChars = stripGuardrails(prompt).length;
+    if (scriptChars > config.max_prompt_chars) {
       add(
         'prompt_too_long',
-        `The prompt is ${prompt.length} characters; over ${config.max_prompt_chars} it costs noticeable latency on every call.`,
+        `The script is ${scriptChars} characters; over ${config.max_prompt_chars} it costs noticeable latency on every call.`,
         'prompt',
       );
     }

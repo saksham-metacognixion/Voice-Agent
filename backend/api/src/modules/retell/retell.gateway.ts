@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { BOOKING_TOOL_TIMEOUT_MS, type BookingToolName } from '@portal/schemas';
 import Retell, { toFile } from 'retell-sdk';
 import WebSocket from 'ws';
 import { resolvePublicAddress } from '../../common/http/public-address';
@@ -107,6 +108,7 @@ export class RetellGateway {
           description: 'End the call once the caller has said they need nothing else: say goodbye and end the call in the same turn. Never end it after an ordinary answer or a read-back.',
         },
         ...transferCallTools(spec.transfers ?? []),
+        ...(spec.booking ? bookingTools((tool) => this.config.bookingToolUrl(tool)) : []),
       ],
     };
   }
@@ -723,6 +725,52 @@ export function transferCallTools(transfers: readonly TransferTarget[]): Retell.
       transfer_option: { type: 'cold_transfer' },
     };
   });
+}
+
+/**
+ * The two booking tools (ADR 0050). Never set `args_at_root`: without the envelope there is no call to attribute a booking to.
+ * The booking is not retried: the route dedupes a retry, which would only delay the "not confirmed" sentence.
+ */
+export function bookingTools(urlOf: (tool: BookingToolName) => string): Retell.LlmCreateParams.CustomTool[] {
+  const common = { type: 'custom' as const, method: 'POST' as const, speak_during_execution: true, speak_after_execution: true };
+  return [
+    {
+      ...common,
+      name: 'check_availability',
+      url: urlOf('check_availability'),
+      description: 'Returns the free appointment times on one date. Call it before you offer any time, and again for each new date the caller asks about.',
+      execution_message_description: 'One short sentence telling the caller you are checking the calendar.',
+      timeout_ms: BOOKING_TOOL_TIMEOUT_MS.check_availability,
+      max_retry: 1,
+      parameters: {
+        type: 'object',
+        properties: { date: { type: 'string', description: 'The date the caller wants, as YYYY-MM-DD.' } },
+        required: ['date'],
+      },
+    },
+    {
+      ...common,
+      name: 'book_appointment',
+      url: urlOf('book_appointment'),
+      description:
+        'Books one appointment. Call it once, only after the caller has agreed to a time that check_availability returned and has confirmed the details you read back. Never call it again for an appointment that is already confirmed.',
+      execution_message_description: 'One short sentence telling the caller you are booking the appointment. Never say it is booked or confirmed here.',
+      timeout_ms: BOOKING_TOOL_TIMEOUT_MS.book_appointment,
+      max_retry: 0,
+      parameters: {
+        type: 'object',
+        properties: {
+          date: { type: 'string', description: 'The date of the appointment, as YYYY-MM-DD.' },
+          time: { type: 'string', description: 'The start time exactly as check_availability returned it: HH:MM, 24-hour.' },
+          name: { type: 'string', description: "The caller's full name." },
+          email: { type: 'string', description: "The caller's email address, as confirmed with the caller. Leave it out when the caller gave none." },
+          phone: { type: 'string', description: 'A phone number for the appointment, only when the caller gave one other than the number they are calling from.' },
+          notes: { type: 'string', description: 'What the appointment is for, in a few words. Leave it out when the caller did not say.' },
+        },
+        required: ['date', 'time', 'name'],
+      },
+    },
+  ];
 }
 
 function clip(text: string, max: number): string {

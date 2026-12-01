@@ -207,6 +207,26 @@ export const callKnowledgeUse = z.object({
 });
 export type CallKnowledgeUse = z.infer<typeof callKnowledgeUse>;
 
+/** One appointment the agent tried to book on the call, as our records have it (ADR 0050). */
+export const callBookingAttempt = z.object({
+  id: z.string(),
+  status: z.enum(['pending', 'confirmed', 'failed', 'cancelled']),
+  starts_at: isoDateTime,
+  ends_at: isoDateTime,
+  timezone: z.string(),
+  caller_name: z.string(),
+  /** One of `bookingFailureReason`; null unless it failed. */
+  failure_reason: z.string().nullable(),
+});
+export type CallBookingAttempt = z.infer<typeof callBookingAttempt>;
+
+export const callBooking = z.object({
+  attempts: z.array(callBookingAttempt),
+  /** The agent said an appointment was booked and none was made. */
+  mismatch: z.boolean(),
+});
+export type CallBooking = z.infer<typeof callBooking>;
+
 /** GET /calls/:id — the D2 detail adds transcript and analysis. */
 export const callDetail = callSummary.extend({
   transcript_text: z.string().nullable(),
@@ -221,6 +241,8 @@ export const callDetail = callSummary.extend({
   transfer: callTransfer.nullable().default(null),
   /** D16. Null when the call never consulted what the agent knows. */
   knowledge: callKnowledgeUse.nullable().default(null),
+  /** ADR 0050. Null when nothing was booked or claimed on the call. From our records, never from what the agent said. */
+  booking: callBooking.nullable().default(null),
 });
 export type CallDetail = z.infer<typeof callDetail>;
 

@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { capturedFields, parseAnalysis, transcriptPlainText, transcriptTurns } from '@/src/dashboard/analysis';
+import { callBookingReason } from '@/src/dashboard/booking-view';
 import { callerLabel, otherPartyNumber } from '@/src/dashboard/caller';
 import { useServerCopy } from '@/src/i18n/server-copy';
 import { CallBackPanel } from '@/src/components/dashboard/call-back-panel';
@@ -171,6 +172,8 @@ function CallBody({ call }: { call: CallDetail }) {
       {call.transfer ? <TransferSection transfer={call.transfer} /> : null}
 
       {call.knowledge ? <KnowledgeSection knowledge={call.knowledge} agentId={call.agent_id} /> : null}
+
+      {call.booking ? <BookingSection booking={call.booking} /> : null}
 
       <Section title={t('details')}>
         <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
@@ -402,6 +405,42 @@ function HandledControls({ call, canEdit }: { call: CallDetail; canEdit: boolean
         ) : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * What the agent tried to book on the call, from our own records and never from what it
+ * said. `mismatch` is the after-call check: the agent said "booked" and nothing was (ADR 0050).
+ */
+function BookingSection({ booking }: { booking: NonNullable<CallDetail['booking']> }) {
+  const t = useTranslations('dashboard.calls.detail.booking');
+  const timeZone = useWorkspace().workspace?.timezone;
+  return (
+    <Section title={t('title')}>
+      {booking.mismatch ? <Alert variant="warning">{t('mismatch')}</Alert> : null}
+      {booking.attempts.length ? (
+        <>
+          <p className="text-sm text-muted-foreground">{t('body')}</p>
+          <ul className="divide-y divide-border rounded-lg border border-border text-sm">
+            {booking.attempts.map((attempt) => (
+              <li key={attempt.id} className="flex flex-col gap-1 px-3 py-2">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="min-w-0 truncate tabular-nums">{formatDateTime(attempt.starts_at, timeZone)}</span>
+                  <Badge className="shrink-0" variant={attempt.status === 'confirmed' ? 'default' : 'outline'}>
+                    {t(`statuses.${attempt.status}`)}
+                  </Badge>
+                </div>
+                <span className="text-muted-foreground" dir="auto">
+                  {attempt.caller_name}
+                </span>
+                {attempt.status === 'failed' ? <span className="text-muted-foreground">{t(`reasons.${callBookingReason(attempt.failure_reason)}`)}</span> : null}
+                {attempt.status === 'pending' ? <span className="text-warning-emphasis">{t('pendingNote')}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </Section>
   );
 }
 

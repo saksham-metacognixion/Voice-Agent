@@ -3,6 +3,7 @@ import { type Job, type JobsOptions, Queue } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import { bullConnection, bullPrefix } from './jobs.connection';
 import {
+  BOOKING_FOLLOW_UP_DELAY_MS,
   type ActivationJob,
   type InboundDecisionJob,
   JOBS,
@@ -15,6 +16,7 @@ import {
   type RecoverCallJob,
   type LiftSignInBlockJob,
   type CallKnowledgeJob,
+  type BookingFollowUpJob,
   type ForwardingTestJob,
   type RefreshNumberJob,
   SCHEDULED_JOBS,
@@ -359,6 +361,14 @@ export class JobQueues implements OnApplicationShutdown {
    */
   enqueueCallKnowledge(callId: string): Promise<EnqueueResult> {
     return this.add<CallKnowledgeJob>(QUEUES.calls, JOBS.callKnowledge, { callId }, { ...REPAIR_JOB_OPTIONS, delay: 5_000, jobId: `kb-${safeId(callId)}` }, 250);
+  }
+
+  /**
+   * ADR 0050: the after-call booking follow-up. Delayed past `PENDING_FRESH_MS`, so an attempt
+   * cut off during the call can be settled from the calendar; the id dedupes a replayed `call_ended`.
+   */
+  enqueueBookingFollowUp(callId: string): Promise<EnqueueResult> {
+    return this.add<BookingFollowUpJob>(QUEUES.calls, JOBS.bookingFollowUp, { callId }, { ...REPAIR_JOB_OPTIONS, delay: BOOKING_FOLLOW_UP_DELAY_MS, jobId: `bkf-${safeId(callId)}` }, 250);
   }
 
   /**

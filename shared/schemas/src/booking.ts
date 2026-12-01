@@ -11,7 +11,7 @@ import {
   minutesOf,
   shiftDate,
 } from './business-hours.js';
-import { isoDateTime } from './common.js';
+import { isoDateTime, paginationQuery } from './common.js';
 
 /*
  * Booking during a call (ADR 0052): what the business sets, and the one calculation of
@@ -338,4 +338,99 @@ export function slotProblem(settings: BookingSettings, timeZone: string, start: 
   if (start < range.start) return 'too_soon';
   if (start > range.end) return 'too_far';
   return null;
+}
+
+// ------------------------------------------------------------------ the agent's two tools (ADR 0050)
+
+export const BOOKING_TOOL_NAMES = ['check_availability', 'book_appointment'] as const;
+export type BookingToolName = (typeof BOOKING_TOOL_NAMES)[number];
+
+/** How long the voice platform waits for each tool. Set on the tool itself, never left to its default. */
+export const BOOKING_TOOL_TIMEOUT_MS: Record<BookingToolName, number> = { check_availability: 5_000, book_appointment: 8_000 };
+/** We answer this far ahead of the platform's timeout: past it the model is handed an error text of the platform's. */
+export const BOOKING_TOOL_MARGIN_MS = 1_500;
+/** The most times one availability answer carries; the agent offers two or three at a time. */
+export const BOOKING_TOOL_MAX_TIMES = 30;
+
+const toolDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).refine((date) => isRealDate(date) && date >= '2000-01-01' && date <= '2099-12-31', 'Not a date');
+/** A wall-clock time in the workspace zone, 24-hour. */
+const toolTime = z.string().trim().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+/** A model fills an optional argument it has nothing for with an empty string. */
+const blankAsAbsent = (value: unknown) => (typeof value === 'string' && value.trim() === '' ? undefined : (value ?? undefined));
+
+export const checkAvailabilityArgs = z.object({ date: toolDate });
+export type CheckAvailabilityArgs = z.infer<typeof checkAvailabilityArgs>;
+
+/** The date and time are the business's wall clock: a model converting zones is a model booking the wrong hour. */
+export const bookAppointmentArgs = z.object({
+  date: toolDate,
+  time: toolTime,
+  name: z.string().trim().min(1).max(120),
+  email: z.preprocess(blankAsAbsent, z.string().trim().toLowerCase().email().max(254).optional()),
+  phone: z.preprocess(blankAsAbsent, z.string().trim().max(32).optional()),
+  notes: z.preprocess(blankAsAbsent, z.string().trim().max(500).optional()),
+});
+export type BookAppointmentArgs = z.infer<typeof bookAppointmentArgs>;
+
+/**
+ * What the model is handed. It may repeat any of it to the caller, so no error text, id or provider name.
+ * `say` tells the model what to do next.
+ */
+export const checkAvailabilityAnswer = z.object({
+  status: z.enum(['ok', 'unavailable']),
+  date: z.string().optional(),
+  /** Free start times on that date, `HH:MM`, in the business's own time. */
+  times: z.array(z.string()),
+  /** True when the date has more free times than the answer carries. */
+  more: z.boolean().optional(),
+  say: z.string(),
+});
+export type CheckAvailabilityAnswer = z.infer<typeof checkAvailabilityAnswer>;
+
+export const bookAppointmentAnswer = z.object({
+  status: z.enum(['confirmed', 'not_confirmed']),
+  date: z.string().optional(),
+  time: z.string().optional(),
+  say: z.string(),
+});
+export type BookAppointmentAnswer = z.infer<typeof bookAppointmentAnswer>;
+
+/**
+ * GET /booking/appointments. `upcoming` is what is in the calendar or still being settled and
+ * has not ended, soonest first; `all` is every attempt, newest first, failures included.
+ */
+export const appointmentsQuery = paginationQuery.extend({ view: z.enum(['upcoming', 'all']).default('upcoming') });
+export type AppointmentsQuery = z.infer<typeof appointmentsQuery>;
+
+/** One booking attempt as the business reads it. From our records, never from what the agent said. */
+export const appointmentItem = z.object({
+  id: z.string(),
+  status: bookingStatus,
+  starts_at: isoDateTime,
+  ends_at: isoDateTime,
+  timezone: z.string(),
+  caller_name: z.string(),
+  caller_phone: z.string().nullable(),
+  caller_email: z.string().nullable(),
+  /** One of `bookingFailureReason`; null unless it failed. */
+  failure_reason: z.string().nullable(),
+  /** The call it was made on, when that call is in the workspace's call list. */
+  call_id: z.string().nullable(),
+  created_at: isoDateTime,
+});
+export type AppointmentItem = z.infer<typeof appointmentItem>;
+
+/** What still stops a workspace's agent from booking. The portal's switch and the draft PATCH read the same answer. */
+export type BookingReadiness = 'ready' | 'calendar_not_connected' | 'calendar_reconnect_required' | 'calendar_not_selected' | 'booking_not_configured';
+
+export function bookingReadiness(connection: { status: 'active' | 'needs_reconnect'; hasCalendar: boolean } | null, settingsSaved: boolean): BookingReadiness {
+  if (!connection) return 'calendar_not_connected';
+  if (connection.status === 'needs_reconnect') return 'calendar_reconnect_required';
+  if (!connection.hasCalendar) return 'calendar_not_selected';
+  return settingsSaved ? 'ready' : 'booking_not_configured';
+}
+
+/** `HH:MM` for minutes after local midnight. */
+export function wallTime(minutes: number): string {
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 }

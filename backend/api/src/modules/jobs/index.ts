@@ -22,6 +22,7 @@ export type {
   RecoverCallJob,
   LiftSignInBlockJob,
   CallKnowledgeJob,
+  BookingFollowUpJob,
   ForwardingTestJob,
   RefreshNumberJob,
   PromptingJob,

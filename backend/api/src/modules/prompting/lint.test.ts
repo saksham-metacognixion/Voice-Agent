@@ -115,6 +115,14 @@ describe('rules that warn but still publish', () => {
     expect(result.publishable).toBe(true);
   });
 
+  it('prompt_too_long counts the script alone, never the fixed platform rules nobody can shorten', () => {
+    const script = `${CLEAN_BODY}\n${'Answer politely. '.repeat(300)}`;
+    expect(script.length).toBeLessThan(6_000);
+    expect(applyGuardrails(script).length).toBeGreaterThan(6_000);
+    const result = lintPrompt({ prompt: applyGuardrails(script), greeting: GREETING, brief: brief(), primaryLanguage: 'en-US' });
+    expect(result.findings.map((f) => f.rule)).toEqual([]);
+  });
+
   it('greeting_too_long — over 25 words', () => {
     const wordy = `Thank you so very much indeed for calling the offices of Maple Dental today, ${'and '.repeat(20)}how may I help?`;
     const result = lintPrompt({ prompt: CLEAN_PROMPT, greeting: wordy, brief: brief(), primaryLanguage: 'en-US' });

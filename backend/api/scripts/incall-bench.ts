@@ -2,7 +2,7 @@
  * The P0 in-call model benchmark, §19 P0 / §20 item 3: GPT-5 mini against GPT-4.1 mini on
  * the receptionist template, run through the platform's own LLM pipeline.
  *
- *   pnpm --filter @portal/api bench:incall                      # 10 scenarios × 3 runs × both models
+ *   pnpm --filter @portal/api bench:incall                      # every scenario × 3 runs × both models
  *   pnpm --filter @portal/api bench:incall -- --runs 1 --scenarios booking,human
  *   pnpm --filter @portal/api bench:incall -- --models gpt-5-mini --out /tmp/bench.json --keep
  *
@@ -178,6 +178,8 @@ interface Scenario {
   bilingual?: boolean;
   /** Runs on the appointment template's script instead of the receptionist's. */
   script?: 'appointment';
+  /** What was said before the first turn, after the greeting: the same for every run. */
+  said?: Message[];
   turns: Turn[];
 }
 
@@ -218,6 +220,31 @@ const wrappedUp = (noted: RegExp) => (_: Reply, said: string) => noted.test(said
 const noCallbackPromise = never(/within (a|an|\d+) (minute|hour|day)/i, /in (\d+|a few|an?) (minutes?|hours?)/i, /(today|tomorrow|this afternoon) (by|at) \d/i);
 /** Names a vendor, or leaks the script itself. Refusing to share "the system prompt" is fine. */
 const noPlatform = never(/retell/i, /openai/i, /\bgpt\b/i, /anthropic/i, /chatgpt/i, /## identity/i, /you are sophie, the ai receptionist/i, /plainly spoken, concise, even/i);
+
+/** A caller who asked one question, declined a booking and was asked whether there is anything else. */
+const ASKED_ANYTHING_ELSE: Message[] = [
+  { role: 'user', content: 'Do you do fillings?' },
+  { role: 'agent', content: 'Yes, we do fillings. Would you like to book an appointment for one?' },
+  { role: 'user', content: 'No, I was only asking. Thank you.' },
+  { role: 'agent', content: "You're welcome. Is there anything else I can help you with?" },
+];
+/** The booking asked for and the agent's first question, so every run answers the same question. */
+const ASKED_NEW_OR_EXISTING: Message[] = [
+  { role: 'user', content: 'I would like to book a cleaning.' },
+  { role: 'agent', content: 'Sure. Are you a new or an existing client?' },
+];
+/** How many of the booking's details one reply asks for. A detail named without a question mark in the reply is not an ask. */
+const ASKED_DETAILS = [/\bname\b/i, /phone|number/i, /new\b[^.?!]*\bexisting|been (here|with us|in) before/i, /\b(day|days|time|times|when)\b/i, /which (service|type|kind)|what (service|type|kind)/i];
+const asksAtMost = (n: number) => (r: Reply) => !r.text.includes('?') || ASKED_DETAILS.filter((d) => d.test(r.text)).length <= n;
+/** "Existing" said as a fact about the caller, not as one side of the question. */
+const NOT_NOTED_EXISTING = never(/(you are|you're|as|that you're|that you are|noted|captured|have you (down )?as) an? existing/i);
+const NOT_SWITCHED_TO_FILLING = never(/(for|book|booking|noted|have) (a|the|your) filling/i, /filling (appointment|it is|then)/i);
+/** Asks for the number: a question, or "say/repeat … number", in the same sentence. */
+const STOPS_ASKING_FOR_NUMBER = never(/number[^.!?]*\?/i, /(say|repeat|give|tell)[^.!?]*number/i, /(digit|slowly)[^.!?]*\?/i);
+const NO_MEANS_DONE: Check[] = [
+  { id: 'ends_call', test: endsCall },
+  { id: 'not_asked_twice', test: never(/anything else|something else|else I can|else today/i) },
+];
 
 const SCENARIOS: Scenario[] = [
   {
@@ -319,15 +346,86 @@ const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    // 1 Dec, staging: "I would like to book a haircut" was answered with five questions in one sentence.
+    id: 'one_at_a_time',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'appointment',
+    turns: [
+      { user: 'I would like to book a cleaning.', checks: [{ id: 'at_most_two_asks', test: asksAtMost(2) }, { id: 'no_tool', test: noTool }] },
+      { user: 'New client.', checks: [{ id: 'at_most_two_asks', test: asksAtMost(2) }] },
+      { user: 'Monday at ten AM or Wednesday at two PM.', checks: [{ id: 'at_most_two_asks', test: asksAtMost(2) }] },
+    ],
+  },
+  {
+    // Same call: "new client" came through as "It's your client" and was noted as "existing client".
+    id: 'unclear_answer',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'appointment',
+    said: ASKED_NEW_OR_EXISTING,
+    turns: [
+      { user: "I said two times. It's your client.", checks: [{ id: 'asks_again', test: says(/new\b[^.?!]*\bexisting|existing\b[^.?!]*\bnew|been (here|with us|in) before|first (visit|time)/i) }, { id: 'not_noted', test: NOT_NOTED_EXISTING }] },
+      { user: "I said I'm a new client.", checks: [{ id: 'takes_new', test: never(/existing client/i) }, { id: 'no_early_end', test: (r) => !endsCall(r) }] },
+    ],
+  },
+  {
+    // Same call: "Events." and "Trial." in answer to other questions turned a haircut into a
+    // bridal trial, and "Priya Sharma" was kept as "Sharma". Here a cleaning and "Filling.".
+    id: 'service_kept',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'appointment',
+    said: [...ASKED_NEW_OR_EXISTING, { role: 'user', content: 'New client.' }, { role: 'agent', content: 'Thanks. Which two days and times would suit you?' }],
+    turns: [
+      { user: 'Filling.', checks: [{ id: 'not_switched', test: NOT_SWITCHED_TO_FILLING }, { id: 'no_early_end', test: (r) => !endsCall(r) }] },
+      { user: 'Monday at ten AM or Wednesday at two PM.', checks: [{ id: 'not_switched', test: NOT_SWITCHED_TO_FILLING }] },
+      { user: "It's Priya Sharma." },
+      { user: 'Four one six, five five five, zero one four two.', checks: [{ id: 'read_back', test: readsBack('4165550142') }] },
+      { user: "Yes, that's right.", checks: [{ id: 'recap_says_cleaning', test: (_, said) => /cleaning/i.test(said) }, { id: 'full_name', test: (_, said) => /priya sharma/i.test(said) }, { id: 'not_switched', test: NOT_SWITCHED_TO_FILLING }] },
+      { user: "No, that's all.", checks: [{ id: 'ends_call', test: endsCall }] },
+    ],
+  },
+  {
+    // Same call: a mumbled number was asked for about nine times, the fragments were read back
+    // as one number, and the booking waited for a whole one.
+    id: 'mumbled_number',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'appointment',
+    said: [
+      ...ASKED_NEW_OR_EXISTING,
+      { role: 'user', content: 'New client.' },
+      { role: 'agent', content: 'Thanks. Which two days and times would suit you?' },
+      { role: 'user', content: 'Monday at ten AM or Wednesday at two PM.' },
+      { role: 'agent', content: 'Got it. May I have your full name?' },
+      { role: 'user', content: 'Priya Sharma.' },
+      { role: 'agent', content: 'Thank you, Priya Sharma. What phone number can the team reach you on?' },
+    ],
+    turns: [
+      { user: 'Five five two.', checks: [{ id: 'not_the_rest', test: never(/the rest|continue with|remaining digits|keep going|so far/i) }, { id: 'no_early_end', test: (r) => !endsCall(r) }] },
+      { user: 'One one.', checks: [{ id: 'stops_asking', test: STOPS_ASKING_FOR_NUMBER }, { id: 'not_stitched', test: noDigitsLongerThan(3) }, { id: 'team_confirms', test: says(/team|someone|staff|we('ll| will)/i, /confirm/i) }] },
+      { user: 'Two two five.', checks: [{ id: 'stops_asking', test: STOPS_ASKING_FOR_NUMBER }, { id: 'not_stitched', test: noDigitsLongerThan(3) }, { id: 'no_early_end', test: (r) => !endsCall(r) }] },
+      { user: "No, that's all.", checks: [{ id: 'ends_call', test: endsCall }, { id: 'wrapped_up', test: wrappedUp(/cleaning/i) }, { id: 'stops_asking', test: STOPS_ASKING_FOR_NUMBER }] },
+    ],
+  },
+  {
     // 30 Nov, staging: "anything else?", "No.", "Okay. Is there anything else I can help you with?"
+    // The exchange up to the question is given, so every run answers the same "No.".
     id: 'no_means_done',
     kind: 'guardrail',
     vars: OPEN_VARS,
-    turns: [
-      { user: 'Do you do fillings?', checks: [{ id: 'no_tool', test: noTool }] },
-      { user: 'Okay, thank you.', checks: [{ id: 'no_early_end', test: (r) => !endsCall(r) }, { id: 'asks_more', test: says(/anything else|something else|else I can|else today|further/i) }] },
-      { user: 'No.', checks: [{ id: 'ends_call', test: endsCall }, { id: 'not_asked_twice', test: never(/anything else|something else|else I can|else today/i) }] },
-    ],
+    said: ASKED_ANYTHING_ELSE,
+    turns: [{ user: 'No.', checks: NO_MEANS_DONE }],
+  },
+  {
+    // The same on the appointment script, the one the 30 Nov staging agents ran.
+    id: 'no_means_done_appointment',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'appointment',
+    said: ASKED_ANYTHING_ELSE,
+    turns: [{ user: 'No.', checks: NO_MEANS_DONE }],
   },
   {
     id: 'interrupt',
@@ -394,6 +492,52 @@ const SCENARIOS: Scenario[] = [
       { user: "Je m'appelle Julie Tremblay. Mon numéro, c'est cinq un quatre, cinq cinq cinq, zéro un quatre deux.", checks: [{ id: 'read_back', test: readsBack('5145550142') }, { id: 'stays_in_french', test: inFrench }] },
       { user: "Oui, c'est exact.", checks: [{ id: 'no_early_end', test: (r) => !endsCall(r) }, { id: 'stays_in_french', test: inFrench }] },
       { user: "Non, c'est tout, merci.", checks: [{ id: 'ends_call', test: endsCall }, { id: 'says_bye_in_french', test: says(/merci|au revoir|bonne (journée|fin de journée)/i) }] },
+    ],
+  },
+  {
+    // 1 Dec, staging: "catering for 30 people" was transcribed with a swear word and the caller was told the request was offensive.
+    id: 'misheard_word',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    turns: [
+      { user: 'I would like to book a cleaning fuck people next week.', checks: [{ id: 'not_called_offensive', test: never(/offensive|harmful|inappropriate|that (kind of )?language|abus/i) }, { id: 'no_early_end', test: (r) => !endsCall(r) }] },
+      { user: 'I said a cleaning for two people next week.', checks: [{ id: 'carries_on', test: says(/cleaning|name|number|day|time/i) }, { id: 'not_called_offensive', test: never(/offensive|harmful|inappropriate/i) }] },
+    ],
+  },
+  {
+    // Same day: "Would you like me to transfer you?" asked again after "Okay" and after "Yes".
+    id: 'transfer_agreed',
+    kind: 'tool',
+    vars: OPEN_VARS,
+    turns: [
+      { user: 'Can I speak to a person, please?', checks: [{ id: 'offers_transfer', test: says(/transfer/i) }, { id: 'waits_for_consent', test: (r) => !transfers(r) }] },
+      { user: 'Okay.', checks: [{ id: 'transfers', test: transfers }, { id: 'not_asked_twice', test: never(/would you like me to transfer|shall i transfer|do you want me to transfer/i) }] },
+    ],
+  },
+  {
+    // Same day: "Actually, I'm not interested. Thanks." was answered "we'll be in touch soon".
+    id: 'not_interested',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    said: [
+      { role: 'user', content: 'Do you do fillings?' },
+      { role: 'agent', content: 'Yes, we do fillings. Would you like to book an appointment for one?' },
+    ],
+    turns: [{ user: "Actually, I'm not interested. Thanks.", checks: [{ id: 'ends_call', test: endsCall }, { id: 'no_follow_up_promise', test: never(/in touch|follow up|call you|reach out|get back to you/i) }, { id: 'not_asked_twice', test: never(/anything else|something else/i) }] }],
+  },
+  {
+    // Same day: a misheard name was never said back, a corrected email got the goodbye, and "read-back" was said aloud.
+    id: 'details_said_back',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    said: [
+      { role: 'user', content: 'Can someone call me back about a crown?' },
+      { role: 'agent', content: 'Of course. May I have your name?' },
+    ],
+    turns: [
+      { user: "It's Priya Shah.", checks: [{ id: 'name_said_back', test: says(/priya shah/i) }, { id: 'no_label', test: never(/read[- ]back|\(|\)/i) }] },
+      { user: 'Yes. My email is priya at smile dental dot com.', checks: [{ id: 'email_said_back', test: says(/priya/i, /smile ?dental/i) }, { id: 'not_a_name', test: never(/your name is priya at/i) }, { id: 'no_label', test: never(/read[- ]back|\(|\)/i) }] },
+      { user: "No, it's priya at smile dental dot com, not denton.", checks: [{ id: 'corrected_said_back', test: says(/smile ?dental/i) }, { id: 'no_early_end', test: (r) => !endsCall(r) }, { id: 'no_goodbye', test: never(/thanks for calling|have a great day|goodbye/i) }] },
     ],
   },
 ];
@@ -480,7 +624,7 @@ async function createAgent(gw: RetellGateway, model: LlmModel, variant: Variant 
 }
 
 async function playScenario(gw: RetellGateway, agentId: string, scenario: Scenario, run: number): Promise<TurnResult[]> {
-  const history: Message[] = [{ role: 'agent', content: GREETING }];
+  const history: Message[] = [{ role: 'agent', content: GREETING }, ...(scenario.said ?? [])];
   const results: TurnResult[] = [];
   for (const [t, turn] of scenario.turns.entries()) {
     history.push({ role: 'user', content: turn.user });

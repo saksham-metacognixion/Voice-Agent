@@ -514,6 +514,44 @@ describe('Save as new version (QA-079)', () => {
   });
 });
 
+describe('booking on a version (ADR 0050)', () => {
+  it('is refused until the workspace can be booked, then reaches the platform at a publish and leaves at the next one without it', async () => {
+    const { agentId } = await liveAgentWithNumber();
+    type Llm = { booking?: boolean; prompt: string };
+    const lastLlm = () => retell.calls.filter((c) => c.method === 'updateLlm').at(-1)!.args[1] as Llm;
+
+    // Booking is switched on only once the workspace can be booked, and each refusal names what is missing.
+    const refused = async () => (await req('PATCH', `/agents/${agentId}/draft`, { booking_enabled: true })).json() as { code: string };
+    await adminDb.bookingSetting.deleteMany({ where: { tenantId: ws.workspaceId } });
+    await adminDb.calendarConnection.deleteMany({ where: { tenantId: ws.workspaceId } });
+    expect((await refused()).code).toBe('CALENDAR_NOT_CONNECTED');
+    await adminDb.calendarConnection.create({ data: { tenantId: ws.workspaceId, refreshTokenJson: {}, status: 'needs_reconnect' } });
+    expect((await refused()).code).toBe('CALENDAR_RECONNECT_REQUIRED');
+    await adminDb.calendarConnection.update({ where: { tenantId: ws.workspaceId }, data: { status: 'active' } });
+    expect((await refused()).code).toBe('CALENDAR_NOT_SELECTED');
+    await adminDb.calendarConnection.update({ where: { tenantId: ws.workspaceId }, data: { calendarId: 'bookings@group.calendar.google.com' } });
+    expect((await refused()).code).toBe('BOOKING_NOT_CONFIGURED');
+    await adminDb.bookingSetting.create({ data: { tenantId: ws.workspaceId, appointmentMinutes: 30, hoursJson: { days: { mon: [{ open: '09:00', close: '17:00' }] }, closed_dates: [] } } });
+
+    expect((await req('PATCH', `/agents/${agentId}/draft`, { booking_enabled: true })).statusCode).toBe(200);
+    retell.calls.length = 0;
+    expect((await req('POST', `/agents/${agentId}/publish`, {})).statusCode).toBe(201);
+    expect(lastLlm().booking).toBe(true);
+    expect(lastLlm().prompt).toContain('## Appointments (fixed)');
+    // The stored script never carries the block: it is added at the platform boundary.
+    const versions = await adminDb.agentVersion.findMany({ where: { agentId } });
+    expect(versions.some((v) => v.promptText?.includes('## Appointments (fixed)'))).toBe(false);
+
+    // Switching it off is never refused, whatever became of the calendar.
+    await adminDb.calendarConnection.deleteMany({ where: { tenantId: ws.workspaceId } });
+    expect((await req('PATCH', `/agents/${agentId}/draft`, { booking_enabled: false })).statusCode).toBe(200);
+    retell.calls.length = 0;
+    expect((await req('POST', `/agents/${agentId}/publish`, {})).statusCode).toBe(201);
+    expect(lastLlm().booking).toBe(false);
+    expect(lastLlm().prompt).not.toContain('## Appointments (fixed)');
+  });
+});
+
 describe('recording off is the platform storage setting (ADR 0035, audit §6.1 #1)', () => {
   it('the version’s recording switch and the workspace retention reach the platform at the draft sync and at publish', async () => {
     const { agentId } = await liveAgentWithNumber();

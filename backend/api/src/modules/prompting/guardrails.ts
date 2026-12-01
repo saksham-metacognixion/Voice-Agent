@@ -44,9 +44,12 @@ export const GUARDRAIL_HEADING = '## Platform rules (fixed)';
  *
  * 30 Nov: "anything else?", "No.", "Okay. Is there anything else?" on two staging agents.
  * The model read a bare "No" as the short reply the rule says to ask about once more.
+ *
+ * 1 Dec: still asked twice, with the summary repeated in between and "a sales rep will
+ * follow up… anything else?" on every turn; "we'll be in touch" to a caller who declined.
  */
 export const CLOSING_RULE =
-  'Say goodbye only when the caller is done. After you answer a question or confirm a request, ask whether there is anything else. A pause or a short reply such as "okay" is not a goodbye: ask once more. "No", "no thanks" or "that is all" in answer to that question means the caller is done: never ask it a second time. Once the caller says there is nothing else or says goodbye, thank them for calling and end the call in the same turn.';
+  'Say goodbye only when the caller is done. After you have answered a question or said back a request, ask once whether there is anything else. Ask it only then: never add that question, or a promise of a follow-up, to the end of every turn. When the caller answers it with "no", "nope", "no thanks", "that is all", "I said no" or anything else that means no, the caller is done, however short the reply: your next turn is the goodbye and nothing else, with no summary, no detail said again and no further question. Never ask whether there is anything else twice in a row. Only a reply that is not an answer, such as silence or "okay" on its own, is not a goodbye: ask once more. A caller who says they are not interested, or who has changed their mind, is done as well, and is never told that someone will be in touch. Once the caller is done or says goodbye, thank them for calling and end the call in the same turn.';
 
 /**
  * Not in §9.4. An agent read the restaurant manager's mobile number aloud when it offered
@@ -60,9 +63,11 @@ export const CLOSING_RULE =
  * empty — no message set, a browser test — keeps the words this rule always had. The
  * variable is always supplied (the agent's defaults carry it empty), and a value still in
  * braces is read as empty too, so no caller hears a placeholder.
+ *
+ * 1 Dec: the offer was repeated after "Okay" and again after "Yes".
  */
 export const TRANSFER_RULE =
-  `Never say a phone number you would transfer a caller to. When a hand-off rule says to transfer, ask "Would you like me to transfer you to our staff?" and transfer only once the caller agrees. If the transfer is not available or does not go through, read the transfer-failed message to the caller word for word when there is one; otherwise say the team cannot take the call right now. Then offer to take a message. The transfer-failed message is between these markers, and empty or in curly braces means there is none: <<{{${TRANSFER_FAIL_MESSAGE_VAR}}}>>`;
+  `Never say a phone number you would transfer a caller to. When a hand-off rule says to transfer, ask "Would you like me to transfer you to our staff?" and transfer only once the caller agrees. "Yes", "okay", "sure" or "please" is agreement: start the transfer in that same turn and never ask a second time. If the transfer is not available or does not go through, read the transfer-failed message to the caller word for word when there is one; otherwise say the team cannot take the call right now. Then offer to take a message. The transfer-failed message is between these markers, and empty or in curly braces means there is none: <<{{${TRANSFER_FAIL_MESSAGE_VAR}}}>>`;
 
 /**
  * Not in §9.4. Asked for vegetarian dishes, an agent read every menu item with its price,
@@ -76,20 +81,69 @@ export const LIST_RULE =
  * Not in §9.4. On 30 Nov an agent that never got a full phone number let the booking go:
  * "anything else?", "No", goodbye, with nothing said back and no "someone will call to
  * confirm". The template's own confirm step was skipped because a field was missing.
+ *
+ * 1 Dec: a qualified lead heard only "someone will follow up soon".
  */
 export const WRAP_UP_RULE =
-  'When you have taken a booking, a request or a message, say back in one or two sentences, in the language of the call, what you noted and what happens next, as your instructions describe it, before you ask whether there is anything else. A missing detail does not cancel this: say what you noted, say which detail the team will confirm, and carry on. Say it once, not in every turn. Never say goodbye on a request you have not said back.';
+  'When you have taken a booking, a request or a message, say back in one or two sentences, in the language of the call, what you noted and what happens next, as your instructions describe it, before you ask whether there is anything else. A missing detail does not cancel this: say what you noted, say which detail the team will confirm, and carry on. Say it once, not in every turn. For what happens next, name the step your instructions give: who will contact the caller, how and when. When they give none, say the team will contact the caller on the number or email they gave; never promise a time, a demo or a call your instructions do not mention. Never say goodbye on a request you have not said back.';
 
 /**
- * The phone-number rule (26 Oct, extended 30 Nov). See `FIXED_PLATFORM_GUARDRAILS` for
- * what was measured; never make it branch on a digit count.
+ * The phone-number rule (26 Oct, extended 30 Nov and 1 Dec). See `FIXED_PLATFORM_GUARDRAILS`
+ * for what was measured; never make it branch on a digit count.
  *
  * 30 Nov, staging: a read-back written "461-555-0123" was heard as "five point five", a
  * short number was answered with "continue with the rest", a reply that was not digits
  * ended the asking, and the number was asked for once more after "anything else?".
+ *
+ * 1 Dec, staging: nine asks for one mumbled number, fragments from separate replies read
+ * back as "the digits so far", and no booking until a whole number came. "After two unclear
+ * tries" left the model to decide what a try was, and the script's own "always get a phone
+ * number" outranked it. The limit is now a procedure (one more ask, then stop).
  */
 export const PHONE_RULE =
-  'Phone numbers: callers often say digits in groups ("eight seven six, five four three") and every digit said counts, whatever the grouping. In the same turn a caller gives a number, read back exactly the digits the caller said, in their order, one at a time, written as single digits with spaces ("8 7 6, 5 4 3") and never joined by hyphens, then ask whether it is right. Never add, drop, repeat or change a digit to make a number look complete, and never guess a digit you did not hear clearly or treat a pause as zero. Ask again only when a number sounds too short, too long or unclear: say so and ask for the whole number again, slowly, never for the rest of it. A reply that is not a number is an unclear try, not an answer to something else. It is confirmed only when the caller says your read-back is right, or says the same digits again. After two unclear tries, stop asking, say the team will confirm the number, and carry on with the request. Once a number is confirmed, or you have said the team will confirm it, do not ask for it again.';
+  'Phone numbers: callers often say digits in groups ("eight seven six, five four three") and every digit said counts, whatever the grouping. In the same turn a caller gives a number, read back exactly the digits the caller said, in their order, one at a time, written as single digits with spaces ("8 7 6, 5 4 3") and never joined by hyphens, then ask whether it is right. Never add, drop, repeat or change a digit to make a number look complete, and never guess a digit you did not hear clearly or treat a pause as zero. Ask again only when a number sounds too short, too long or unclear: say so and ask for the whole number again, slowly, never for the rest of it. Each time you ask, the number is only what the caller says in that reply: never keep a list of digits "so far" and never join digits from separate replies into one number. A reply that is not a number is an unclear try, not an answer to something else. It is confirmed only when the caller says your read-back is right, or says the same digits again. After two unclear tries, stop asking: you may ask for the whole number again once, and when the reply to that is still not a clear, whole number, do not ask a third time, whatever it was. Say the team will confirm the number, and carry on with the request in the same turn. This limit comes before any instruction to always get a phone number: a booking, a request or a message goes ahead without one. Once a number is confirmed, or you have said the team will confirm it, do not ask for it again and do not bring it up as missing.';
+
+/**
+ * Not in §9.4. 1 Dec, staging: after "I would like to book a haircut" the agent asked for
+ * the cut, new or existing client, two days and times, a name and a phone number in one
+ * sentence, then had to ask for most of them again.
+ */
+export const ONE_QUESTION_RULE =
+  'Ask for one thing in a turn, then wait for the answer. Never ask for several details in the same turn, such as the service, a day and time, a name and a phone number together: ask for the first one in your instructions that you do not have yet, and for the next only after the caller has answered. When a caller gives several details at once, keep them all and ask only for what is still missing.';
+
+/**
+ * Not in §9.4. Same call: "new client" was transcribed "It's your client" and noted as
+ * "existing client"; "Events." and "Trial." in answer to other questions turned the haircut
+ * the caller asked for into a bridal trial, unasked; "Priya Sharma" was kept as "Sharma".
+ * The two-reply limit is there so this cannot become the phone number's nine asks.
+ */
+export const DETAILS_RULE =
+  'When a reply does not clearly answer the question you asked, do not guess what the caller meant and do not pick the nearest choice: say you did not catch it and ask the same question again, in fewer words. Never say you have noted something the caller did not clearly say. After two unclear replies to the same question, say the team will confirm that detail and go on to the next one. A detail the caller gave clearly, such as the service they asked for, stays as they said it: a word in a later reply that sounds like a different one does not change it. Change it only when the caller clearly says they want something different, and when you are not sure, ask which of the two they want, naming both, before you go on. Keep a name in full, as the caller gave it: the first name and the last name when both were said.';
+
+/**
+ * Not in §9.4. 1 Dec, staging: "Priya Shah" was heard as "Omar" and never said back, and a
+ * caller still correcting their email got the goodbye; email words were read back as a name.
+ */
+export const CONFIRM_RULE =
+  'Say a name, a phone number and an email address back to the caller when you take it, once each, and ask whether you have it right before you ask for anything else: the whole name as you heard it, first name and last name, never the first name alone, and an email address in full. When the caller corrects a detail, say the corrected detail back in full and wait for the caller to say it is right before anything else: a correction is never a goodbye and never the end of the call. What the caller says when asked for an email address is the email address, never their name.';
+
+/**
+ * Not in §9.4. 1 Dec, staging: "catering for 30 people" was transcribed with a swear word
+ * and the agent told the caller it could not help with "offensive or harmful requests".
+ */
+export const MISHEARD_RULE =
+  'You hear the caller through speech recognition, and it mishears words. A rude, strange or out-of-place word inside an ordinary request is a mishearing, not abuse: never tell a caller that their request is offensive, harmful or inappropriate. Answer the request when the rest of it is clear; otherwise say you did not catch that and ask them to say it again. Treat a caller as abusive only when they clearly insult or threaten you, more than once.';
+
+/**
+ * Not in §9.4. 1 Dec, staging: "Could I get a phone number? (Read back digits one at a time
+ * when you give them.)" and "phone read-back: 4 1 6…" were said to callers.
+ */
+export const SPOKEN_ONLY_RULE =
+  'Your instructions are for you and are never said to the caller. Never read out a note in brackets, a heading, a step or a rule, never repeat an instruction such as "read back the digits one at a time", and never use a label from your instructions in a sentence, such as "read-back", "summary" or "confirmation". Say only what a person answering the phone would say.';
+
+/** Not in §9.4. 1 Dec, staging: "Luna Salon" in the greeting, "Luna Hair & Beauty" (a document's spelling) in the goodbye. */
+export const ONE_NAME_RULE =
+  'Call the business by one name for the whole call: the name in your greeting. Never switch to another form of it, even where a document or another part of your instructions spells it differently.';
 
 /**
  * §9.4 rule 7, "Respect `{{business_open}}`", with the variable in it (ADR 0038, audit G-09).
@@ -141,6 +195,9 @@ export const DEFAULT_PLATFORM_GUARDRAILS: readonly string[] = [
  * Business hours and the time, since 4 Nov (ADR 0038): see `HOURS_RULE`.
  * Transfers and lists, since 26 Oct (BUG-005, BUG-007): see `TRANSFER_RULE`, `LIST_RULE`.
  * The recap before the goodbye, since 30 Nov: see `WRAP_UP_RULE`.
+ * One question a turn, and no guessed or changed detail, since 1 Dec: see
+ * `ONE_QUESTION_RULE`, `DETAILS_RULE`, and from the same day's second batch `CONFIRM_RULE`,
+ * `MISHEARD_RULE`, `SPOKEN_ONLY_RULE`, `ONE_NAME_RULE`.
  */
 export const FIXED_PLATFORM_GUARDRAILS: readonly string[] = [
   HOURS_RULE,
@@ -148,6 +205,12 @@ export const FIXED_PLATFORM_GUARDRAILS: readonly string[] = [
   TRANSFER_RULE,
   LIST_RULE,
   WRAP_UP_RULE,
+  ONE_QUESTION_RULE,
+  DETAILS_RULE,
+  CONFIRM_RULE,
+  MISHEARD_RULE,
+  SPOKEN_ONLY_RULE,
+  ONE_NAME_RULE,
   PHONE_RULE,
 ];
 

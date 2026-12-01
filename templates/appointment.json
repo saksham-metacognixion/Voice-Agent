@@ -67,7 +67,8 @@
     "Ask which service the appointment is for",
     "Ask whether they are a new or existing client",
     "Collect two preferred days and times",
-    "Collect name and phone number",
+    "Ask for the caller's full name",
+    "Ask for a phone number to call back on",
     "Confirm the details and explain that a person will call to confirm the slot",
     "Ask whether there is anything else the caller needs, and carry on if there is",
     "Only once the caller says there is nothing else, thank them for calling and end the call"
@@ -76,7 +77,7 @@
     {
       "name": "service",
       "type": "text",
-      "description": "The service the appointment is for."
+      "description": "The service the caller asked for, as the caller named it."
     },
     {
       "name": "preferred_slots",
@@ -112,5 +113,5 @@
     "plumbing": "We are a residential plumbing company covering the West Island. Drain cleaning, burst pipes, water heaters and bathroom renovations. We run a 24-hour emergency line.",
     "legal": "We are a two-lawyer family law practice downtown. Divorce, custody and mediation. First consultation is thirty minutes and is paid."
   },
-  "version": 2
+  "version": 3
 }

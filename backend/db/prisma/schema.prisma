@@ -941,6 +941,8 @@ model Call {
   flaggedAt           DateTime?      @map("flagged_at")
   flaggedBy           String?        @map("flagged_by") @db.Uuid
   flagNote            String?        @map("flag_note")
+  /// ADR 0050: the agent said "booked" or "confirmed" on a call with no confirmed booking (`BookingFollowUpService`).
+  bookingMismatchAt   DateTime?      @map("booking_mismatch_at")
   /// P2 (D16) transfer leg, billed apart from the agent leg at `pricing.rates.transferred_leg_per_min`.
   /// `started` → `bridged` → `ended`, or `cancelled` (never bridged, never billed).
   transferStatus         String?   @map("transfer_status")

@@ -2161,6 +2161,23 @@
           "website": "Une page du site web",
           "removed": "Une source supprimée depuis"
         },
+        "booking": {
+          "title": "Rendez-vous",
+          "body": "Ce que votre agent a tenté de réserver pendant cet appel, d’après nos dossiers.",
+          "mismatch": "Votre agent a dit à l’appelant qu’un rendez-vous était réservé, mais aucun n’a été pris. Écoutez l’appel et communiquez avec l’appelant.",
+          "statuses": {
+            "pending": "Pas encore connu",
+            "confirmed": "Réservé",
+            "failed": "Non réservé",
+            "cancelled": "Retiré du calendrier"
+          },
+          "reasons": {
+            "slot_taken": "Cette plage n’était plus libre.",
+            "not_set_up": "Les rendez-vous n’étaient pas configurés au moment de l’appel.",
+            "not_confirmed": "Le calendrier ne l’a pas confirmé."
+          },
+          "pendingNote": "Nous n’avons pas pu vérifier si ce rendez-vous a atteint votre calendrier. Vérifiez cette plage dans votre calendrier."
+        },
         "callback": {
           "title": "Rappeler",
           "body": "Votre agent rappelle le <num>{number}</num> à partir du <num>{from}</num>.",
@@ -2573,7 +2590,17 @@
         "denoiseHint": "Un filtrage plus poussé qui retire aussi les voix en arrière-plan, pour les appelants dans un commerce, en voiture ou dans la rue.",
         "pii": "Retirer les renseignements sensibles",
         "piiHint": "Après chaque appel, les numéros de carte et de compte bancaire, les numéros d’identité et de compte, les mots de passe, les NIP et les dates de naissance sont retirés de la transcription et de l’enregistrement. Les noms et les numéros de téléphone sont conservés.",
-        "voicemail": "La détection de la boîte vocale s’applique aux rappels que vous faites. Réglez-la dans <link>Paramètres → Appels sortants</link>."
+        "voicemail": "La détection de la boîte vocale s’applique aux rappels que vous faites. Réglez-la dans <link>Paramètres → Appels sortants</link>.",
+        "booking": "Rendez-vous",
+        "bookingHint": "Ce réglage s’applique au brouillon et est mis en service à la prochaine publication.",
+        "bookingSwitch": "Prendre des rendez-vous pendant les appels",
+        "bookingSwitchHint": "Votre agent propose les plages libres de votre agenda et en réserve une pendant que l’appelant est en ligne.",
+        "bookingNeeds": {
+          "calendar_not_connected": "Connectez d’abord un agenda dans <link>Paramètres → Agenda</link>.",
+          "calendar_reconnect_required": "Votre agenda doit être connecté de nouveau dans <link>Paramètres → Agenda</link>.",
+          "calendar_not_selected": "Choisissez d’abord un agenda pour les rendez-vous dans <link>Paramètres → Agenda</link>.",
+          "booking_not_configured": "Enregistrez d’abord vos paramètres de rendez-vous dans <link>Paramètres → Agenda</link>."
+        }
       },
       "website": {
         "title": "Bouton pour site web",
@@ -3526,7 +3553,7 @@
         }
       },
       "calendar": {
-        "notBookingYet": "Votre agent ne prend pas encore de rendez-vous. Connectez votre agenda et enregistrez vos paramètres de rendez-vous maintenant : tout sera prêt quand la prise de rendez-vous sera activée.",
+        "bookingSwitchNotice": "Un agent prend des rendez-vous une fois la prise de rendez-vous activée pour lui. Activez-la dans les paramètres de l’agent, puis publiez.",
         "title": "Google Agenda",
         "body": "L’agenda dans lequel votre agent prendra les rendez-vous. Connectez le compte Google de votre entreprise, puis choisissez un de ses agendas.",
         "unavailable": "La connexion d’un agenda n’est pas encore offerte.",
@@ -3640,6 +3667,26 @@
           "noneTitle": "{n, plural, one {Rien n’est libre le prochain jour} other {Rien n’est libre dans les # prochains jours}}",
           "noneBody": "Votre agenda est plein pendant vos heures de rendez-vous, ou les délais le plus tôt et le plus loin ne laissent aucune place. Modifiez les paramètres ci-dessus ou libérez du temps dans votre agenda."
         }
+      },
+      "appointments": {
+        "title": "Rendez-vous",
+        "body": "Ce que vos agents ont réservé pendant les appels, d’après nos dossiers.",
+        "view": "Afficher",
+        "views": {
+          "upcoming": "À venir",
+          "all": "Toutes les tentatives"
+        },
+        "columns": {
+          "when": "Quand",
+          "caller": "Appelant",
+          "status": "Statut",
+          "call": "Appel"
+        },
+        "openCall": "Ouvrir l’appel",
+        "noCall": "Aucun appel au dossier",
+        "emptyUpcoming": "Aucun rendez-vous à venir. Un rendez-vous s’affiche ici quand un agent le réserve pendant un appel.",
+        "emptyAll": "Aucun agent n’a encore tenté de prendre un rendez-vous.",
+        "label": "Rendez-vous"
       }
     },
     "help": {

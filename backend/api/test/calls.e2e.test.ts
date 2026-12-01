@@ -981,6 +981,8 @@ describe('the webhook sweeper (§13.11)', () => {
     // A job that is merely pending is left alone: dedup is still the point of the id.
     const pending = `pending-${randomUUID().slice(0, 8)}`;
     expect(await queues.add(QUEUES.calls, 'no-such-job', {}, { jobId: pending, attempts: 1, delay: 60_000 }, 2_000, true)).toBe('queued');
+    // `add()` tells its own job from an earlier one by the millisecond it was made in.
+    await new Promise((resolve) => setTimeout(resolve, 2));
     expect(await queues.add(QUEUES.calls, 'no-such-job', {}, { jobId: pending, attempts: 1, delay: 60_000 }, 2_000, true)).toBe('exists');
     await (await queue.getJob(pending))?.remove();
   });

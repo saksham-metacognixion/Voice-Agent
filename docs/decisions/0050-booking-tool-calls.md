@@ -171,3 +171,202 @@ estimate, as before.
   is what closes that gap, so it is not optional for v1.
 - The agent's sentence is still the model's. Findings 12 and 17 are one run each; the post-call
   check stays in scope.
+
+## Built, 1 Dec 2026
+
+ClickUp "Connect availability and booking actions to the voice agent". Decisions 1 to 9 as written,
+with these particulars.
+
+- **The switch** is `agentSettings.booking_enabled` (default off), set through
+  `PATCH /agents/:id/draft` and carried by the version like the voice. It reaches the platform as
+  `LlmSpec.booking`, at the draft sync and at a publish, so a live agent gains or loses booking at
+  its next publish. No plan gate. The portal toggle is the "Portal screens" subtask.
+- **Two routes, not one** (decision 2 said one): `POST /webhooks/retell/tools/check_availability`
+  and `/book_appointment`, `BookingToolsController` in the `booking` module. The path names the
+  tool, so a tool can only reach its own handler.
+- **The tools** are `bookingTools()` in the gateway: `timeout_ms` 5 s and 8 s
+  (`BOOKING_TOOL_TIMEOUT_MS` in `@portal/schemas`), `max_retry` 1 and 0. The route's own deadline
+  is `BOOKING_TOOL_MARGIN_MS` (1.5 s) short of each, passed to `BookingService.book()` as
+  `answerBy`.
+- **Arguments are the business's wall clock**: `date` (`YYYY-MM-DD`) and `time` (`HH:MM`), turned
+  into an instant by `zonedInstant` in the workspace zone. The model never converts a zone.
+  `email` is optional (no email, no invitation); the phone defaults to the call's own
+  `caller_number` variable.
+- **Answers**: `checkAvailabilityAnswer` (`ok` / `unavailable`, up to 30 `times`) and
+  `bookAppointmentAnswer` (`confirmed` / `not_confirmed`), each with a `say` sentence that tells
+  the model what to do next. `alternatives` (decision 7) is not sent: after `slot_taken` the model
+  is told to check availability again, which costs no second calendar request inside the deadline.
+- **The rules** are `bookingBlock()` (`modules/prompting/booking-rules.ts`), a `## Appointments
+  (fixed)` block appended by `runtimePrompt` before the platform rules, never stored.
+- **The workspace** is the call's `metadata.tenant_id`, else the agent whose `retell_agent_id` the
+  request names. A request with neither is answered `not_confirmed`.
+
+Left for later subtasks:
+
+- The tools are sent whenever the version has booking on, whether or not a calendar is connected
+  and settings are saved. Not set up, both tools answer "cannot be booked on this call" and the
+  agent offers to take a message. Refusing the switch until booking is set up belongs with the
+  portal toggle.
+- The generated script is not told booking exists; the fixed block says its steps replace a
+  "take a message" step for appointment requests. Whether the generation turn should know is a
+  question for the first real calls.
+- `spike:tools` still serves its own stand-in routes with the spike's argument names. Pointing
+  it at the real routes (decision 10) is in "Testing, test calls and documentation".
+- ~~No real call has been placed against these routes yet.~~ Done the same day, see "Checked against the platform" below.
+
+Checked: `test/d25-booking.e2e.test.ts` (55, 8 of them the tool routes: free times, a booking with
+the caller's number and an invitation, the platform's retry and the model asking again, a taken
+time, no tool call id, unreadable arguments, the agent fallback, not set up, calendar down, a bad
+signature), `test/agent-settings.e2e.test.ts` (the switch at two publishes),
+`retell.booking-tools.test.ts`, `booking-rules.test.ts`, `shared/schemas/src/booking.test.ts`.
+
+## Built, 1 Dec 2026: after the call
+
+ClickUp "Confirmation handling and failure follow-up emails". The parent's open decision 4 was
+answered by Saksham on 1 Dec, in two steps. First: the business only (owners and admins).
+Later the same day: **the caller is written to as well when a booking was not confirmed and they
+gave an address**, and a confirmed booking stays the calendar's own invitation, with no second
+message of ours. Email only, no SMS (decision 5, as recommended).
+
+- **One job per ended call**: `booking-follow-up` on the `calls` queue (`bkf-<call_id>`), queued
+  by `call_ended` and delayed 150 s, past the two minutes an attempt may still be on its way to
+  the calendar. `BookingFollowUpService.run` skips a call with no booking attempt whose agent
+  version did not have booking on.
+- **It settles first**: `BookingService.settleCall` asks the calendar about each attempt of the
+  call still `pending`, under the booking lock. Found = `confirmed` (reported as booked late);
+  not found and old enough = `failed` / `abandoned`; no answer = left `pending`. This is the sweep
+  ADR 0052 left open, for attempts made on a call.
+- **What is followed up** (`followUpOf`, pure): an attempt that failed and was not made good by a
+  booking confirmed later on the same call; a booking found in the calendar after the caller was
+  told "not confirmed" (decision 6); an attempt the calendar could not answer for. One line per
+  time, however often the agent asked.
+- **One email per call and recipient** through the notifications outbox (`kind =
+  booking_follow_up`, `dedupe_key = booking_follow_up:<call_id>:<user id>`), so a replayed
+  `call_ended` or a second run sends nothing. One per call rather than per booking: two failed
+  attempts on one call are one message. English, like the other operational emails.
+- **The caller's email** (`callerFollowUpEmail`, `kind = booking_follow_up_caller`, `dedupe_key =
+  booking_follow_up_caller:<call_id>`): one per call, to the address on the newest attempt that
+  was not booked or could not be checked. It says the appointment asked for is not confirmed yet
+  and that the business will be in touch, with no reason. Written in the main language of the
+  agent version that took the call (French, Arabic, else English). Nothing is sent for a booking
+  found in the calendar late (the invitation already went), for a call with no address, or for
+  the agent's false claim alone. **The address was taken by voice and is not verified**: a
+  misheard one reaches a stranger or bounces.
+- **The check on the agent's words**: `claimsBooking` reads the agent's turns for "booked" or
+  "confirmed" (English, French, Arabic) said as a fact; a negation, a condition or a future in
+  the few words before it is no claim. A claim on a call with no `confirmed` and no `pending`
+  booking sets `calls.booking_mismatch_at` (once) and is named in the email. It is a text match
+  and can miss a claim or flag a harmless sentence; it is not billing.
+- **The dashboard reads our records**: `callDetail.booking = {attempts, mismatch}`, null when
+  nothing was booked or claimed. The D2 call drawer shows it as "Appointments".
+
+Not done here: a bookings list screen, a sweep for `pending` rows of calls whose `call_ended`
+never arrived (`call-recovery` stores the missing event, which queues this job), and the caller's
+name, number and email kept in the `notifications` row's body, which the §17 purge does not cover.
+
+Checked: `test/d25-booking.e2e.test.ts` (62, 7 of them the follow-up), `booking-follow-up.test.ts`
+(29), `frontend/web/src/dashboard/booking-view.test.ts` (15), the three message catalogues. The
+call drawer section has not been looked at in a browser.
+
+## Checked against the platform, 1 Dec 2026
+
+`pnpm --filter @portal/api verify:booking-tools` (`backend/api/scripts/booking-tools-verify.ts`,
+dev only): an agent built from the production pieces (`bookingTools()` through
+`RetellGateway.createLlm`, `runtimePrompt` with `bookingBlock()`, the Standard stack's model
+gpt-4.1-mini) talking to the running local API through a tunnel, on the dev workspace's real
+Google calendar. Everything it created was removed afterwards.
+
+- **Text chat** (three caller turns): `check_availability` for the date asked returned the day's
+  seven free times; the agent offered three of them as "9:00 AM, 10:10 AM, and 11:20 AM"; it
+  read the day, time and name back and waited for a yes; `book_appointment` returned
+  `confirmed`; one `confirmed` row at the agreed time, the event in the calendar, and the word
+  "confirmed" only after the result. Platform cost 2 cents.
+- **One voice web call** (`--voice`, joined by headless Chrome with a muted microphone, the
+  agent told to book on its own first turn): 27 s, `agent_hangup`, both tools called, one
+  `confirmed` row and its event, "confirmed" said after the result. Platform cost 4.8 cents.
+- The bill has no line for a tool request: voice engine, voice, model, and a 1.1 cent
+  `tell-1-text-testing` line.
+
+Not checked: a person speaking (the email read-back, a caller changing their mind), an agent
+with booking off on the real platform, a phone line, Arabic or French, and the Premium stack.
+The voice agent is created directly, without our webhook URL, so the call wrote no `calls` row
+and the after-call follow-up did not run on it.
+
+## The switch in the portal, 1 Dec 2026
+
+The first part of ClickUp "Portal screens for booking in English, Arabic and French".
+
+- **D3 Settings has an "Appointments" card** with one switch, "Book appointments during calls".
+  It writes `booking_enabled` on the draft with the tab's Save, and the card says it goes live
+  at the next publish, like the settings above it.
+- **Switching it on needs a workspace that can be booked.** `bookingReadiness()` in
+  `@portal/schemas` names the first thing missing (no calendar connected, a reconnect needed, no
+  calendar chosen, settings not saved). The portal shows that as a line with a link to Settings →
+  Calendar and keeps the switch off; `PATCH /agents/:id/draft` with `booking_enabled: true`
+  answers the matching `409` (`CALENDAR_NOT_CONNECTED`, `CALENDAR_RECONNECT_REQUIRED`,
+  `CALENDAR_NOT_SELECTED`, `BOOKING_NOT_CONFIGURED`). This replaces "left for later" above.
+- **Switching it off is never refused**, so a workspace that disconnected its calendar can still
+  clear it. A calendar disconnected after a publish is still answered by the tools themselves.
+
+Checked: `test/agent-settings.e2e.test.ts` (each refusal, then on, then off with the calendar
+gone), `shared/schemas/src/booking.test.ts` (`bookingReadiness`), the three message catalogues,
+and the card in a browser on the dev workspace (desktop width, light theme, a workspace that is
+ready). Not looked at: the "not set up" line, dark theme, Arabic, French and phone width.
+
+## Review fixes, 1 Dec 2026
+
+Nine findings from a review of the tools and the follow-up, before any of it was deployed.
+
+- **The worker imports `CalendarModule` and `BookingModule`.** Only the API did, so
+  `booking-follow-up` had no handler where jobs run and every ended call would have left a
+  failed job. `test/worker-module.e2e.test.ts` now resolves the handler from the worker's graph.
+- **One tool call id, one time.** The id is read from the transcript, and two
+  `book_appointment` invocations made in one turn are both in it. `toolCallFacts` takes the
+  newest invocation made with the request's own arguments, else the newest. An id that already
+  belongs to a row at another time is keyed with the time (`keyedByTime`), so the second
+  request is its own attempt and its retry finds its own row. "Confirmed" carries the time the
+  row holds.
+- **"Booked late" is read from the rows** (`lateBookings`): confirmed and settled after the
+  call ended, or settled by this run. A second run of the job, or a row another caller's
+  booking settled inside the 150 s, still produces the email.
+- **`settleCall` asks the calendar before it takes the lock**, about every row at once, and
+  holds the lock for the writes. A live caller waits 4 s for that lock at most.
+- **`claimsBooking` is narrower.** No claim: "already booked", "fully booked", "we're booked",
+  "that time is booked" with no appointment named, a confirmed detail ("confirmed your email
+  address"), and French without its accent ("je confirme votre numéro"). `to` alone no longer
+  cancels a claim ("your appointment to see Dr. Lee is confirmed"). Still a heuristic, and
+  still unmeasured against real transcripts.
+- **A test call is settled and flagged, and nobody is emailed** (`outcome: test_call`).
+- **The caller's number is kept only when it is a number**; a withheld caller ID arrives as a word.
+- **`NAME_FIELD_RULE` is not appended to `first_name` / `last_name`**, which hold one part.
+
+Checked: `test/d25-booking.e2e.test.ts` (66), the worker-module test, the unit tests of
+`booking-follow-up`, `retell.booking-tools` and `agent-retell`. Not checked: any of it against
+the voice platform or Google themselves (`verify:booking-tools` was not rerun), and whether the
+platform really sends two invocations of one turn in one transcript: that part is from reading
+the envelope, not from a recorded request.
+
+## The appointments list, 1 Dec 2026
+
+The second part of ClickUp "Portal screens for booking in English, Arabic and French".
+
+- **`GET /booking/appointments?view=upcoming|all`** (any member, a §16 page, `appointmentItem`).
+  `upcoming` is what is `confirmed` or still `pending` and has not ended, soonest first; `all` is
+  every attempt, newest first, with a failure's reason. `call_id` is answered only when the
+  workspace has that call on record, so the link never opens a call that is not there.
+- **Settings → Calendar has an "Appointments" card** under the booking settings, the same
+  `DataTable` (table from `sm`, cards below) and pager as the audit log. It is there rather than
+  under Calls because everything about booking is already on that tab; that placement was
+  Claude's choice and can move.
+- The tab's notice no longer says the agent "does not book appointments yet": it says booking is
+  switched on per agent, in the agent's Settings (`bookingSwitchNotice`).
+
+Not done: opening an appointment's own page, cancelling or moving one from the portal (v1 is new
+bookings only), and a filter by agent or date.
+
+Checked: `test/d25-booking.e2e.test.ts` (68, 2 of them the list: order, the reason, the call
+link, paging, ended appointments left out, workspaces apart). The card was looked at in a browser
+with no appointments (the empty state). **A list with rows in it has not been looked at**, nor
+Arabic, French, dark theme or phone width. On 1 Dec the portal's vitest could not start on this
+dev box (a stray `node_modules` in the parent folder); the three catalogues were compared by a
+script for the 34 keys added that day.

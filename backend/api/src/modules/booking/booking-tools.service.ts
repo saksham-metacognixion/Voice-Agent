@@ -1,0 +1,183 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { adminDb } from '@portal/db';
+import {
+  BOOKING_TOOL_MARGIN_MS,
+  BOOKING_TOOL_MAX_TIMES,
+  BOOKING_TOOL_TIMEOUT_MS,
+  type BookAppointmentAnswer,
+  type BookingFailureReason,
+  type CheckAvailabilityAnswer,
+  bookAppointmentArgs,
+  bookingDetails,
+  checkAvailabilityArgs,
+  localClock,
+  normaliseCallerId,
+  wallTime,
+  zonedInstant,
+} from '@portal/schemas';
+import { AppError } from '../../common/errors/app-error';
+import { TimeoutError, withTimeout } from '../../common/timeout';
+import type { ToolCallFacts } from '../retell';
+import { AvailabilityService } from './availability.service';
+import { BookingSettingsService } from './booking-settings.service';
+import { BookingService } from './booking.service';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** How long past its own deadline a booking may run before the route answers for it. */
+const BOOK_OVERRUN_MS = 300;
+
+// Instructions to the model, which speaks in its own words. No provider, error or id:
+// it may repeat any part of an answer to the caller (ADR 0050, finding 12).
+const NOT_SET_UP = 'Appointments cannot be booked on this call. Say so, and offer to take a message so the team can call back.';
+const NOT_CONFIRMED = 'The appointment is not confirmed. Tell the caller it is not confirmed yet and that the team will follow up to confirm it. Do not try again unless the caller asks.';
+const CANNOT_CHECK = 'The calendar could not be read just now. Say you cannot see the free times at the moment, and offer to take a message so the team can call back.';
+
+const SAY: Record<BookingFailureReason, string> = {
+  slot_taken: 'That time has just been taken. Tell the caller, check availability again and offer another time.',
+  not_a_slot: 'That is not a time that can be booked. Check availability for the date and offer one of the times it returns.',
+  too_soon: 'That time is too soon to book. Check availability and offer a later time.',
+  too_far: 'That date is too far ahead to book. Offer an earlier date.',
+  booking_not_configured: NOT_SET_UP,
+  calendar_not_connected: NOT_SET_UP,
+  calendar_reconnect_required: NOT_SET_UP,
+  calendar_not_selected: NOT_SET_UP,
+  calendar_unavailable: NOT_CONFIRMED,
+  calendar_rejected: NOT_CONFIRMED,
+  busy: NOT_CONFIRMED,
+  abandoned: NOT_CONFIRMED,
+};
+
+const SET_UP_CODES = new Set(['BOOKING_NOT_CONFIGURED', 'CALENDAR_NOT_CONNECTED', 'CALENDAR_RECONNECT_REQUIRED', 'CALENDAR_NOT_SELECTED', 'WORKSPACE_TIMEZONE_INVALID', 'NOT_CONFIGURED']);
+
+const unavailable = (say: string, date?: string): CheckAvailabilityAnswer => ({ status: 'unavailable', ...(date ? { date } : {}), times: [], say });
+const notConfirmed = (say: string): BookAppointmentAnswer => ({ status: 'not_confirmed', say });
+
+interface Origin {
+  workspaceId: string;
+  agentId: string | null;
+}
+
+/**
+ * ADR 0050: the agent's two tools. Nothing throws to the route, and each answers
+ * `BOOKING_TOOL_MARGIN_MS` ahead of the platform's timeout, past which the model is handed an error text.
+ */
+@Injectable()
+export class BookingToolsService {
+  private readonly log = new Logger(BookingToolsService.name);
+
+  constructor(
+    private readonly settings: BookingSettingsService,
+    private readonly availability: AvailabilityService,
+    private readonly bookings: BookingService,
+  ) {}
+
+  async checkAvailability(facts: ToolCallFacts, receivedAt: number): Promise<CheckAvailabilityAnswer> {
+    const answerBy = receivedAt + BOOKING_TOOL_TIMEOUT_MS.check_availability - BOOKING_TOOL_MARGIN_MS;
+    const args = checkAvailabilityArgs.safeParse(facts.args);
+    if (!args.success) return unavailable('That was not a date. Ask the caller which day they would like, then check again with the date as YYYY-MM-DD.');
+    const { date } = args.data;
+    try {
+      const origin = await this.origin(facts);
+      if (!origin) return unavailable(NOT_SET_UP, date);
+      const left = Math.max(1, answerBy - Date.now());
+      const free = await withTimeout(left, () => this.availability.onDate(origin.workspaceId, date, new Date(), left));
+      if (free.minutes.length === 0) return { status: 'ok', date, times: [], say: 'There are no free times on that date. Say so and offer to check another date.' };
+      const times = free.minutes.slice(0, BOOKING_TOOL_MAX_TIMES).map(wallTime);
+      return {
+        status: 'ok',
+        date,
+        times,
+        ...(free.minutes.length > times.length ? { more: true } : {}),
+        say: 'These are the free start times on that date, in the business\'s own time. Offer two or three that fit what the caller asked for.',
+      };
+    } catch (error) {
+      if (error instanceof AppError && SET_UP_CODES.has(error.code)) return unavailable(NOT_SET_UP, date);
+      this.log.warn(`check_availability ${facts.callId ?? 'no call id'}: ${describe(error)}`);
+      return unavailable(CANNOT_CHECK, date);
+    }
+  }
+
+  async book(facts: ToolCallFacts, receivedAt: number): Promise<BookAppointmentAnswer> {
+    const answerBy = receivedAt + BOOKING_TOOL_TIMEOUT_MS.book_appointment - BOOKING_TOOL_MARGIN_MS;
+    const args = bookAppointmentArgs.safeParse(facts.args);
+    if (!args.success) return notConfirmed(argsProblem(args.error.issues[0]?.path[0]));
+    // Without the tool call id a retry could not be told from a second booking, so nothing is booked.
+    if (!facts.toolCallId) {
+      this.log.error(`book_appointment ${facts.callId ?? 'no call id'}: no tool call id in the request; refused`);
+      return notConfirmed(NOT_CONFIRMED);
+    }
+    const { date, time, name, email, notes } = args.data;
+    try {
+      const origin = await this.origin(facts);
+      if (!origin) return notConfirmed(NOT_SET_UP);
+      const context = await this.settings.context(origin.workspaceId);
+      if (!context.timezoneValid || !context.settings) return notConfirmed(NOT_SET_UP);
+      const start = zonedInstant(date, Number(time.slice(0, 2)) * 60 + Number(time.slice(3)), context.timezone);
+      if (start === null) return notConfirmed(SAY.not_a_slot);
+      const phone = args.data.phone ?? callerNumber(facts);
+      const details = bookingDetails.safeParse({ start: new Date(start).toISOString(), name, ...(email ? { email } : {}), ...(phone ? { phone } : {}), ...(notes ? { notes } : {}) });
+      if (!details.success) return notConfirmed(argsProblem(details.error.issues[0]?.path[0]));
+
+      const outcome = await withTimeout(Math.max(1, answerBy - Date.now()) + BOOK_OVERRUN_MS, () =>
+        this.bookings.book({
+          workspaceId: origin.workspaceId,
+          details: details.data,
+          answerBy,
+          toolCallId: facts.toolCallId!,
+          callId: facts.callId,
+          agentId: origin.agentId,
+          source: facts.metadata.test === true ? 'test' : 'call',
+        }),
+      );
+      if (outcome.status === 'not_confirmed') return notConfirmed(SAY[outcome.reason]);
+      // The time the booking holds, which is what the caller is told: never the request's own words.
+      const booked = localClock(outcome.start, context.timezone);
+      return {
+        status: 'confirmed',
+        date: booked?.date ?? date,
+        time: booked ? wallTime(booked.minutes) : time,
+        say: email ? 'The appointment is confirmed. Tell the caller, and that an invitation is on its way to their email address.' : 'The appointment is confirmed. Tell the caller.',
+      };
+    } catch (error) {
+      // A booking still running past the deadline finishes on its own, and its row says how (decision 6).
+      if (!(error instanceof TimeoutError)) this.log.error(`book_appointment ${facts.callId ?? 'no call id'}: ${describe(error)}`);
+      return notConfirmed(NOT_CONFIRMED);
+    }
+  }
+
+  /** Whose call this is: the metadata we minted it with, else the platform agent (a fail-open call has no metadata, ADR 0011 §2). */
+  private async origin(facts: ToolCallFacts): Promise<Origin | null> {
+    const tenantId = facts.metadata.tenant_id;
+    const agentId = facts.metadata.agent_id;
+    if (typeof tenantId === 'string' && UUID_RE.test(tenantId)) {
+      return { workspaceId: tenantId, agentId: typeof agentId === 'string' && UUID_RE.test(agentId) ? agentId : null };
+    }
+    if (!facts.platformAgentId) return null;
+    const agent = await adminDb.agent.findFirst({ where: { retellAgentId: facts.platformAgentId, deletedAt: null }, select: { id: true, tenantId: true } });
+    return agent ? { workspaceId: agent.tenantId, agentId: agent.id } : null;
+  }
+}
+
+const CALLER_ID = /^\+\d{7,15}$/;
+
+/**
+ * The number the caller is on, from the call's own variables (`callVariables()`); empty on a
+ * browser call. A withheld caller ID arrives as a word ("anonymous"), which is no number to call back.
+ */
+function callerNumber(facts: ToolCallFacts): string | undefined {
+  const value = facts.variables.caller_number;
+  if (typeof value !== 'string' || /[a-z]/i.test(value)) return undefined;
+  const number = normaliseCallerId(value);
+  return CALLER_ID.test(number) ? number : undefined;
+}
+
+function argsProblem(field: unknown): string {
+  if (field === 'email') return 'The email address is not a complete address. Ask the caller to spell it again, read it back, then book again. If they have none, book without an email.';
+  if (field === 'name') return 'The name is missing. Ask the caller for their name, then book again.';
+  return 'The date or the time is missing or not in the right form. Check availability for the date, then book one of the times it returns.';
+}
+
+/** An error for a log line: its class and message, never a request body. */
+function describe(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 300) : 'unknown error';
+}

@@ -13,6 +13,7 @@ import * as React from 'react';
 import { track } from '@/src/analytics/posthog';
 import { ConfirmDialog } from '@/src/components/dashboard/confirm-dialog';
 import { LoadError } from '@/src/components/dashboard/query-states';
+import { AppointmentsCard } from '@/src/components/dashboard/settings/appointments-card';
 import { BookingSettingsCard } from '@/src/components/dashboard/settings/booking-settings';
 import {
   GOOGLE_ACCOUNT_CONNECTIONS_URL, calendarReturn, calendarTabState, initialCalendarChoice, sortCalendars,
@@ -50,8 +51,8 @@ export function CalendarTab() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Booking itself is the next piece of work: say so rather than imply the agent books today. */}
-      <Alert variant="neutral">{t('notBookingYet')}</Alert>
+      {/* Connecting a calendar books nothing by itself: the switch is on each agent (ADR 0050). */}
+      <Alert variant="neutral">{t('bookingSwitchNotice')}</Alert>
       <Card>
         <CardHeader className="flex-row flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
@@ -70,6 +71,7 @@ export function CalendarTab() {
         </CardContent>
       </Card>
       <BookingSettingsCard calendar={data} />
+      <AppointmentsCard />
     </div>
   );
 }
