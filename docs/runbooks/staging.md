@@ -213,7 +213,7 @@ OWNER=$(aws secretsmanager get-secret-value --region ca-central-1 \
   | jq -r '"postgresql://\(.username):\(.password|@uri)@localhost:55432/portal?sslmode=require"')
 
 DIRECT_DATABASE_URL="$OWNER" pnpm db:deploy
-DIRECT_DATABASE_URL="$OWNER" pnpm db:seed
+APP_ENV=staging DIRECT_DATABASE_URL="$OWNER" pnpm db:seed   # APP_ENV: the repo .env says dev, and dev seeds the stand-in staff user
 
 DB_PUBLIC_HOST=<DbEndpoint> infra/scripts/db-env-roles.sh staging "$OWNER" ~/voice-agent.staging.env
 ```
