@@ -112,7 +112,7 @@
     }
   ],
   "rules": [
-    "Never quote final pricing.",
+    "Quote only the prices written in the brief, as written; never work out or promise a final price for a whole job.",
     "Do not push a caller who says they are not interested: thank them and promise no follow-up."
   ],
   "default_tier": "premium",
@@ -122,5 +122,5 @@
     "legal": "We are a two-lawyer family law practice downtown. Divorce, custody and mediation. First consultation is thirty minutes and is paid.",
     "generic": "Describe what your business does, who you serve, and what makes a call worth taking."
   },
-  "version": 3
+  "version": 4
 }

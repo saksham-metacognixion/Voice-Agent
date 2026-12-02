@@ -647,3 +647,37 @@ not been run against the real model. The scenarios `misheard_word`, `transfer_ag
 `not_interested` and `details_said_back` are there for it. Live agents take the fixed rules at
 their next sync or publish; the script-side changes need a regenerate.
 
+
+## Addendum, 2 Dec 2026 (two cards)
+
+- **Invented claims** (14yhyvneemq). Asked whether the product works with a clinic's booking
+  system and how patient data is kept, an agent whose brief said nothing on either described
+  integrations, a data store and who can read it. §9.4's "never invent" bullet names prices,
+  availability, policies and names only, and SA6 may reword it. `KNOWN_FACTS_RULE` is a fixed
+  rule: answer only from the instructions, the documents and the knowledge search; anything
+  else (another product or system, data storage, access, security, privacy, contracts, legal
+  terms) is "I do not have that information", with the question taken for the team.
+  `spokenLinesSection()` tells the generator to write no such fact either.
+- **Prices dropped** (14yhyvneeyz). The Pricing field's help text promises the agent will quote
+  what is typed there, and the `no_prices` preset already says "unless they are in the brief",
+  but the lead template's rule "Never quote final pricing." had no such exception and the model
+  wrote "pricing depends on your needs" instead. The rule now reads "Quote only the prices
+  written in the brief, as written; never work out or promise a final price for a whole job"
+  (`lead_qual` v4), and `pricingSection()` in the generation turn says the brief's prices go
+  into the script whatever a no-prices rule says.
+
+Not measured against a model. The pricing fix needs a regenerate and `pnpm db:seed` (template
+v4); the fixed rule reaches live agents at their next sync or publish.
+
+Measured the same day, on purpose cheaply (about 7¢): one real generation of a Lead
+Qualification script (claude-sonnet-5) with prices in the brief, a document-style business
+name in `about_business` and no next step. The first run showed the closing line "Thanks for
+calling …, we'll be in touch soon": every caller hears `closing`, one who declined too, so
+`closingSection()` now says it promises nothing. The rerun passed every check: both prices
+written as given ("quote only: check-up and cleaning from $150, emergency visit $95 plus
+treatment"), the workspace's name alone, "the front desk will contact them on the details
+they gave", "Thanks for calling Bright Smile Dental, take care.", and "say you don't have that
+information" for anything not covered. `bench:incall` scenario `unknown_facts` (gpt-4.1-mini,
+one run, two turns): 4/4, "I don't have that information, but I can take a message … for the
+team to answer" to both questions. Captured fields (`SAID_FIELD_RULE`) remain unmeasured: that
+needs a real call and the platform's analysis.

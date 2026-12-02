@@ -23,6 +23,7 @@ import {
   identitySection,
   knowledgeSection,
   normaliseAnalysisFields,
+  pricingSection,
   transferSection,
 } from './prompt-builder';
 
@@ -269,6 +270,35 @@ describe('spokenLinesSection (1 Dec, staging)', () => {
     const closing = closingSection().join(' ');
     expect(closing).toMatch(/"No", "no thanks", "that's everything" or "bye" in answer to that question is clear, however short/);
     expect(closing).not.toMatch(/"okay" or "no" whose meaning is unclear/);
+  });
+
+  it('the closing line promises nothing, because a caller who declined hears it too', () => {
+    expect(closingSection().join(' ')).toMatch(/Every caller hears it, one who was not interested too, so it thanks them and promises nothing: no "we'll be in touch"/);
+  });
+});
+
+describe('facts and prices in the generation turn (2 Dec, staging)', () => {
+  it('writes no feature, integration or data practice the brief does not give', () => {
+    expect(spokenLinesSection().join(' ')).toMatch(/Write no fact that the brief, the documents or the knowledge do not give: no feature, integration, security, privacy or data practice/);
+  });
+
+  it('keeps the brief\'s prices in the script whatever a no-prices rule says', () => {
+    const section = pricingSection({ pricing: 'Check-up and cleaning from $150.' }).join(' ');
+    expect(section).toMatch(/is what the business allows the agent to quote\. Write it into the script as written/);
+    expect(section).toMatch(/never drop or soften the brief's own prices because of it/);
+    const prompt = buildUserPrompt({ ...CONTEXT, brief: { ...BRIEF, pricing: 'Check-up and cleaning from $150.' } });
+    expect(prompt).toContain('# Prices');
+  });
+
+  it('says nothing about prices when the brief gives none', () => {
+    expect(pricingSection({ pricing: '   ' })).toEqual([]);
+    expect(buildUserPrompt({ ...CONTEXT, brief: { ...BRIEF, pricing: undefined } })).not.toContain('# Prices');
+  });
+
+  it('the lead template no longer forbids the brief\'s prices', () => {
+    const lead = agentTemplate.parse(JSON.parse(readFileSync(join(templatesDir()!, 'lead_qual.json'), 'utf8')));
+    expect(lead.rules).not.toContain('Never quote final pricing.');
+    expect(lead.rules.join(' ')).toMatch(/Quote only the prices written in the brief/);
   });
 });
 

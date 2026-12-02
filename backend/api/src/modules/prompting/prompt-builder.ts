@@ -137,6 +137,7 @@ export function buildUserPrompt(context: GenerationContext): string {
     '',
     ...callVariablesSection(),
     ...withGap(transferSection(brief)),
+    ...withGap(pricingSection(brief)),
   ];
 
   if (template) {
@@ -235,7 +236,8 @@ export function closingSection(): string[] {
     '"confirm the details back, then ask whether there is anything else", never "before ending". Write',
     'the "## Ending" section as that condition, the line, and the hang-up — "Only once the caller says',
     'they need nothing else or says goodbye, say: … and end the call." — never the bare line. The',
-    '`closing` you return is that goodbye line alone.',
+    '`closing` you return is that goodbye line alone. Every caller hears it, one who was not interested',
+    'too, so it thanks them and promises nothing: no "we\'ll be in touch", no follow-up, no call back.',
   ];
 }
 
@@ -255,6 +257,27 @@ export function spokenLinesSection(): string[] {
     'when. If the brief gives none, write that the team will contact the caller on the details they gave,',
     'and add a warning asking the customer to say what the next step is. A caller who is not interested',
     'is thanked and promised nothing.',
+    // 2 Dec: an agent with nothing on integrations or data in its brief claimed both.
+    'Write no fact that the brief, the documents or the knowledge do not give: no feature, integration,',
+    'security, privacy or data practice, not even a usual one. Write that a question about something the',
+    'brief does not cover is taken for the team to answer.',
+  ];
+}
+
+/**
+ * The brief's Pricing field is what the business lets the agent quote (its W2 help text
+ * says so). 2 Dec: the lead template's "Never quote final pricing." made the model drop
+ * "Check-up and cleaning from $150" and write "pricing depends on your needs" instead.
+ */
+export function pricingSection(brief: Pick<Brief, 'pricing'>): string[] {
+  const pricing = brief.pricing?.trim();
+  if (!pricing) return [];
+  return [
+    '# Prices',
+    'The brief\'s `pricing` is what the business allows the agent to quote. Write it into the script as',
+    'written, with the condition to say it when a caller asks. A rule here or in the template against',
+    'quoting prices means prices the brief does not give, and a final price for a whole job: never drop',
+    'or soften the brief\'s own prices because of it.',
   ];
 }
 

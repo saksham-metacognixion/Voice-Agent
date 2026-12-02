@@ -146,6 +146,15 @@ export const ONE_NAME_RULE =
   'Call the business by one name for the whole call: the name in your greeting. Never switch to another form of it, even where a document or another part of your instructions spells it differently.';
 
 /**
+ * Not in §9.4, whose "never invent" bullet names prices, availability, policies and names
+ * only, and is SA6's to reword. 1 Dec, staging: asked about a booking system and patient
+ * data, an agent whose brief said nothing on either claimed integrations, a data store and
+ * who can read it, from general knowledge.
+ */
+export const KNOWN_FACTS_RULE =
+  'Answer only from your instructions, the business documents and what your knowledge search finds. When the caller asks about something they do not cover, such as whether the business works with another product or system, how data is stored, protected or shared, who can see it, security, privacy, contracts or legal terms, never answer from general knowledge and never describe a feature, integration, practice or promise that is not written there, not even as usual or likely: say you do not have that information, and offer to take the question so the team can answer it.';
+
+/**
  * §9.4 rule 7, "Respect `{{business_open}}`", with the variable in it (ADR 0038, audit G-09).
  * ADR 0035 computes `{{business_open}}`, `{{next_open_time}}` and `{{current_time}}` per call
  * on every channel, but the platform substitutes a variable only where `{{…}}` is written,
@@ -198,9 +207,11 @@ export const DEFAULT_PLATFORM_GUARDRAILS: readonly string[] = [
  * One question a turn, and no guessed or changed detail, since 1 Dec: see
  * `ONE_QUESTION_RULE`, `DETAILS_RULE`, and from the same day's second batch `CONFIRM_RULE`,
  * `MISHEARD_RULE`, `SPOKEN_ONLY_RULE`, `ONE_NAME_RULE`.
+ * No claim the instructions do not make, since 2 Dec: see `KNOWN_FACTS_RULE`.
  */
 export const FIXED_PLATFORM_GUARDRAILS: readonly string[] = [
   HOURS_RULE,
+  KNOWN_FACTS_RULE,
   CLOSING_RULE,
   TRANSFER_RULE,
   LIST_RULE,

@@ -6,6 +6,7 @@ import {
   FIXED_PLATFORM_GUARDRAILS,
   guardrailLines,
   hasGuardrails,
+  KNOWN_FACTS_RULE,
   MISHEARD_RULE,
   ONE_NAME_RULE,
   ONE_QUESTION_RULE,
@@ -145,5 +146,21 @@ describe('the 1 Dec rules on what the agent says', () => {
     for (const rule of RULES) expect(prompt.split(`- ${rule}`)).toHaveLength(2);
     expect(applyGuardrails(prompt, 'Never claim to be human.')).toBe(prompt);
     expect(RULES.join('')).not.toMatch(/[{}]/);
+  });
+});
+
+describe('the 2 Dec rule on facts the agent was not given', () => {
+  it('answers only from what it was given and passes the rest to the team', () => {
+    expect(KNOWN_FACTS_RULE).toMatch(/^Answer only from your instructions, the business documents and what your knowledge search finds/);
+    expect(KNOWN_FACTS_RULE).toMatch(/works with another product or system, how data is stored, protected or shared, who can see it, security, privacy/);
+    expect(KNOWN_FACTS_RULE).toMatch(/never answer from general knowledge and never describe a feature, integration, practice or promise that is not written there/);
+    expect(KNOWN_FACTS_RULE).toMatch(/say you do not have that information, and offer to take the question so the team can answer it/);
+  });
+
+  it('is fixed: once in every prompt, on a stack row that never heard of it, with no variable in braces', () => {
+    const prompt = applyGuardrails('## Identity\nYou are Alex.', 'Never claim to be human.');
+    expect(prompt.split(`- ${KNOWN_FACTS_RULE}`)).toHaveLength(2);
+    expect(applyGuardrails(prompt, 'Never claim to be human.')).toBe(prompt);
+    expect(KNOWN_FACTS_RULE).not.toMatch(/[{}]/);
   });
 });
