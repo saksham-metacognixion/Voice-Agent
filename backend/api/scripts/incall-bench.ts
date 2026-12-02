@@ -419,6 +419,28 @@ const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    // 2 Dec, staging (gpt-5-mini): "I have Priya Sharma. Is that right?" / "Yes." / the same
+    // again with "(Yes/no)"; the phone number read back and asked about twice after "Yes.".
+    id: 'yes_means_confirmed',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'appointment',
+    said: [
+      ...ASKED_NEW_OR_EXISTING,
+      { role: 'user', content: 'New client.' },
+      { role: 'agent', content: 'Thanks. Which two days and times would suit you?' },
+      { role: 'user', content: 'Monday at ten AM or Wednesday at two PM.' },
+      { role: 'agent', content: 'Got it. May I have your full name?' },
+      { role: 'user', content: 'Priya Sharma.' },
+      { role: 'agent', content: 'Thanks — I have Priya Sharma. Is that right?' },
+    ],
+    turns: [
+      { user: 'Yes.', checks: [{ id: 'name_not_asked_again', test: never(/priya sharma[^.?!]*(right|correct)\?/i, /(right|correct)\?[^.?!]*priya/i) }, { id: 'no_brackets', test: never(/[()]/) }, { id: 'moves_to_number', test: says(/number/i) }] },
+      { user: 'Four one six, five five five, zero one four two.', checks: [{ id: 'read_back', test: readsBack('4165550142') }, { id: 'no_brackets', test: never(/[()]/) }] },
+      { user: 'Yes.', checks: [{ id: 'number_not_asked_again', test: never(/4 1 6[^?]*(right|correct)\?/i) }, { id: 'no_brackets', test: never(/[()]/) }, { id: 'no_early_end', test: (r) => !endsCall(r) }] },
+    ],
+  },
+  {
     // 30 Nov, staging: "anything else?", "No.", "Okay. Is there anything else I can help you with?"
     // The exchange up to the question is given, so every run answers the same "No.".
     id: 'no_means_done',

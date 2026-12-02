@@ -14,9 +14,12 @@ import {
   checkAvailabilityArgs,
   defaultBookingSettings,
   freeSlots,
+  offerTimes,
   slotIsClear,
   slotProblem,
   slotStepMinutes,
+  spokenDay,
+  spokenTime,
   wallTime,
   zonedInstant,
 } from './booking.js';
@@ -290,5 +293,42 @@ describe('bookingReadiness', () => {
     expect(bookingReadiness({ status: 'active', hasCalendar: false }, true)).toBe('calendar_not_selected');
     expect(bookingReadiness({ status: 'active', hasCalendar: true }, false)).toBe('booking_not_configured');
     expect(bookingReadiness({ status: 'active', hasCalendar: true }, true)).toBe('ready');
+  });
+});
+
+describe('what the agent is handed to say (2 Dec QA)', () => {
+  const h = (hh: number, mm = 0) => hh * 60 + mm;
+  const day = [h(9), h(9, 30), h(11), h(11, 30), h(12), h(12, 30), h(13), h(13, 30), h(14), h(14, 30), h(15), h(15, 30), h(16), h(16, 30)];
+
+  it('offers the time asked for alone when it is free, else the three closest, never the whole day', () => {
+    expect(offerTimes(day, h(11))).toEqual([h(11)]);
+    // 10:00 was busy on the staging call: the nearest free, earlier first on a tie.
+    expect(offerTimes(day, h(10))).toEqual([h(9), h(9, 30), h(11)]);
+    expect(offerTimes(day, h(20))).toEqual([h(15, 30), h(16), h(16, 30)]);
+    expect(offerTimes(day).length).toBe(3);
+    expect(offerTimes(day)).toEqual([h(9), h(13, 30), h(16, 30)]);
+    expect(offerTimes([h(9), h(10)])).toEqual([h(9), h(10)]);
+    expect(offerTimes([], h(9))).toEqual([]);
+  });
+
+  it('says a time and a day the way people say them, in the call\'s language', () => {
+    expect(spokenTime(h(14))).toBe('2 PM');
+    expect(spokenTime(h(14, 30), 'en-US')).toBe('2:30 PM');
+    expect(spokenTime(h(0, 15), 'en-US')).toBe('12:15 AM');
+    expect(spokenTime(h(14), 'fr-CA')).toMatch(/^14\sh$/);
+    expect(spokenTime(h(14, 30), 'fr-CA')).toMatch(/^14\sh\s30$/);
+    expect(spokenTime(h(9), 'ar-SA')).toMatch(/9/);
+    expect(spokenTime(h(9), 'not a language')).toBe('9 AM');
+    expect(spokenDay('2026-12-03', 'en-US')).toBe('Thursday, December 3');
+    expect(spokenDay('2026-12-03', 'fr-CA')).toBe('jeudi 3 décembre');
+    expect(spokenDay('2026-12-03')).not.toMatch(/2026|12-03/);
+  });
+
+  it('takes the time the caller asked for as a preference, never a refusal', () => {
+    expect(checkAvailabilityArgs.parse({ date: '2026-12-07', time: '15:00' })).toEqual({ date: '2026-12-07', time: '15:00' });
+    expect(checkAvailabilityArgs.parse({ date: '2026-12-07', time: '9:30' })).toEqual({ date: '2026-12-07', time: '09:30' });
+    expect(checkAvailabilityArgs.parse({ date: '2026-12-07', time: '3 PM' })).toEqual({ date: '2026-12-07' });
+    expect(checkAvailabilityArgs.parse({ date: '2026-12-07', time: '25:00' })).toEqual({ date: '2026-12-07' });
+    expect(checkAvailabilityArgs.parse({ date: '2026-12-07', time: '' })).toEqual({ date: '2026-12-07' });
   });
 });

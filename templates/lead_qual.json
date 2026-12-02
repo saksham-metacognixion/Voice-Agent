@@ -63,7 +63,7 @@
   "steps": [
     "Greet the caller and name the business",
     "Ask what they are looking for",
-    "Ask three to five qualifying questions from the brief: budget, timeline, location, decision-maker",
+    "Ask the qualifying questions from the brief (such as budget, timeline, location and decision-maker) one at a time, waiting for each answer before the next",
     "Collect name, phone and email, one at a time, saying each back and waiting for the caller to confirm it",
     "Say the next step the brief gives: who will contact the caller, how and when. If it gives none, say the team will contact them on the details they gave",
     "Ask whether there is anything else the caller needs, and carry on if there is",
@@ -122,5 +122,5 @@
     "legal": "We are a two-lawyer family law practice downtown. Divorce, custody and mediation. First consultation is thirty minutes and is paid.",
     "generic": "Describe what your business does, who you serve, and what makes a call worth taking."
   },
-  "version": 4
+  "version": 5
 }

@@ -349,8 +349,12 @@ export type BookingToolName = (typeof BOOKING_TOOL_NAMES)[number];
 export const BOOKING_TOOL_TIMEOUT_MS: Record<BookingToolName, number> = { check_availability: 5_000, book_appointment: 8_000 };
 /** We answer this far ahead of the platform's timeout: past it the model is handed an error text of the platform's. */
 export const BOOKING_TOOL_MARGIN_MS = 1_500;
-/** The most times one availability answer carries; the agent offers two or three at a time. */
-export const BOOKING_TOOL_MAX_TIMES = 30;
+/**
+ * The most times one availability answer carries. 2 Dec, staging: handed every free time of
+ * the day (14 to 16), the agent read them all out in one turn whatever the rules said, so the
+ * route chooses the two or three to offer (`offerTimes`) and the agent asks again for others.
+ */
+export const BOOKING_TOOL_OFFER_TIMES = 3;
 
 const toolDate = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/).refine((date) => isRealDate(date) && date >= '2000-01-01' && date <= '2099-12-31', 'Not a date');
 /** A wall-clock time in the workspace zone, 24-hour. */
@@ -358,7 +362,14 @@ const toolTime = z.string().trim().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 /** A model fills an optional argument it has nothing for with an empty string. */
 const blankAsAbsent = (value: unknown) => (typeof value === 'string' && value.trim() === '' ? undefined : (value ?? undefined));
 
-export const checkAvailabilityArgs = z.object({ date: toolDate });
+/** The time the caller asked for, when the model passes one; anything that is not a time is no preference, never a refusal. */
+const preferredTime = z.preprocess((value) => {
+  if (typeof value !== 'string') return undefined;
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  return match ? `${match[1]!.padStart(2, '0')}:${match[2]}` : undefined;
+}, toolTime.optional().catch(undefined));
+
+export const checkAvailabilityArgs = z.object({ date: toolDate, time: preferredTime });
 export type CheckAvailabilityArgs = z.infer<typeof checkAvailabilityArgs>;
 
 /** The date and time are the business's wall clock: a model converting zones is a model booking the wrong hour. */
@@ -378,9 +389,16 @@ export type BookAppointmentArgs = z.infer<typeof bookAppointmentArgs>;
  */
 export const checkAvailabilityAnswer = z.object({
   status: z.enum(['ok', 'unavailable']),
+  /** `YYYY-MM-DD`, for book_appointment only. */
   date: z.string().optional(),
-  /** Free start times on that date, `HH:MM`, in the business's own time. */
+  /** The date as it is said aloud in the call's language ("Thursday, December 3"). */
+  day: z.string().optional(),
+  /** The free start times to offer, `HH:MM` in the business's own time: for book_appointment only. */
   times: z.array(z.string()),
+  /** The same times as they are said aloud ("9:30 AM", "2 PM"), in the same order. */
+  spoken_times: z.array(z.string()).optional(),
+  /** Whether the time the caller asked for is free; absent when they named none. */
+  requested_free: z.boolean().optional(),
   /** True when the date has more free times than the answer carries. */
   more: z.boolean().optional(),
   say: z.string(),
@@ -391,6 +409,9 @@ export const bookAppointmentAnswer = z.object({
   status: z.enum(['confirmed', 'not_confirmed']),
   date: z.string().optional(),
   time: z.string().optional(),
+  /** The booked date and time as they are said aloud in the call's language. */
+  day: z.string().optional(),
+  spoken_time: z.string().optional(),
   say: z.string(),
 });
 export type BookAppointmentAnswer = z.infer<typeof bookAppointmentAnswer>;
@@ -433,4 +454,50 @@ export function bookingReadiness(connection: { status: 'active' | 'needs_reconne
 /** `HH:MM` for minutes after local midnight. */
 export function wallTime(minutes: number): string {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/**
+ * The free times an agent offers, as minutes after local midnight, earliest first. The time
+ * the caller asked for alone when it is free; else the `count` closest to it (the earlier on a
+ * tie); with no time asked, `count` spread over the day. Never more than `count`.
+ */
+export function offerTimes(free: readonly number[], wanted?: number, count = BOOKING_TOOL_OFFER_TIMES): number[] {
+  const sorted = [...new Set(free)].sort((a, b) => a - b);
+  if (sorted.length <= count && wanted === undefined) return sorted;
+  if (wanted !== undefined) {
+    if (sorted.includes(wanted)) return [wanted];
+    return [...sorted].sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted) || a - b).slice(0, count).sort((a, b) => a - b);
+  }
+  if (count <= 1) return sorted.slice(0, 1);
+  const picked = new Set<number>();
+  for (let i = 0; i < count; i += 1) picked.add(sorted[Math.round((i * (sorted.length - 1)) / (count - 1))]!);
+  return [...picked].sort((a, b) => a - b);
+}
+
+/** A locale `Intl` can read, from the call's `primary_language`; Arabic with Western digits. Else `en-US`. */
+function speechLocale(language: string | undefined): string {
+  const tag = (language ?? '').trim();
+  try {
+    if (tag && Intl.DateTimeFormat.supportedLocalesOf([tag]).length > 0) return tag.toLowerCase().startsWith('ar') ? `${tag}-u-nu-latn` : tag;
+  } catch {
+    // An invalid tag throws: fall through.
+  }
+  return 'en-US';
+}
+
+/**
+ * A wall-clock time as it is said in the call's language: "2 PM" and "2:30 PM" in English,
+ * "14 h" and "14 h 30" in French. 2 Dec, staging: handed "14:00", the agent said "two
+ * o'clock PM"; handed nothing to say, it worked the words out itself.
+ */
+export function spokenTime(minutes: number, language?: string): string {
+  const at = new Date(Date.UTC(2027, 0, 4, Math.floor(minutes / 60), minutes % 60));
+  const options: Intl.DateTimeFormatOptions = minutes % 60 === 0 ? { hour: 'numeric', timeZone: 'UTC' } : { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' };
+  return new Intl.DateTimeFormat(speechLocale(language), options).format(at);
+}
+
+/** A `YYYY-MM-DD` date as it is said: "Thursday, December 3" (2 Dec, staging: "Thursday 2026-12-03" was read out). */
+export function spokenDay(date: string, language?: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Intl.DateTimeFormat(speechLocale(language), { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y!, m! - 1, d!)));
 }

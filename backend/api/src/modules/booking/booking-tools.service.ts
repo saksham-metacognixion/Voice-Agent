@@ -2,7 +2,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { adminDb } from '@portal/db';
 import {
   BOOKING_TOOL_MARGIN_MS,
-  BOOKING_TOOL_MAX_TIMES,
   BOOKING_TOOL_TIMEOUT_MS,
   type BookAppointmentAnswer,
   type BookingFailureReason,
@@ -12,6 +11,9 @@ import {
   checkAvailabilityArgs,
   localClock,
   normaliseCallerId,
+  offerTimes,
+  spokenDay,
+  spokenTime,
   wallTime,
   zonedInstant,
 } from '@portal/schemas';
@@ -75,20 +77,28 @@ export class BookingToolsService {
     const answerBy = receivedAt + BOOKING_TOOL_TIMEOUT_MS.check_availability - BOOKING_TOOL_MARGIN_MS;
     const args = checkAvailabilityArgs.safeParse(facts.args);
     if (!args.success) return unavailable('That was not a date. Ask the caller which day they would like, then check again with the date as YYYY-MM-DD.');
-    const { date } = args.data;
+    const { date, time } = args.data;
+    const language = callLanguage(facts);
     try {
       const origin = await this.origin(facts);
       if (!origin) return unavailable(NOT_SET_UP, date);
       const left = Math.max(1, answerBy - Date.now());
       const free = await withTimeout(left, () => this.availability.onDate(origin.workspaceId, date, new Date(), left));
-      if (free.minutes.length === 0) return { status: 'ok', date, times: [], say: 'There are no free times on that date. Say so and offer to check another date.' };
-      const times = free.minutes.slice(0, BOOKING_TOOL_MAX_TIMES).map(wallTime);
+      const day = spokenDay(date, language);
+      if (free.minutes.length === 0) return { status: 'ok', date, day, times: [], say: `There are no free times on ${day}. Say so and offer to check another date.` };
+      const wanted = time === undefined ? undefined : Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+      const offered = offerTimes(free.minutes, wanted);
+      const spoken = offered.map((minutes) => spokenTime(minutes, language));
+      const requestedFree = wanted === undefined ? undefined : free.minutes.includes(wanted);
       return {
         status: 'ok',
         date,
-        times,
-        ...(free.minutes.length > times.length ? { more: true } : {}),
-        say: 'These are the free start times on that date, in the business\'s own time. Offer two or three that fit what the caller asked for.',
+        day,
+        times: offered.map(wallTime),
+        spoken_times: spoken,
+        ...(requestedFree === undefined ? {} : { requested_free: requestedFree }),
+        ...(free.minutes.length > offered.length ? { more: true } : {}),
+        say: availabilitySay(day, spoken, requestedFree),
       };
     } catch (error) {
       if (error instanceof AppError && SET_UP_CODES.has(error.code)) return unavailable(NOT_SET_UP, date);
@@ -132,11 +142,17 @@ export class BookingToolsService {
       if (outcome.status === 'not_confirmed') return notConfirmed(SAY[outcome.reason]);
       // The time the booking holds, which is what the caller is told: never the request's own words.
       const booked = localClock(outcome.start, context.timezone);
+      const bookedDate = booked?.date ?? date;
+      const bookedMinutes = booked ? booked.minutes : Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+      const day = spokenDay(bookedDate, callLanguage(facts));
+      const at = spokenTime(bookedMinutes, callLanguage(facts));
       return {
         status: 'confirmed',
-        date: booked?.date ?? date,
-        time: booked ? wallTime(booked.minutes) : time,
-        say: email ? 'The appointment is confirmed. Tell the caller, and that an invitation is on its way to their email address.' : 'The appointment is confirmed. Tell the caller.',
+        date: bookedDate,
+        time: wallTime(bookedMinutes),
+        day,
+        spoken_time: at,
+        say: confirmedSay(day, at, Boolean(email)),
       };
     } catch (error) {
       // A booking still running past the deadline finishes on its own, and its row says how (decision 6).
@@ -156,6 +172,31 @@ export class BookingToolsService {
     const agent = await adminDb.agent.findFirst({ where: { retellAgentId: facts.platformAgentId, deletedAt: null }, select: { id: true, tenantId: true } });
     return agent ? { workspaceId: agent.tenantId, agentId: agent.id } : null;
   }
+}
+
+/** The call's language, from its variables (`callVariables()`): how a date and a time are said. */
+function callLanguage(facts: ToolCallFacts): string | undefined {
+  const value = facts.variables.primary_language;
+  return typeof value === 'string' && value.trim() ? value : undefined;
+}
+
+const SAY_AS_WRITTEN = 'Say the day and the times exactly as written here. The date and times fields are written for book_appointment only: never read them aloud.';
+
+/** What the agent is told to do with the times it was handed (2 Dec QA: every free time read out in one turn). */
+export function availabilitySay(day: string, spoken: readonly string[], requestedFree: boolean | undefined): string {
+  const list = spoken.join(', ');
+  if (requestedFree === true) return `The time the caller asked for, ${spoken[0]} on ${day}, is free. Offer it. ${SAY_AS_WRITTEN}`;
+  const lead = requestedFree === false ? `The time the caller asked for is not free on ${day}. The nearest free times are ${list}.` : `Free times on ${day} include ${list}.`;
+  return `${lead} Offer only these, in one short sentence, and ask which suits. When none suits, ask what time the caller would prefer and check again with that time. ${SAY_AS_WRITTEN}`;
+}
+
+/** 2 Dec QA: "confirmed … Someone from the team will text to confirm", and "anything else?" with the goodbye in one turn. */
+export function confirmedSay(day: string, at: string, invitation: boolean): string {
+  return [
+    `The appointment is booked and confirmed for ${day} at ${at}. Tell the caller${invitation ? ', and that an invitation is on its way to their email address' : ''}.`,
+    'Nobody needs to confirm it again: never say the team will confirm, call or text about it.',
+    'Then ask whether there is anything else, and stop there: wait for the answer before any goodbye.',
+  ].join(' ');
 }
 
 const CALLER_ID = /^\+\d{7,15}$/;

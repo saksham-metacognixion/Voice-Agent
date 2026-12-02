@@ -232,3 +232,14 @@ said to replace it) and any price change; both are the owner's.
   `d12-admin`. QA cards: ClickUp "Unit Testing" list, tag `adr-0038`.
 - Open: D4 transfer targets are not dialled (§2); the spec owner's sign-off on the two
   decisions; the §4.3 Premium TTS price in the spec (Multilingual v2 $0.06).
+
+## Addendum, 2 Dec 2026 — agent stack v3, and staging still on v1
+
+Staging's agents run `gpt-5-mini` (v1): `pnpm db:seed` was never run there after this ADR, so v2
+does not exist on staging. Every prompt fix since 26 Oct was benched on GPT-4.1 mini on dev and
+then judged on staging on `gpt-5-mini` (ADR 0012 addendum, 2 Dec).
+
+v3 (`seed-data/agent-stack-v3.ts`) is v2 with Standard transcribing `accurate`, as Premium and
+Arabic already do: on `fast` a caller dictating a number in groups was answered between the
+groups, four times on one call. `accurate` adds about 300 ms of end-of-speech wait on each
+turn. Seeding an environment that has only v1 now creates v2 and v3; v3 is in force.

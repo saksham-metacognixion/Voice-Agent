@@ -693,3 +693,31 @@ Changed after that run, from the code review, and not measured since:
 - The `unknown_facts` checks were loose: `says_unknown` passed on the bare word "team", and
   `no_claim` missed "yes, it works with …", "compatible" and "supports". The 4/4 above was
   scored with the loose checks; the replies it quotes pass the new ones too.
+
+## Addendum, 2 Dec 2026 — the reopened QA cards, read from the calls themselves
+
+Four cards came back from staging after the 1 Dec fixes had passed a text bench on dev. The
+calls (`get-call`, a free read) and the live agent (`get-agent` / `get-retell-llm`) answered
+why: **staging's Luna agent runs `gpt-5-mini`**, agent stack v1. ADR 0037 chose GPT-4.1 mini
+and ADR 0038 shipped it as v2, but v2 is created by `pnpm db:seed`, which has not run on
+staging since; every bench retest was on GPT-4.1 mini. On the two 2 Dec calls
+(`call_c8606832ae72ed048c0044f304c`, `call_fb25f6bf427f83729a1d87c185b`):
+
+- **Every bare one-word reply got the same question again**: the name read back after "Yes.",
+  then "(Yes/no)" added; the phone number twice; the summary twice; "Anything else?" / "No." /
+  "anything else I can help with?". A reply with more words ("Yes. That's right.", "No. Thank
+  you.") moved the call on. New fixed `SHORT_ANSWER_RULE`, ahead of `CLOSING_RULE`.
+- **"Ask for name next… Need name. Wait for user."** was said after a calendar check: the
+  reasoning model's own planning. `SPOKEN_ONLY_RULE` now names thinking, plans and a bracketed
+  "(yes/no)"; the cure is the model.
+- **Four asks for one number.** "After two unclear tries, stop asking: you may ask again once"
+  let the model count tries from the second ask. `PHONE_RULE` now counts asks in the call (two,
+  the first being the script's question) and forbids offering a pieced-together guess ("Did you
+  mean 5 2 1?"). The same call shows the other half: on `fast` transcription the caller was
+  answered between digit groups — agent stack v3 (ADR 0038 addendum).
+- **Digits misheard** ("one" as "point" / "y", "four" as "Scroll"): `digitKeywordsFor()` sends
+  the digit words of the agent's languages as the platform's `boosted_keywords` at every sync.
+
+Unmeasured: the new wording has not been run on `bench:incall` (scenario `yes_means_confirmed`
+added) or on a voice call. Staging needs `pnpm db:seed` (stack v2 and v3) and a republish of
+its live agents before a retest means anything.

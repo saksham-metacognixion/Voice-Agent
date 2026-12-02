@@ -239,7 +239,15 @@ function FreeTimes({ saved, timezone, calendar }: { saved: boolean; timezone: st
     if (refused) void queryClient.invalidateQueries({ queryKey: ['getCalendar'] });
   }, [refused, queryClient]);
 
-  const days = query.data ? freeDays(query.data) : [];
+  const [expanded, setExpanded] = React.useState<ReadonlySet<string>>(() => new Set());
+  const toggleDay = (date: string, open: boolean) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (open) next.add(date);
+      else next.delete(date);
+      return next;
+    });
+  const days = query.data ? freeDays(query.data, undefined, expanded) : [];
   const loading = asked && readiness === 'ready' && query.isFetching;
 
   return (
@@ -262,7 +270,20 @@ function FreeTimes({ saved, timezone, calendar }: { saved: boolean; timezone: st
                   <li key={day.date} className="flex flex-col gap-1 px-3 py-2.5 sm:flex-row sm:gap-4">
                     <span className="w-32 shrink-0 text-sm font-medium text-foreground">{formatDayLabel(day.date, 'weekday')}</span>
                     <span className="text-sm text-muted-foreground">
-                      {listOf([...day.starts.map((start) => formatTime(start, timezone)), ...(day.more > 0 ? [t('more', { n: day.more })] : [])])}
+                      {listOf(day.starts.map((start) => formatTime(start, timezone)))}
+                      {day.more > 0 || day.collapsible ? (
+                        <>
+                          {' '}
+                          <button
+                            type="button"
+                            className="font-medium text-primary hover:underline"
+                            aria-expanded={day.collapsible}
+                            onClick={() => toggleDay(day.date, !day.collapsible)}
+                          >
+                            {day.collapsible ? t('fewer') : t('more', { n: day.more })}
+                          </button>
+                        </>
+                      ) : null}
                     </span>
                   </li>
                 ))}

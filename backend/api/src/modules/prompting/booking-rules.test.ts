@@ -25,11 +25,26 @@ describe('the booking rules in the runtime prompt', () => {
     expect(twice.split(BOOKING_BLOCK_HEADING)).toHaveLength(2);
   });
 
+  it('override a script written for message-taking (2 Dec: two preferred times, "only the team confirms")', () => {
+    const block = bookingBlock();
+    expect(block).toMatch(/these rules come before every other step of your instructions/);
+    expect(block).toMatch(/collect two preferred or alternative days or times, that you never confirm or book a slot, or that a person from the team will call back to confirm the slot, do not follow that part; book the appointment here instead/);
+    expect(block).toMatch(/Ask for the one day and time the caller would like, not two/);
+    expect(block).toMatch(/call check_availability with that date and, when the caller named one, the time they asked for/);
+  });
+
+  it('offer the few times the tool returned, said as people say them, and add nothing after "confirmed" (2 Dec QA)', () => {
+    const block = bookingBlock();
+    expect(block).toMatch(/said exactly as its spoken_times and day give them; never read out a longer list of times/);
+    expect(block).toMatch(/Never say a date as numbers such as 2026-12-03, and never say "14:00" or "two o'clock PM"/);
+    expect(block).toMatch(/A confirmed appointment is booked: never add that the team will confirm, call or text about it, even where your instructions say so/);
+  });
+
   it('say what the model may claim, and name no provider', () => {
     const block = bookingBlock();
     expect(block).toMatch(/confirmed only when book_appointment returned status "confirmed"/);
     expect(block).toMatch(/letter by letter/);
-    expect(block).toMatch(/Offer only times it returned/);
+    expect(block).toMatch(/Offer only the times it returned/);
     expect(block).not.toMatch(/google|retell/i);
   });
 });

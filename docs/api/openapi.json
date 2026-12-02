@@ -15042,7 +15042,13 @@
           "date": {
             "type": "string"
           },
+          "day": {
+            "type": "string"
+          },
           "say": {
+            "type": "string"
+          },
+          "spoken_time": {
             "type": "string"
           },
           "status": {
@@ -16840,11 +16846,23 @@
           "date": {
             "type": "string"
           },
+          "day": {
+            "type": "string"
+          },
           "more": {
+            "type": "boolean"
+          },
+          "requested_free": {
             "type": "boolean"
           },
           "say": {
             "type": "string"
+          },
+          "spoken_times": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "status": {
             "enum": [

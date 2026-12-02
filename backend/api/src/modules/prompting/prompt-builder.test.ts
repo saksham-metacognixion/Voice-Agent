@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { templatesDir } from '@portal/db';
 import {
   APPENDIX_B_SKELETON,
+  bookingSection,
   callVariablesSection,
   DEFAULT_SYSTEM_PROMPT,
   briefForModel,
@@ -24,6 +25,7 @@ import {
   knowledgeSection,
   normaliseAnalysisFields,
   pricingSection,
+  templateWithBooking,
   transferSection,
 } from './prompt-builder';
 
@@ -605,3 +607,57 @@ describe('the call variables in the generation and feedback turns', () => {
   });
 });
 
+
+/*
+ * 2 Dec, staging (call_fb25f6bf427f83729a1d87c185b): booking on and published, the
+ * regenerated Appointment Request script still said "Collect two preferred days and times",
+ * "Never confirm a slot as booked — only the team confirms it" and "a person from the team
+ * will call back to confirm the slot", and the agent booked nothing.
+ */
+describe('booking in the generation turns', () => {
+  const appointment = () => loadTemplate('appointment');
+
+  it('tells the generator the agent books, and to write nothing that contradicts it', () => {
+    const user = buildUserPrompt({ ...CONTEXT, template: appointment(), booking: true });
+    expect(user).toContain('# Appointments');
+    expect(user).toMatch(/ask for the one day and time the caller would like, never for two preferred or alternative/);
+    expect(user).toMatch(/never write that the agent cannot book or confirm a slot, or that the team will call back/);
+    expect(user).toMatch(/add a warning asking the\s+customer to update that part of the brief/);
+  });
+
+  it('drops the appointment template\'s message-taking steps and rules when booking is on', () => {
+    const user = buildUserPrompt({ ...CONTEXT, template: appointment(), booking: true });
+    expect(user).not.toMatch(/Collect two preferred days and times/);
+    expect(user).not.toMatch(/a person will call to confirm the slot/);
+    expect(user).not.toMatch(/Never confirm a slot as booked/);
+    expect(user).not.toMatch(/Always collect two alternative times/);
+    expect(user).toMatch(/\d\. Ask which day and time the caller would like/);
+    expect(user).toMatch(/\d\. Ask which service the appointment is for/);
+    expect(user).toMatch(/Only once the caller says there is nothing else/);
+  });
+
+  it('leaves the template exactly as it is when booking is off', () => {
+    const user = buildUserPrompt({ ...CONTEXT, template: appointment() });
+    expect(user).not.toContain('# Appointments');
+    expect(user).toMatch(/Collect two preferred days and times/);
+    expect(user).toMatch(/Never confirm a slot as booked/);
+    expect(bookingSection(false)).toEqual([]);
+  });
+
+  it('drops a "will confirm by text" line too, and tells the generator a booking needs no confirming (2 Dec QA)', () => {
+    const t = { steps: ['Ask which service', 'Say the front desk will confirm by text within two hours'], rules: ['The front desk will confirm by SMS.', 'Be warm.'] };
+    expect(templateWithBooking(t)).toEqual({ steps: ['Ask which service', 'Confirm the details back to the caller'], rules: ['Be warm.'] });
+    expect(bookingSection(true).join(' ')).toMatch(/call back or text to confirm the slot, the closing line included/);
+  });
+
+  it('changes nothing in a template with no booking lines', () => {
+    const receptionist = loadTemplate('receptionist');
+    expect(templateWithBooking(receptionist)).toEqual({ steps: receptionist.steps, rules: receptionist.rules });
+  });
+
+  it('is in the feedback turn too, so a patch does not bring the old steps back', () => {
+    const input = { brief: BRIEF, prompt: 'You are Sophie.', greeting: null, feedback: 'Be warmer', primaryLanguage: 'en-US' };
+    expect(buildFeedbackPrompt({ ...input, booking: true })).toContain('# Appointments');
+    expect(buildFeedbackPrompt(input)).not.toContain('# Appointments');
+  });
+});

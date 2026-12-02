@@ -581,7 +581,18 @@ job settles.
   no-prices rule says (that rule means prices the brief does not give), unless the business's
   own `never_do` forbids prices outright; `lead_qual` v4 lost "Never quote final pricing."
   `closingSection()` makes the `closing` line promise nothing: a caller who declined hears it
-  too. Not run beside the booking tools. Captured phone numbers are not
+  too. Not run beside the booking tools.
+  **2 Dec** (reopened cards; staging runs `gpt-5-mini`, see Configuration): `SHORT_ANSWER_RULE`
+  (fixed, ahead of `CLOSING_RULE`) makes a bare "Yes." to a read-back a confirmation and a bare
+  "No." to "anything else?" the end; `SPOKEN_ONLY_RULE` also forbids a "(yes/no)" note and the
+  model's own planning; `PHONE_RULE` counts **asks in the call (two, the script's question
+  first)**, not "unclear tries", and forbids a pieced-together "did you mean …". Unmeasured
+  (`bench:incall` scenario `yes_means_confirmed` exists, not run). Later the same day:
+  `SHORT_ANSWER_RULE` takes "yes" / "okay" to an offer as "do it now", `TRANSFER_RULE` and the
+  transfer tool forbid a reworded second ask (three asks for one transfer on staging),
+  `CLOSING_RULE` makes "anything else?" end the turn, `WRAP_UP_RULE` adds nothing to a confirmed
+  booking, `ONE_QUESTION_RULE` asks a step's several questions one per turn and never as a
+  numbered list (`lead_qual` v5 says so too). Captured phone numbers are not
   trusted either: a text field named like a phone (`isPhoneFieldName`) gets
   `PHONE_FIELD_RULE` in its analysis description, and `GET|PATCH /calls/:id` answers
   `captured_checks` — each number checked against the caller's own transcript turns and
@@ -782,6 +793,8 @@ job settles.
   `multi`, and ADR 0003 §6 is the decision that overrides it (reviewed 21 Sep 2026; a
   one-line flip in `AgentRetellService.agentSpec` if the spec owner rules otherwise). Agent
   locales are `retellLanguage` in `@portal/schemas` (validated, not cast); there is no `en-CA`.
+- **Digit words are boosted**: `digitKeywordsFor()` (en, fr, es) is sent as the agent's
+  `boosted_keywords` at every sync ("one" was transcribed "point" / "y" inside a number, 2 Dec).
 - An unknown `voice_model` is **ignored silently** by Retell where every other stack id is a
   400, so `tierStack.voice_model` is validated against the SDK union in code.
 - A `voice_model` from another provider than the voice is a **400** on `update-agent`, and
@@ -1644,7 +1657,15 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
 - **Booking is on per version**: `agentSettings.booking_enabled` (default off, no plan gate) →
   `LlmSpec.booking` → `bookingTools()` in the gateway and `bookingBlock()`
   (`prompting/booking-rules.ts`, `## Appointments (fixed)`, appended by `runtimePrompt`, never
-  stored). A live agent gains or loses it at its next publish. The switch is the "Appointments"
+  stored). **The generator knows too** (2 Dec): `bookingSection()` in the generation and
+  feedback turns, and `templateWithBooking()` drops the template's "two preferred times" /
+  "the team confirms the slot" lines; the block's first rule tells an agent on an older script
+  to ignore those lines (a script written before booking had the agent check the calendar and
+  then take a message). **The answers carry what is said** (2 Dec, ADR 0050 addendum):
+  `check_availability` takes an optional `time` and returns at most three times (`offerTimes`,
+  the asked-for one alone when free) with `day` / `spoken_times` in the call's language
+  (`spokenDay` / `spokenTime`, `@portal/schemas`); `date` / `times` are for `book_appointment`
+  only. A live agent gains or loses it at its next publish. The switch is the "Appointments"
   card on D3 Settings; switching it **on** needs `bookingReadiness()` (`@portal/schemas`) to say
   `ready`, on the screen and again in `PATCH /agents/:id/draft` (`CALENDAR_NOT_CONNECTED`,
   `CALENDAR_RECONNECT_REQUIRED`, `CALENDAR_NOT_SELECTED`, `BOOKING_NOT_CONFIGURED`); switching it
@@ -1752,8 +1773,11 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   `TierStack`; publish answers `503 NOT_CONFIGURED` and the worker records
   `retell_sync: skipped` when the row is missing or its `tiers_json` fails `agentStackTiers`.
   The newest version is in force. `pnpm db:seed` creates each shipped version (`agent-stack-v1.ts`,
-  `agent-stack-v2.ts`) once, by number, and never rewrites one; v2 (ADR 0038) is Standard
-  `gpt-4.1-mini` + `cartesia-Adrian`, Premium still `gpt-4.1-mini` (GPT-4.1 failed ADR 0037's early-hang-up bar), `transfer_tool_missing` a warning.
+  `agent-stack-v2.ts`, `agent-stack-v3.ts`) once, by number, and never rewrites one; v2 (ADR 0038) is Standard
+  `gpt-4.1-mini` + `cartesia-Adrian`, Premium still `gpt-4.1-mini` (GPT-4.1 failed ADR 0037's early-hang-up bar), `transfer_tool_missing` a warning;
+  v3 (2 Dec) is v2 with Standard transcribing `accurate`. **Staging had only v1 (`gpt-5-mini`) on
+  2 Dec**: run `pnpm db:seed` there and republish live agents, or every prompt fix is judged on
+  the wrong model.
   A change to the in-call model or a fixed rule is judged with `bench:incall` first (ADR 0037).
 - **`retell_cost_inputs` is the platform's itemised price list** (ADR 0038, `retellCostInputs`):
   voice engine, TTS by provider or `provider:voice_model`, LLM by model id, telephony by country,

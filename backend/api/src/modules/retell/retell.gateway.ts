@@ -180,6 +180,7 @@ export class RetellGateway {
       denoising_mode: spec.denoisingMode,
       pii_config: piiConfigFor(spec.piiRemoval),
       stt_mode: spec.sttMode,
+      ...(spec.boostedKeywords === undefined ? {} : { boosted_keywords: spec.boostedKeywords }),
       timezone: spec.timezone,
       // Ours, always. The account-level webhook is ignored once this is set.
       webhook_url: this.config.agentWebhookUrl,
@@ -718,7 +719,7 @@ export function transferCallTools(transfers: readonly TransferTarget[]): Retell.
       type: 'transfer_call',
       name: `transfer_${i + 1}`,
       description: clip(
-        `Transfer the caller to a member of staff. Use when: ${when}. First ask "Would you like me to transfer you to our staff?" and transfer only once the caller agrees. Never say the number you transfer to. If the transfer does not go through, tell the caller the team cannot take the call right now and offer to take a message.`,
+        `Transfer the caller to a member of staff. Use when: ${when}. Ask "Would you like me to transfer you to our staff?" once, unless the caller asked for a person themself, and call this tool as soon as the caller agrees: "yes", "okay" or "sure" is agreement. Never ask a second time. Never say the number you transfer to. If the transfer does not go through, tell the caller the team cannot take the call right now and offer to take a message.`,
         1_000,
       ),
       transfer_destination: { type: 'predefined', number: target.number },
@@ -738,13 +739,17 @@ export function bookingTools(urlOf: (tool: BookingToolName) => string): Retell.L
       ...common,
       name: 'check_availability',
       url: urlOf('check_availability'),
-      description: 'Returns the free appointment times on one date. Call it before you offer any time, and again for each new date the caller asks about.',
-      execution_message_description: 'One short sentence telling the caller you are checking the calendar.',
+      description:
+        'Returns two or three free appointment times on one date, near the time the caller asked for, and whether that time is free. Call it before you offer any time, and again for each new date or time the caller asks about.',
+      execution_message_description: 'One short sentence telling the caller you are checking the calendar. Say the day the way people say it, such as "Thursday", never the date as numbers.',
       timeout_ms: BOOKING_TOOL_TIMEOUT_MS.check_availability,
       max_retry: 1,
       parameters: {
         type: 'object',
-        properties: { date: { type: 'string', description: 'The date the caller wants, as YYYY-MM-DD.' } },
+        properties: {
+          date: { type: 'string', description: 'The date the caller wants, as YYYY-MM-DD. This form is for the tool only: never say it aloud.' },
+          time: { type: 'string', description: 'The time the caller asked for, as HH:MM, 24-hour. Leave it out when they named none.' },
+        },
         required: ['date'],
       },
     },
@@ -754,7 +759,7 @@ export function bookingTools(urlOf: (tool: BookingToolName) => string): Retell.L
       url: urlOf('book_appointment'),
       description:
         'Books one appointment. Call it once, only after the caller has agreed to a time that check_availability returned and has confirmed the details you read back. Never call it again for an appointment that is already confirmed.',
-      execution_message_description: 'One short sentence telling the caller you are booking the appointment. Never say it is booked or confirmed here.',
+      execution_message_description: 'One short sentence telling the caller you are booking the appointment. Never say it is booked or confirmed here, and never say a date or a time as numbers.',
       timeout_ms: BOOKING_TOOL_TIMEOUT_MS.book_appointment,
       max_retry: 0,
       parameters: {

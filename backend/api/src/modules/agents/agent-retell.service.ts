@@ -22,6 +22,7 @@ import {
   platformLanguages,
   providerOfVoiceId,
   sttModeFor,
+  digitKeywordsFor,
   voiceModelFor,
 } from '../retell';
 
@@ -260,6 +261,8 @@ export class AgentRetellService {
       piiRemoval: input.piiRemoval,
       // Arabic always transcribes `accurate`, whatever the tier says (ADR 0027).
       sttMode: sttModeFor(input.primaryLanguage, input.stack.stt_mode),
+      // Phone numbers are dictated digit by digit; bias the transcriber to the digit words.
+      boostedKeywords: digitKeywordsFor(input.primaryLanguage, input.languages),
       timezone: input.timezone,
       // The version's recording switch and the workspace's retention (ADR 0035).
       recording: input.recording,

@@ -3664,6 +3664,7 @@
           "again": "Check again",
           "failed": "Free times could not be loaded",
           "more": "{n, plural, one {# more} other {# more}}",
+          "fewer": "Show fewer",
           "noneTitle": "{n, plural, one {Nothing is free in the next day} other {Nothing is free in the next # days}}",
           "noneBody": "Your calendar is full during your booking hours, or the earliest and furthest booking leave no room. Change the settings above or free up time in your calendar."
         }

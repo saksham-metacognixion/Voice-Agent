@@ -119,6 +119,24 @@ export function platformLanguages(primary: AgentLanguage, extra: readonly AgentL
 export function sttModeFor(primary: AgentLanguage, tierMode: TierStack['stt_mode']): TierStack['stt_mode'] {
   return primary.startsWith('ar-') ? 'accurate' : tierMode;
 }
+/**
+ * Digit words the transcriber is biased towards (the platform's `boosted_keywords`), for the
+ * agent's languages. 30 Nov and 2 Dec, staging: inside a spoken phone number "one" came back
+ * as "point" and "y", and "four" as "Scroll", on Standard (`fast`) and Premium (`accurate`)
+ * alike; the agent read back what it heard. A language not listed gets none. "Oh" is left
+ * out: boosted, a filler "oh" would be heard everywhere.
+ */
+const DIGIT_WORDS: Readonly<Record<string, readonly string[]>> = {
+  en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'],
+  fr: ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf'],
+  es: ['cero', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'],
+};
+
+export function digitKeywordsFor(primary: AgentLanguage, extra: readonly AgentLanguage[] = []): string[] {
+  const bases = [...new Set([primary, ...extra].map((code) => code.split('-')[0]!))];
+  return [...new Set(bases.flatMap((base) => DIGIT_WORDS[base] ?? []))];
+}
+
 export type PostCallAnalysisField = NonNullable<Retell.AgentCreateParams['post_call_analysis_data']>[number];
 export type PostCallAnalysisModel = NonNullable<Retell.AgentCreateParams['post_call_analysis_model']>;
 
@@ -206,6 +224,8 @@ export interface AgentSpec {
    */
   piiRemoval?: boolean;
   sttMode?: TierStack['stt_mode'];
+  /** Words the transcriber is biased towards (`digitKeywordsFor`). Empty clears them. */
+  boostedKeywords?: string[];
   timezone?: string;
   /**
    * D3 Settings "Recording on/off" (ADR 0035, audit §6.1 #1): the version's

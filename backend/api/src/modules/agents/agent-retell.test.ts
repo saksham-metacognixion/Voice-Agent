@@ -331,6 +331,11 @@ describe('AgentRetellService: Arabic agents (ADR 0027)', () => {
     expect((await sync({ primaryLanguage: 'en-US', stack: fast })).agent.sttMode).toBe('fast');
   });
 
+  it('biases transcription to the digit words of the agent\'s languages (2 Dec: "four" heard as "Scroll")', async () => {
+    expect((await sync({ primaryLanguage: 'en-IN' })).agent.boostedKeywords).toEqual(expect.arrayContaining(['one', 'four']));
+    expect((await sync({ primaryLanguage: 'fr-CA', languages: ['en-US'] })).agent.boostedKeywords).toEqual(expect.arrayContaining(['un', 'quatre', 'one', 'four']));
+  });
+
   it('appends the dialect block before the platform rules, and only for Arabic', async () => {
     const { llm } = await sync({ primaryLanguage: 'ar-AE' });
     expect(llm.prompt).toContain('## Language (fixed)');

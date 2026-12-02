@@ -207,9 +207,9 @@ Left for later subtasks:
   and settings are saved. Not set up, both tools answer "cannot be booked on this call" and the
   agent offers to take a message. Refusing the switch until booking is set up belongs with the
   portal toggle.
-- The generated script is not told booking exists; the fixed block says its steps replace a
+- ~~The generated script is not told booking exists; the fixed block says its steps replace a
   "take a message" step for appointment requests. Whether the generation turn should know is a
-  question for the first real calls.
+  question for the first real calls.~~ Answered 2 Dec, see the addendum below.
 - `spike:tools` still serves its own stand-in routes with the spike's argument names. Pointing
   it at the real routes (decision 10) is in "Testing, test calls and documentation".
 - ~~No real call has been placed against these routes yet.~~ Done the same day, see "Checked against the platform" below.
@@ -370,3 +370,53 @@ with no appointments (the empty state). **A list with rows in it has not been lo
 Arabic, French, dark theme or phone width. On 1 Dec the portal's vitest could not start on this
 dev box (a stray `node_modules` in the parent folder); the three catalogues were compared by a
 script for the 34 keys added that day.
+
+## Addendum, 2 Dec 2026 — the generator is told booking is on
+
+The first real calls answered the open question. With booking on and published, Luna's
+Appointment Request agent checked the calendar, found 11:00 free, and then followed its script:
+"Collect two preferred days and times", "Never confirm a slot as booked — only the team confirms
+it", "a person from the team will call back to confirm the slot" (`call_fb25f6bf427f83729a1d87c185b`,
+`call_8cd72addaf25f9ce9afd13b7336`). A regenerate did not help: those lines are the appointment
+template's, and the generator was never told.
+
+- The generation and feedback turns get `bookingSection()` when the version's `booking_enabled`
+  is on: the agent books, ask for one day and time, never write that the team confirms the slot,
+  and warn the customer where the brief still says so. The booking steps themselves stay in the
+  fixed block, never in the script.
+- `templateWithBooking()` rewords the template's "two preferred times" step and drops its
+  "team will call to confirm" step and its no-booking rules before the model sees them.
+- The fixed block's first rule now names those script lines and says to ignore them for an
+  appointment request, ask for one day and time, and call `check_availability` once per date,
+  so an agent on a script written before booking books at its next publish, no regenerate.
+
+Not yet run against a real model or call. A booking-on agent's script and brief can still
+disagree (the brief's own "never confirm as booked" is the business's); the generator warns,
+and no lint rule says so yet.
+
+## Addendum, 2 Dec 2026 (later) — the tool answers carry what is said
+
+With booking working on staging (`call_27423a2f70702867f65a2c97d6d`, a real event in the
+calendar), four more cards came from the same calls: the agent read all fourteen free times in
+one turn (`call_2b42bd4b18340192db09c6c86c6`) although the block said "two or three"; it said
+"Thursday 2026-12-03" and "two o'clock PM"; and it followed "confirmed" with "Someone from the
+team will text to confirm", then "anything else?" and the goodbye in one breath. The rules were
+clear and the model did not follow them, so the answers now do the work:
+
+- `check_availability` takes an optional `time` (the one the caller asked for; anything that is
+  not `HH:MM` is no preference, never a refusal) and answers with **at most three times**
+  (`BOOKING_TOOL_OFFER_TIMES`, `offerTimes()` in `@portal/schemas`): the asked-for time alone
+  when it is free (`requested_free: true`), else the three closest, else three spread over the
+  day. `more: true` says there are others; the agent asks for a time and checks again.
+- Both answers carry the spoken forms in the call's language (`primary_language` from
+  `callVariables()`): `day` ("Thursday, December 3"), `spoken_times` / `spoken_time` ("2 PM",
+  "2:30 PM"; "14 h" in fr-CA). `date` and `times` stay `YYYY-MM-DD` / `HH:MM` for
+  `book_appointment`, and the `say` sentence says they are not to be read aloud.
+- The confirmed `say` says the booking needs no confirming by anyone and that "anything else?"
+  ends the turn. `WRAP_UP_RULE`, `CLOSING_RULE` and the block say the same for every agent.
+- `templateWithBooking()` also drops a "will confirm by text / SMS / phone / email" line, and
+  `bookingSection()` names the closing line.
+
+The answer shapes are server-side and reach every booking agent at the deploy; the new `time`
+parameter and tool descriptions reach a live agent at its next publish. Not yet run against a
+real model or call.

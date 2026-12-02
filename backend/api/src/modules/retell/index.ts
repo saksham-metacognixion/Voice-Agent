@@ -2,7 +2,7 @@ export { RetellModule } from './retell.module';
 export { RetellGateway, clampDuration, retellErrorStatus, isRetellNotFound, dataStorageSettingFor, providerCallFacts, transferCallTools, bookingTools, voicemailOption, LIST_CALLS_PAGE, LIST_CALLS_MAX_PAGES } from './retell.gateway';
 export type { ProviderCallFacts, VoicemailAction } from './retell.gateway';
 export { RetellConfig } from './retell.config';
-export { stackFor, tierStack, agentStackTiers, voiceModelFor, providerOfVoiceId, platformLanguage, platformLanguages, sttModeFor, denoisingModeFor, piiConfigFor, PII_CATEGORIES } from './retell.types';
+export { stackFor, tierStack, agentStackTiers, voiceModelFor, providerOfVoiceId, platformLanguage, platformLanguages, sttModeFor, digitKeywordsFor, denoisingModeFor, piiConfigFor, PII_CATEGORIES } from './retell.types';
 export type {
   TierStack,
   AgentStackTiers,

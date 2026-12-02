@@ -48,6 +48,11 @@ export interface GenerationContext {
   alwaysAnalysisFields: AnalysisField[];
   /** Carried into a regenerate so the rewrite keeps what the customer liked (W2). */
   previousFeedback?: string[];
+  /**
+   * The version's `booking_enabled` (ADR 0050): the agent books during the call, so the
+   * script must not collect preferred times for the team to confirm (`bookingSection`).
+   */
+  booking?: boolean;
 }
 
 export interface KnowledgeForPrompt {
@@ -138,20 +143,22 @@ export function buildUserPrompt(context: GenerationContext): string {
     ...callVariablesSection(),
     ...withGap(transferSection(brief)),
     ...withGap(pricingSection(brief)),
+    ...withGap(bookingSection(context.booking === true)),
   ];
 
   if (template) {
+    const { steps, rules } = context.booking ? templateWithBooking(template) : template;
     sections.push(
       '',
       `# Template — ${template.name} (${template.id})`,
       `Best for: ${template.best_for}`,
       'Conversation steps, in order:',
-      ...template.steps.map((step, index) => `  ${index + 1}. ${step}`),
+      ...steps.map((step, index) => `  ${index + 1}. ${step}`),
     );
-    if (template.rules.length) {
+    if (rules.length) {
       sections.push(
         'Business rules that come with this template:',
-        ...template.rules.map((rule) => `  - ${rule}`),
+        ...rules.map((rule) => `  - ${rule}`),
       );
     }
   }
@@ -263,6 +270,55 @@ export function spokenLinesSection(): string[] {
     'brief does not cover is taken for the team to answer.',
   ];
 }
+
+/**
+ * Booking on (ADR 0050). 2 Dec, staging: with booking on and published, the regenerated
+ * Appointment Request script still said "Collect two preferred days and times", "Never confirm
+ * a slot as booked — only the team confirms it" and "a person from the team will call back to
+ * confirm the slot" — the template's words, written for an agent that cannot book — and the
+ * agent followed them instead of booking. The generator was never told booking was on.
+ *
+ * The booking steps themselves are not the model's to write: `bookingBlock()` is appended at
+ * the platform boundary like the guardrails. This keeps the script from contradicting it.
+ */
+export function bookingSection(booking: boolean): string[] {
+  if (!booking) return [];
+  return [
+    '# Appointments',
+    'This agent books appointments itself during the call: it checks the calendar for free times,',
+    'offers them, and books the one the caller agrees to. The booking steps are added automatically',
+    'after the prompt you write; do not write them, and do not write anything that contradicts them.',
+    'So: ask for the one day and time the caller would like, never for two preferred or alternative',
+    'times; never write that the agent cannot book or confirm a slot, or that the team will call back',
+    'or text to confirm the slot, the closing line included: a booked appointment needs no confirming.',
+    'Keep the steps that come before the time, such as which service it is for.',
+    'Where the brief asks for two preferred times or says only the team confirms a slot, that was',
+    'written before booking was switched on: follow this section, and add a warning asking the',
+    'customer to update that part of the brief.',
+  ];
+}
+
+/**
+ * A template's steps and rules as an agent with booking on should read them. The templates
+ * were written for message-taking agents (appointment: "Collect two preferred days and
+ * times", "Never confirm a slot as booked"); those lines would contradict `bookingSection`
+ * in the same turn, so they are dropped or reworded here rather than left to the model.
+ */
+export function templateWithBooking(template: Pick<AgentTemplate, 'steps' | 'rules'>): { steps: string[]; rules: string[] } {
+  const steps = template.steps
+    .map((step) => {
+      if (PREFERRED_TIMES.test(step)) return 'Ask which day and time the caller would like';
+      if (TEAM_CONFIRMS.test(step)) return 'Confirm the details back to the caller';
+      return step;
+    })
+    .filter((step, index, all) => all.indexOf(step) === index);
+  const rules = template.rules.filter((rule) => !PREFERRED_TIMES.test(rule) && !TEAM_CONFIRMS.test(rule) && !NEVER_BOOKED.test(rule));
+  return { steps, rules };
+}
+
+const PREFERRED_TIMES = /\b(two|2|alternative)\b[^.]*\b(times?|slots?|days?)\b/i;
+const TEAM_CONFIRMS = /\b(call|ring|text|contact)\b[^.]*\bto confirm\b|\bteam confirms\b|\bwill confirm\b[^.]*\b(by|via)\s+(text|sms|phone|call|email)\b/i;
+const NEVER_BOOKED = /\bnever confirm\b[^.]*\bbooked\b/i;
 
 /**
  * The brief's Pricing field is what the business lets the agent quote (its W2 help text
@@ -449,6 +505,8 @@ export function buildFeedbackPrompt(input: {
   greeting: string | null;
   feedback: string;
   primaryLanguage: string;
+  /** The version's `booking_enabled`, so a feedback patch does not undo `bookingSection`. */
+  booking?: boolean;
 }): string {
   return [
     'Improve this voice agent from the feedback below.',
@@ -478,6 +536,7 @@ export function buildFeedbackPrompt(input: {
     '```',
     '',
     ...withGap(transferSection(input.brief)),
+    ...withGap(bookingSection(input.booking === true)),
     '',
     ...callVariablesSection(),
     '',

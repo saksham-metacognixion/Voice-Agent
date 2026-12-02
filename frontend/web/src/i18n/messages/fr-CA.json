@@ -3664,6 +3664,7 @@
           "again": "Vérifier de nouveau",
           "failed": "Les heures libres n’ont pas pu être chargées",
           "more": "{n, plural, one {# autre} other {# autres}}",
+          "fewer": "Afficher moins",
           "noneTitle": "{n, plural, one {Rien n’est libre le prochain jour} other {Rien n’est libre dans les # prochains jours}}",
           "noneBody": "Votre agenda est plein pendant vos heures de rendez-vous, ou les délais le plus tôt et le plus loin ne laissent aucune place. Modifiez les paramètres ci-dessus ou libérez du temps dans votre agenda."
         }

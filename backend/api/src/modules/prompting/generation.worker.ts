@@ -189,6 +189,9 @@ export class GenerationWorker {
       skeleton: stack.prompts.skeleton,
       alwaysAnalysisFields: stack.prompts.alwaysAnalysisFields,
       previousFeedback: context.previousFeedback,
+      // The draft's switch, like the tier above: the script must not take messages for an
+      // agent that books (ADR 0050, 2 Dec).
+      booking: context.settings.booking_enabled,
     });
 
     const promptBuildMs = watch.lap();
@@ -341,6 +344,7 @@ export class GenerationWorker {
       greeting: base.greeting,
       feedback: data.feedbackText ?? '',
       primaryLanguage: context.settings.primary_language,
+      booking: context.settings.booking_enabled,
     });
 
     const answer = await this.provider.patch({

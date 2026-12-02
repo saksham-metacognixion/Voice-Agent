@@ -723,7 +723,7 @@ describe('what the business does in its own calendar', () => {
  * the harness's stand-in, so a signature verifies unless a test says otherwise.
  */
 describe("the agent's booking tools", () => {
-  type ToolBody = { status: string; date?: string; time?: string; times?: string[]; more?: boolean; say: string };
+  type ToolBody = { status: string; date?: string; time?: string; day?: string; spoken_time?: string; times?: string[]; spoken_times?: string[]; requested_free?: boolean; more?: boolean; say: string };
 
   /** The envelope the platform posts: the call, the tool's name, the model's arguments (ADR 0050, findings 1 to 5). */
   const envelope = (ws: TestWorkspace | null, tool: string, args: Record<string, unknown>, over: { callId?: string; toolCallId?: string | null; platformAgentId?: string; callerNumber?: string } = {}) => ({
@@ -751,7 +751,21 @@ describe("the agent's booking tools", () => {
     google.addByHand(BOOKINGS, iso(MONDAY, '09:30'), iso(MONDAY, '10:00'));
     const monday = await post('check_availability', envelope(ws, 'check_availability', { date: MONDAY }));
     expect(monday.status).toBe(200);
-    expect(monday.body).toMatchObject({ status: 'ok', date: MONDAY, times: ['09:00', '10:00', '10:30', '11:00', '11:30'] });
+    // No time asked for: three spread over the day, said the way people say them (2 Dec QA).
+    expect(monday.body).toMatchObject({ status: 'ok', date: MONDAY, times: ['09:00', '10:30', '11:30'], spoken_times: ['9 AM', '10:30 AM', '11:30 AM'], more: true });
+    expect(monday.body.day).toMatch(/^Monday, [A-Z][a-z]+ \d{1,2}$/);
+    expect(monday.body.say).toContain(monday.body.day);
+    // No YYYY-MM-DD and no 24-hour time ("10:30 AM" is the spoken form).
+    expect(monday.body.say).not.toMatch(/\d{4}-\d{2}-\d{2}|\b\d{1,2}:\d{2}\b(?!\s?[AP]M)/);
+
+    // A busy time asked for: the nearest three, and a "not free"; a free one: that time alone.
+    const busy = await post('check_availability', envelope(ws, 'check_availability', { date: MONDAY, time: '09:30' }));
+    expect(busy.body).toMatchObject({ times: ['09:00', '10:00', '10:30'], requested_free: false });
+    expect(busy.body.say).toMatch(/not free/);
+    const asked = await post('check_availability', envelope(ws, 'check_availability', { date: MONDAY, time: '10:00' }));
+    expect(asked.body).toMatchObject({ times: ['10:00'], spoken_times: ['10 AM'], requested_free: true });
+    // A time the model wrote some other way is no preference, never a refusal.
+    expect((await post('check_availability', envelope(ws, 'check_availability', { date: MONDAY, time: '3 PM' }))).body).toMatchObject({ status: 'ok', times: ['09:00', '10:30', '11:30'] });
 
     const wednesday = await post('check_availability', envelope(ws, 'check_availability', { date: shiftDate(MONDAY, 2).date }));
     expect(wednesday.body).toMatchObject({ status: 'ok', times: [] });
@@ -763,8 +777,11 @@ describe("the agent's booking tools", () => {
     const callId = `call_${randomUUID()}`;
     const res = await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '09:30', name: 'Dana Lee', email: 'Dana@Example.test', phone: '', notes: 'Cleaning' }, { callId, toolCallId: 'call_tool_1' }));
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ status: 'confirmed', date: MONDAY, time: '09:30' });
+    expect(res.body).toMatchObject({ status: 'confirmed', date: MONDAY, time: '09:30', spoken_time: '9:30 AM' });
     expect(res.body.say).toMatch(/invitation/);
+    // Booked is booked: no "the team will confirm", and the goodbye waits for the answer (2 Dec QA).
+    expect(res.body.say).toMatch(/never say the team will confirm/);
+    expect(res.body.say).toMatch(/wait for the answer before any goodbye/);
     expect(await rows(ws)).toMatchObject([{ status: 'confirmed', startsAt: at(MONDAY, '09:30'), callerName: 'Dana Lee', callerEmail: 'dana@example.test', callerPhone: '+14165550188', notes: 'Cleaning', callId, toolCallId: 'call_tool_1', source: 'call' }]);
     expect(google.inserts).toHaveLength(1);
     expect(google.inserts[0]!.sendUpdates).toBe('all');

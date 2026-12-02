@@ -10,7 +10,7 @@
  * and later ones come from SA5, never from a seed. kill_switches and feature_flags get
  * their P1 rows, all off. `templates` is the §9.2 catalogue read out of `templates/*.json`
  * — the files are the source, the table is what the API and SA6 read — and
- * agent_stack_configs v1 and v2 are the tier → model/voice stack plus the §9.4 guardrails
+ * agent_stack_configs v1, v2 and v3 are the tier → model/voice stack plus the §9.4 guardrails
  * and the §9.5 lint severities (admin SA6): each shipped version is added once, by its
  * number, and never rewritten. retell_cost_inputs v1 is the platform's price list for the
  * SA5 margin check (ADR 0038), added only where no row in its shape exists.
@@ -26,6 +26,7 @@ import {
   PLATFORM_GUARDRAILS_V1,
 } from './seed-data/agent-stack-v1.js';
 import { AGENT_STACK_V2_TIERS, GENERATION_PROMPTS_V2, LINT_CONFIG_V2, PLATFORM_GUARDRAILS_V2 } from './seed-data/agent-stack-v2.js';
+import { AGENT_STACK_V3_TIERS, GENERATION_PROMPTS_V3, LINT_CONFIG_V3, PLATFORM_GUARDRAILS_V3 } from './seed-data/agent-stack-v3.js';
 import { RETELL_COSTS_V1 } from './seed-data/retell-costs-v1.js';
 
 const db = new PrismaClient({
@@ -285,6 +286,8 @@ async function main() {
   const SHIPPED_STACKS = [
     { version: 1, tiers: AGENT_STACK_V1_TIERS, guardrails: PLATFORM_GUARDRAILS_V1, lint: LINT_CONFIG_V1, prompts: GENERATION_PROMPTS_V1 },
     { version: 2, tiers: AGENT_STACK_V2_TIERS, guardrails: PLATFORM_GUARDRAILS_V2, lint: LINT_CONFIG_V2, prompts: GENERATION_PROMPTS_V2 },
+    // v3: Standard transcribes `accurate` (2 Dec, a caller cut off between digit groups).
+    { version: 3, tiers: AGENT_STACK_V3_TIERS, guardrails: PLATFORM_GUARDRAILS_V3, lint: LINT_CONFIG_V3, prompts: GENERATION_PROMPTS_V3 },
   ];
   const newestStack = (await db.agentStackConfig.aggregate({ _max: { version: true } }))._max.version ?? 0;
   for (const stack of SHIPPED_STACKS) {

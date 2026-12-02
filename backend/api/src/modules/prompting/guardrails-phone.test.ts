@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyGuardrails,
+  CLOSING_RULE,
   CONFIRM_RULE,
   DETAILS_RULE,
   FIXED_PLATFORM_GUARDRAILS,
@@ -10,7 +11,9 @@ import {
   MISHEARD_RULE,
   ONE_NAME_RULE,
   ONE_QUESTION_RULE,
+  SHORT_ANSWER_RULE,
   SPOKEN_ONLY_RULE,
+  TRANSFER_RULE,
   WRAP_UP_RULE,
 } from './guardrails';
 
@@ -21,14 +24,23 @@ describe('the fixed phone-number rule', () => {
   it('forbids inventing digits and asks again instead', () => {
     expect(PHONE_RULE).toMatch(/Never add, drop, repeat or change a digit/);
     expect(PHONE_RULE).toMatch(/treat a pause as zero/);
-    expect(PHONE_RULE).toMatch(/Ask again only when a number sounds too short, too long or unclear/);
-    expect(PHONE_RULE).toMatch(/After two unclear tries, stop asking: .* carry on with the request/);
+    expect(PHONE_RULE).toMatch(/Only when the reply to it is unclear, too short, too long or not a number, say so and ask for the whole number once more/);
+    expect(PHONE_RULE).toMatch(/say the team will confirm the number, and carry on with the request in the same turn/);
   });
 
   it('stops at one more ask, whatever the second reply was (1 Dec: nine asks for one number)', () => {
-    expect(PHONE_RULE).toMatch(/ask for the whole number again once/);
-    expect(PHONE_RULE).toMatch(/do not ask a third time, whatever it was/);
+    expect(PHONE_RULE).toMatch(/whatever it was, never ask a third time/);
     expect(PHONE_RULE).toMatch(/do not ask for it again and do not bring it up as missing/);
+  });
+
+  it('counts the asks from the first one, two in the whole call (2 Dec: four asks)', () => {
+    // "After two unclear tries … you may ask again once" was read as four asks for one number.
+    expect(PHONE_RULE).toMatch(/You ask for the number at most twice in the whole call\. The first ask is the question in your instructions\./);
+    expect(PHONE_RULE).not.toMatch(/After two unclear tries/);
+  });
+
+  it('never offers a pieced-together guess (2 Dec: "Did you mean the phone number is 5 2 1?")', () => {
+    expect(PHONE_RULE).toMatch(/never offer digits you pieced together as a guess \("did you mean …"\)/);
   });
 
   it('never builds a number out of separate replies (1 Dec: "I have these digits so far")', () => {
@@ -162,5 +174,54 @@ describe('the 2 Dec rule on facts the agent was not given', () => {
     expect(prompt.split(`- ${KNOWN_FACTS_RULE}`)).toHaveLength(2);
     expect(applyGuardrails(prompt, 'Never claim to be human.')).toBe(prompt);
     expect(KNOWN_FACTS_RULE).not.toMatch(/[{}]/);
+  });
+});
+
+/*
+ * 2 Dec, staging (gpt-5-mini, call_c8606832ae72ed048c0044f304c and call_fb25f6bf427f83729a1d87c185b):
+ * every bare "Yes." / "No." was met with the same question again, and the model's own planning
+ * ("Ask for name next… Need name. Wait for user.") and a "(Yes/no)" note were said aloud.
+ */
+describe('the 2 Dec conversation rules', () => {
+  it('takes a one-word yes as confirmation and never reads the detail back again', () => {
+    expect(SHORT_ANSWER_RULE).toMatch(/A one-word reply is a full answer to the question you just asked/);
+    expect(SHORT_ANSWER_RULE).toMatch(/"Yes", "yeah", "yep", "correct" or "right" after you said a detail back means it is confirmed: never say that detail back again or ask whether it is right a second time/);
+  });
+
+  it('takes a one-word no to "anything else?" as the caller being done', () => {
+    expect(SHORT_ANSWER_RULE).toMatch(/"No" after "is there anything else\?" means the caller is done/);
+    expect(SHORT_ANSWER_RULE).toMatch(/Never ask the same question twice in a row after a clear answer/);
+  });
+
+  it('never says a bracketed note or its own planning aloud', () => {
+    expect(SPOKEN_ONLY_RULE).toMatch(/Never add a note in brackets to what you say, such as "\(yes\/no\)"/);
+    expect(SPOKEN_ONLY_RULE).toMatch(/Never say your own thinking or plan, such as what you need, what you will ask next/);
+    expect(SPOKEN_ONLY_RULE).toMatch(/every word you write is spoken to the caller/);
+  });
+
+  it('takes "okay" or "yes" to an offer as agreement, and never asks again in other words (2 Dec, transfer)', () => {
+    expect(SHORT_ANSWER_RULE).toMatch(/After you offer to do something, such as a transfer, a booking or taking a message, "yes", "okay", "sure" or "please" means do it now, in that same turn, without asking again/);
+    expect(TRANSFER_RULE).toMatch(/never ask a second time, in the same words or in others/);
+    expect(TRANSFER_RULE).toMatch(/A caller who asked to speak to someone has agreed already/);
+  });
+
+  it('ends the turn on "anything else?", with no goodbye in the same breath (2 Dec, booking)', () => {
+    expect(CLOSING_RULE).toMatch(/That question ends your turn: never say goodbye, thank the caller for calling or end the call in the same turn as it; wait for the answer/);
+  });
+
+  it('adds no "the team will confirm" to a booked appointment (2 Dec, booking)', () => {
+    expect(WRAP_UP_RULE).toMatch(/An appointment booked and confirmed on this call is the next step itself: never add that the team will confirm it, call or text about it/);
+  });
+
+  it('asks a step\'s several questions one per turn, never as a numbered list (2 Dec, lead qualification)', () => {
+    expect(ONE_QUESTION_RULE).toMatch(/This holds when one step of your instructions names several questions, such as "ask three to five qualifying questions"/);
+    expect(ONE_QUESTION_RULE).toMatch(/ask them one per turn, in order\. Never read questions out as a numbered list/);
+  });
+
+  it('is fixed: in a prompt on a stack row that never heard of it, once, ahead of the closing rule', () => {
+    const prompt = applyGuardrails('## Identity\nYou are Sophie.', 'Never claim to be human.');
+    expect(prompt.split(`- ${SHORT_ANSWER_RULE}`)).toHaveLength(2);
+    expect(prompt.indexOf(SHORT_ANSWER_RULE)).toBeLessThan(prompt.indexOf('Say goodbye only when the caller is done'));
+    expect(applyGuardrails(prompt, 'Never claim to be human.')).toBe(prompt);
   });
 });

@@ -102,8 +102,25 @@ describe('freeDays', () => {
         { date: '2026-12-07', slots: [14, 15, 16, 17].map(slot) },
       ],
     };
-    expect(freeDays(response, 3)).toEqual([{ date: '2026-12-07', starts: [slot(14).start, slot(15).start, slot(16).start], more: 1 }]);
+    expect(freeDays(response, 3)).toEqual([{ date: '2026-12-07', starts: [slot(14).start, slot(15).start, slot(16).start], more: 1, collapsible: false }]);
     expect(freeDays({ ...response, days: [{ date: '2026-12-06', slots: [] }] })).toEqual([]);
+  });
+
+  it('shows every time of an expanded day, and lets it fold back', () => {
+    const slot = (h: number) => ({ start: `2026-12-07T${String(h).padStart(2, '0')}:00:00.000Z`, end: `2026-12-07T${String(h).padStart(2, '0')}:30:00.000Z` });
+    const response: AvailabilityResponse = {
+      timezone: 'America/Toronto',
+      appointment_minutes: 30,
+      days: [
+        { date: '2026-12-07', slots: [14, 15, 16, 17].map(slot) },
+        { date: '2026-12-08', slots: [14, 15].map((h) => ({ ...slot(h), start: slot(h).start.replace('12-07', '12-08') })) },
+      ],
+    };
+    const [open, short] = freeDays(response, 3, new Set(['2026-12-07', '2026-12-08']));
+    expect(open).toEqual({ date: '2026-12-07', starts: [14, 15, 16, 17].map((h) => slot(h).start), more: 0, collapsible: true });
+    // A day with no more than the first few has nothing to fold.
+    expect(short?.collapsible).toBe(false);
+    expect(short?.more).toBe(0);
   });
 });
 

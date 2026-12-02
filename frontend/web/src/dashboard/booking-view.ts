@@ -102,16 +102,26 @@ export function freeTimesReadiness(saved: boolean, calendar: CalendarOverview | 
 
 export interface FreeDay {
   date: string;
-  /** ISO instants of the first free times of the day. */
+  /** ISO instants of the free times shown: the first few, or all of them on an expanded day. */
   starts: string[];
+  /** How many more the day has after `starts`; 0 on an expanded day. */
   more: number;
+  /** An expanded day that can be folded back to its first few times. */
+  collapsible: boolean;
 }
 
-/** The days of an availability answer that have something free, with the first few times of each. */
-export function freeDays(response: AvailabilityResponse, show = 6): FreeDay[] {
+/**
+ * The days of an availability answer that have something free, with the first few times of
+ * each. A day in `expanded` shows every time (2 Dec QA: "9 more" was text the owner could not open).
+ */
+export function freeDays(response: AvailabilityResponse, show = 6, expanded: ReadonlySet<string> = new Set()): FreeDay[] {
   return response.days
     .filter((day) => day.slots.length > 0)
-    .map((day) => ({ date: day.date, starts: day.slots.slice(0, show).map((slot) => slot.start), more: Math.max(0, day.slots.length - show) }));
+    .map((day) => {
+      const all = expanded.has(day.date);
+      const starts = (all ? day.slots : day.slots.slice(0, show)).map((slot) => slot.start);
+      return { date: day.date, starts, more: day.slots.length - starts.length, collapsible: all && day.slots.length > show };
+    });
 }
 
 /** A zone's offset from UTC at an instant, as Intl writes it ("GMT-05:00"). Null for a zone Intl cannot read. */

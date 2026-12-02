@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RetellConfig } from './retell.config';
 import { RetellGateway, clampDuration, dataStorageSettingFor } from './retell.gateway';
-import { stackFor } from './retell.types';
+import { digitKeywordsFor, stackFor } from './retell.types';
 
 const env = {
   RETELL_API_KEY: 'key_test_0123456789abcdef',
@@ -206,6 +206,26 @@ describe('Retell projection', () => {
     await gw.updateAgent('agent_1', { ...spec, recording: false });
     expect(update.mock.calls[1]![1]).toMatchObject({ data_storage_setting: 'basic_attributes_only' });
     expect(update.mock.calls[1]![1]).not.toHaveProperty('data_storage_retention_days');
+  });
+
+  // 30 Nov / 2 Dec, staging: "one" transcribed as "point" / "y", "four" as "Scroll" inside a phone number.
+  it('biases the transcriber to digit words, and leaves the platform\'s list alone when none is given', async () => {
+    const gw = gateway();
+    const update = vi.spyOn(gw.client.agent, 'update').mockResolvedValue({} as never);
+    const spec = { name: 'Luna', llmId: 'llm_1', voiceId: '11labs-Adrian', language: 'en-US' as const, maxCallDurationMs: 600_000, recording: true };
+    await gw.updateAgent('agent_1', { ...spec, boostedKeywords: digitKeywordsFor('en-IN') });
+    expect(update.mock.calls[0]![1]).toMatchObject({ boosted_keywords: expect.arrayContaining(['one', 'four', 'zero']) });
+    await gw.updateAgent('agent_1', spec);
+    expect(update.mock.calls[1]![1]).not.toHaveProperty('boosted_keywords');
+  });
+
+  it('names the digit words of every language the agent speaks, once, and none for a language without a list', () => {
+    expect(digitKeywordsFor('en-US')).toEqual(['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']);
+    const both = digitKeywordsFor('fr-CA', ['en-US', 'en-GB']);
+    expect(both).toEqual(expect.arrayContaining(['deux', 'quatre', 'two', 'four']));
+    expect(both.filter((word) => word === 'six')).toHaveLength(1);
+    expect(digitKeywordsFor('ja-JP')).toEqual([]);
+    expect(digitKeywordsFor('en-US')).not.toContain('oh');
   });
 
   it('a web call always names an explicit version — that is the only door to a draft', async () => {
