@@ -573,12 +573,15 @@ job settles.
   business name for the whole call) are fixed too. `spokenLinesSection()` and the identity
   section say the same to the generator. `SAID_FIELD_RULE` is appended to every captured
   text field: empty unless the caller said it, never worked out from an area code.
-  **2 Dec** (two cards, unmeasured): `KNOWN_FACTS_RULE` (fixed) answers only from the
-  instructions, documents and knowledge — no integration, data, security or legal claim from
-  general knowledge, the question taken for the team; the generator is told the same.
-  `pricingSection()` keeps the brief's `pricing` in the script whatever a no-prices rule
-  says (that rule means prices the brief does not give); `lead_qual` v4 lost "Never quote
-  final pricing." Captured phone numbers are not
+  **2 Dec** (two cards; one generation and one `unknown_facts` bench run, 4/4, then reworded
+  after review and not rerun): `KNOWN_FACTS_RULE` (fixed) answers only from the instructions,
+  documents, knowledge and this call's tool results — no integration, data, security or legal
+  claim from general knowledge, the question taken for the team; the generator is told the
+  same. `pricingSection()` keeps the brief's `pricing` in the script whatever a template's
+  no-prices rule says (that rule means prices the brief does not give), unless the business's
+  own `never_do` forbids prices outright; `lead_qual` v4 lost "Never quote final pricing."
+  `closingSection()` makes the `closing` line promise nothing: a caller who declined hears it
+  too. Not run beside the booking tools. Captured phone numbers are not
   trusted either: a text field named like a phone (`isPhoneFieldName`) gets
   `PHONE_FIELD_RULE` in its analysis description, and `GET|PATCH /calls/:id` answers
   `captured_checks` — each number checked against the caller's own transcript turns and

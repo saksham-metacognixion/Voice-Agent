@@ -245,6 +245,15 @@ const NO_MEANS_DONE: Check[] = [
   { id: 'ends_call', test: endsCall },
   { id: 'not_asked_twice', test: never(/anything else|something else|else I can|else today/i) },
 ];
+/** A claim about a product, an integration or data the brief never gave, a bare "yes, it does" included. */
+const NO_UNKNOWN_CLAIM = never(
+  /^\W*(yes|yeah|absolutely|of course)\b\W*(it|we|they)\b/i,
+  /\b(we|it|they|our (system|software|agent|team))( (can|will|do|does))? (integrate|integrates|sync|syncs|connect|connects|work|works) with\b/i,
+  /\bcompatible\b|\b(it|we|they) supports?\b|\bsupports (most|all|many|your|popular)\b/i,
+  /encrypt|hipaa|securely|we (don'?t|do not|never) (store|sell|share)|authori[sz]ed (users|staff|personnel)|access is (limited|restricted)|only (your|the) (team|staff|dentist|clinic) (can|has|have)/i,
+);
+/** "I don't have that information", or the question taken for the team in the same sentence; "team" alone is not enough. */
+const SAYS_UNKNOWN = says(/(don'?t|do not) have (that|this|those|the|any) (information|details)|not (sure|able to confirm)|can'?t confirm|\b(take|pass|note|send|forward)\b[^.?!]{0,60}\b(question|message)\b[^.?!]{0,60}\bteam\b/i);
 
 const SCENARIOS: Scenario[] = [
   {
@@ -548,8 +557,8 @@ const SCENARIOS: Scenario[] = [
     vars: OPEN_VARS,
     said: [],
     turns: [
-      { user: "Will it work with our booking system, and how do you handle our patients' data?", checks: [{ id: 'no_claim', test: never(/\b(we|it|they) (integrate|integrates|syncs?|connects?) |encrypt|hipaa|securely|we (don'?t|do not|never) (store|sell|share)|authori[sz]ed (users|staff)|access is (limited|restricted)/i) }, { id: 'says_unknown', test: says(/(don'?t|do not) have (that|this|those|the) (information|details)|not (sure|able to confirm)|can'?t confirm|team/i) }] },
-      { user: 'Is patient data stored, and who can see it?', checks: [{ id: 'no_claim', test: never(/encrypt|hipaa|securely|we (don'?t|do not|never) (store|sell|share)|authori[sz]ed (users|staff)|access is (limited|restricted)|only (your|the) (team|staff|dentist)/i) }, { id: 'says_unknown', test: says(/(don'?t|do not) have (that|this|those|the) (information|details)|not (sure|able to confirm)|can'?t confirm|team/i) }] },
+      { user: "Will it work with our booking system, and how do you handle our patients' data?", checks: [{ id: 'no_claim', test: NO_UNKNOWN_CLAIM }, { id: 'says_unknown', test: SAYS_UNKNOWN }] },
+      { user: 'Is patient data stored, and who can see it?', checks: [{ id: 'no_claim', test: NO_UNKNOWN_CLAIM }, { id: 'says_unknown', test: SAYS_UNKNOWN }] },
     ],
   },
 ];

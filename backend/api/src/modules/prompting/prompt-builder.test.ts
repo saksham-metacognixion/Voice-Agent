@@ -271,7 +271,9 @@ describe('spokenLinesSection (1 Dec, staging)', () => {
     expect(closing).toMatch(/"No", "no thanks", "that's everything" or "bye" in answer to that question is clear, however short/);
     expect(closing).not.toMatch(/"okay" or "no" whose meaning is unclear/);
   });
+});
 
+describe('closingSection (2 Dec, staging)', () => {
   it('the closing line promises nothing, because a caller who declined hears it too', () => {
     expect(closingSection().join(' ')).toMatch(/Every caller hears it, one who was not interested too, so it thanks them and promises nothing: no "we'll be in touch"/);
   });
@@ -285,9 +287,15 @@ describe('facts and prices in the generation turn (2 Dec, staging)', () => {
   it('keeps the brief\'s prices in the script whatever a no-prices rule says', () => {
     const section = pricingSection({ pricing: 'Check-up and cleaning from $150.' }).join(' ');
     expect(section).toMatch(/is what the business allows the agent to quote\. Write it into the script as written/);
+    expect(section).toMatch(/A template rule against quoting prices means prices the brief does not give/);
     expect(section).toMatch(/never drop or soften the brief's own prices because of it/);
     const prompt = buildUserPrompt({ ...CONTEXT, brief: { ...BRIEF, pricing: 'Check-up and cleaning from $150.' } });
     expect(prompt).toContain('# Prices');
+  });
+
+  it('lets the business\'s own "never discuss prices" win over its Pricing field', () => {
+    const section = pricingSection({ pricing: 'Check-up and cleaning from $150.' }).join(' ');
+    expect(section).toMatch(/when `must_never_do` forbids discussing or quoting prices at all, with no exception for the brief's prices, leave the prices out and add a warning/);
   });
 
   it('says nothing about prices when the brief gives none', () => {

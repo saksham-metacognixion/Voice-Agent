@@ -268,6 +268,8 @@ export function spokenLinesSection(): string[] {
  * The brief's Pricing field is what the business lets the agent quote (its W2 help text
  * says so). 2 Dec: the lead template's "Never quote final pricing." made the model drop
  * "Check-up and cleaning from $150" and write "pricing depends on your needs" instead.
+ * Only the template's rules give way: a business that typed "never discuss prices" in its
+ * own `never_do` has changed its mind about the Pricing field, and that wins.
  */
 export function pricingSection(brief: Pick<Brief, 'pricing'>): string[] {
   const pricing = brief.pricing?.trim();
@@ -275,9 +277,11 @@ export function pricingSection(brief: Pick<Brief, 'pricing'>): string[] {
   return [
     '# Prices',
     'The brief\'s `pricing` is what the business allows the agent to quote. Write it into the script as',
-    'written, with the condition to say it when a caller asks. A rule here or in the template against',
-    'quoting prices means prices the brief does not give, and a final price for a whole job: never drop',
-    'or soften the brief\'s own prices because of it.',
+    'written, with the condition to say it when a caller asks. A template rule against quoting prices',
+    'means prices the brief does not give, and a final price for a whole job: never drop or soften the',
+    'brief\'s own prices because of it. The one exception is the business\'s own words: when',
+    '`must_never_do` forbids discussing or quoting prices at all, with no exception for the brief\'s',
+    'prices, leave the prices out and add a warning that the brief both gives prices and forbids them.',
   ];
 }
 

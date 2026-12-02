@@ -151,7 +151,7 @@ describe('the 1 Dec rules on what the agent says', () => {
 
 describe('the 2 Dec rule on facts the agent was not given', () => {
   it('answers only from what it was given and passes the rest to the team', () => {
-    expect(KNOWN_FACTS_RULE).toMatch(/^Answer only from your instructions, the business documents and what your knowledge search finds/);
+    expect(KNOWN_FACTS_RULE).toMatch(/^Answer only from your instructions, the business documents, what your knowledge search finds and what a tool returned on this call\./);
     expect(KNOWN_FACTS_RULE).toMatch(/works with another product or system, how data is stored, protected or shared, who can see it, security, privacy/);
     expect(KNOWN_FACTS_RULE).toMatch(/never answer from general knowledge and never describe a feature, integration, practice or promise that is not written there/);
     expect(KNOWN_FACTS_RULE).toMatch(/say you do not have that information, and offer to take the question so the team can answer it/);

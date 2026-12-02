@@ -664,10 +664,10 @@ their next sync or publish; the script-side changes need a regenerate.
   wrote "pricing depends on your needs" instead. The rule now reads "Quote only the prices
   written in the brief, as written; never work out or promise a final price for a whole job"
   (`lead_qual` v4), and `pricingSection()` in the generation turn says the brief's prices go
-  into the script whatever a no-prices rule says.
+  into the script whatever a template's no-prices rule says.
 
-Not measured against a model. The pricing fix needs a regenerate and `pnpm db:seed` (template
-v4); the fixed rule reaches live agents at their next sync or publish.
+The pricing fix needs a regenerate and `pnpm db:seed` (template v4); the fixed rule reaches live
+agents at their next sync or publish.
 
 Measured the same day, on purpose cheaply (about 7¢): one real generation of a Lead
 Qualification script (claude-sonnet-5) with prices in the brief, a document-style business
@@ -681,3 +681,15 @@ information" for anything not covered. `bench:incall` scenario `unknown_facts` (
 one run, two turns): 4/4, "I don't have that information, but I can take a message … for the
 team to answer" to both questions. Captured fields (`SAID_FIELD_RULE`) remain unmeasured: that
 needs a real call and the platform's analysis.
+
+Changed after that run, from the code review, and not measured since:
+
+- `KNOWN_FACTS_RULE` also allows "what a tool returned on this call". Without it the rule read
+  as forbidding the free times and the booking status the ADR 0050 tools return. No bench
+  scenario has booking tools, so the rule has not been run beside them.
+- `pricingSection()` lets the business's own words win: when `must_never_do` forbids prices at
+  all (the free text, not the `no_prices` preset, which already excepts the brief), the prices
+  stay out and the generator adds a warning. Before, the section overrode that too.
+- The `unknown_facts` checks were loose: `says_unknown` passed on the bare word "team", and
+  `no_claim` missed "yes, it works with …", "compatible" and "supports". The 4/4 above was
+  scored with the loose checks; the replies it quotes pass the new ones too.
