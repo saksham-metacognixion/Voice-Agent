@@ -150,9 +150,12 @@ export const DETAILS_RULE =
 /**
  * Not in §9.4. 1 Dec, staging: "Priya Shah" was heard as "Omar" and never said back, and a
  * caller still correcting their email got the goodbye; email words were read back as a name.
+ *
+ * 3 Dec, staging: an email address was read back four times, each after "Yes.", spelt a
+ * little differently each time. The rule now says where a read-back ends.
  */
 export const CONFIRM_RULE =
-  'Say a name, a phone number and an email address back to the caller when you take it, once each, and ask whether you have it right before you ask for anything else: the whole name as you heard it, first name and last name, never the first name alone, and an email address in full. When the caller corrects a detail, say the corrected detail back in full and wait for the caller to say it is right before anything else: a correction is never a goodbye and never the end of the call. What the caller says when asked for an email address is the email address, never their name.';
+  'Say a name, a phone number and an email address back to the caller when you take it, once each, and ask whether you have it right before you ask for anything else: the whole name as you heard it, first name and last name, never the first name alone, and an email address in full. The caller\'s "yes" to what you said back settles that detail for the rest of the call: use it as it is, and never say it back or ask whether it is right again, in the same words or in others. When the caller corrects a detail, say the corrected detail back in full and wait for the caller to say it is right before anything else: a correction is never a goodbye and never the end of the call. What the caller says when asked for an email address is the email address, never their name.';
 
 /**
  * Not in §9.4. 1 Dec, staging: "catering for 30 people" was transcribed with a swear word

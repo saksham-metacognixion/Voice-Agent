@@ -30,7 +30,7 @@ export class FakeGoogle {
   requests: { url: string; body: string; authorization: string | null }[] = [];
   /**
    * Set to make one endpoint answer 500 (`token`, `calendarList`, `primary`, `revoke`,
-   * `freeBusy`, `insert`, `eventGet`, `calendarGet`). `insertAnswerLost` creates the event and then
+   * `freeBusy`, `insert`, `eventGet`, `eventPatch`, `calendarGet`). `insertAnswerLost` creates the event and then
    * answers 500: the request arrived and its answer did not.
    */
   down = new Set<string>();
@@ -39,6 +39,8 @@ export class FakeGoogle {
   events = new Map<string, Map<string, FakeEvent>>();
   /** Every event insert that reached Google, in order. */
   inserts: { calendarId: string; sendUpdates: string | null; body: Record<string, unknown> }[] = [];
+  /** Every guest added to an existing event, in order. */
+  invites: { calendarId: string; eventId: string; sendUpdates: string | null; body: Record<string, unknown> }[] = [];
   /** Held before an insert is answered, to keep one booking in flight while another arrives. */
   insertDelayMs = 0;
 
@@ -179,6 +181,16 @@ export class FakeGoogle {
       if (!account) return answer(401, { error: { code: 401 } });
       const calendar = account.calendars.find((c) => c.id === calendarId && !c.deleted);
       if (!calendar) return answer(404, { error: { code: 404, errors: [{ reason: 'notFound' }] } });
+
+      if (eventsPath[2] && init?.method === 'PATCH') {
+        if (this.down.has('eventPatch')) return answer(500, { error: { code: 500 } });
+        const eventId = decodeURIComponent(eventsPath[2]);
+        const event = this.eventsOf(calendarId).get(eventId);
+        if (!event) return answer(404, { error: { code: 404, errors: [{ reason: 'notFound' }] } });
+        if (event.cancelled) return answer(200, { id: eventId, status: 'cancelled' });
+        this.invites.push({ calendarId, eventId, sendUpdates: url.searchParams.get('sendUpdates'), body: JSON.parse(body) as Record<string, unknown> });
+        return answer(200, { id: eventId, status: 'confirmed' });
+      }
 
       if (eventsPath[2]) {
         if (this.down.has('eventGet')) return answer(500, { error: { code: 500 } });

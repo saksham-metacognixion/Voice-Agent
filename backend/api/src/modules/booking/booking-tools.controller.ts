@@ -1,5 +1,5 @@
 import { Body, Controller, HttpCode, Logger, Post, Req } from '@nestjs/common';
-import type { BookAppointmentAnswer, CheckAvailabilityAnswer } from '@portal/schemas';
+import type { BookAppointmentAnswer, CheckAvailabilityAnswer, SendInvitationAnswer } from '@portal/schemas';
 import type { FastifyRequest } from 'fastify';
 import { AppError } from '../../common/errors/app-error';
 import { Public } from '../auth';
@@ -7,7 +7,7 @@ import { RetellGateway, type ToolCallFacts, toolCallFacts } from '../retell';
 import { BookingToolsService } from './booking-tools.service';
 
 /**
- * ADR 0050: the agent's two booking tools. After the signature, every answer is HTTP 200
+ * ADR 0050: the agent's booking tools. After the signature, every answer is HTTP 200
  * with a status of ours: on a 5xx the model is read our response body word for word.
  */
 @Public()
@@ -39,6 +39,17 @@ export class BookingToolsController {
     if (!facts) return { status: 'not_confirmed', say: 'The appointment is not confirmed. Tell the caller the team will follow up to confirm it.' };
     const answer = await this.tools.book(facts, receivedAt);
     this.log.log(`book_appointment ${facts.callId ?? '-'} ${facts.toolCallId ?? '-'}: ${answer.status}, ${Date.now() - receivedAt} ms`);
+    return answer;
+  }
+
+  @Post('send_invitation')
+  @HttpCode(200)
+  async sendInvitation(@Req() request: FastifyRequest, @Body() body: unknown): Promise<SendInvitationAnswer> {
+    const receivedAt = Date.now();
+    const facts = await this.verified(request, body, 'send_invitation');
+    if (!facts) return { status: 'not_sent', say: 'The invitation could not be sent. Tell the caller the team will send it.' };
+    const answer = await this.tools.invite(facts, receivedAt);
+    this.log.log(`send_invitation ${facts.callId ?? '-'}: ${answer.status}, ${Date.now() - receivedAt} ms`);
     return answer;
   }
 

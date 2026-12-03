@@ -1641,8 +1641,8 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
 - No network inside `withWorkspace` here either: every step is read, close, Google, reopen.
 - Google's refusals are read by `CalendarService.readingGoogle` / `withCalendar`; do not catch
   `GoogleGrantRevoked` anywhere else.
-- **The agent books through two signed routes** (ADR 0050, built 1 Dec):
-  `POST /webhooks/retell/tools/check_availability` and `/book_appointment`
+- **The agent books through three signed routes** (ADR 0050, built 1 Dec; `send_invitation` 3 Dec):
+  `POST /webhooks/retell/tools/check_availability`, `/book_appointment` and `/send_invitation`
   (`BookingToolsController`). A bad signature is 401; every other answer is HTTP 200 with a
   status of ours and a `say` sentence for the model, never an error text, an id or a provider
   name. Each answers `BOOKING_TOOL_MARGIN_MS` ahead of the tool's `timeout_ms`
@@ -1665,7 +1665,14 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   `check_availability` takes an optional `time` and returns at most three times (`offerTimes`,
   the asked-for one alone when free) with `day` / `spoken_times` in the call's language
   (`spokenDay` / `spokenTime`, `@portal/schemas`); `date` / `times` are for `book_appointment`
-  only. A live agent gains or loses it at its next publish. The switch is the "Appointments"
+  only. **The email is asked for before booking** (3 Dec, ADR 0050 addendum): `email` is a
+  required argument of `book_appointment` (empty = the caller has none), the block puts the
+  question after the name and the script's own details, and an agreed time is never confirmed
+  a second time (no read-back of the whole appointment before booking). An address given after
+  "confirmed" goes through `send_invitation` → `BookingService.invite` (the call's newest
+  confirmed booking, `GoogleCalendarGateway.inviteGuest` with `sendUpdates=all`, then
+  `caller_email`; the same address again asks Google nothing); the agent says "sent" only on
+  status `sent`. Unmeasured on a real call. A live agent gains or loses it at its next publish. The switch is the "Appointments"
   card on D3 Settings; switching it **on** needs `bookingReadiness()` (`@portal/schemas`) to say
   `ready`, on the screen and again in `PATCH /agents/:id/draft` (`CALENDAR_NOT_CONNECTED`,
   `CALENDAR_RECONNECT_REQUIRED`, `CALENDAR_NOT_SELECTED`, `BOOKING_NOT_CONFIGURED`); switching it
@@ -1685,7 +1692,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   asks the calendar before it takes `lock:booking:{ws}` and holds the lock for the writes only. **The worker
   imports `CalendarModule` and `BookingModule`** (`worker-module.e2e.test.ts` resolves the handler). `callDetail.booking`
   (`attempts`, `mismatch`) is what the D2 drawer shows: our rows, never the agent's words.
-- Exit check: `test/d25-booking.e2e.test.ts` (66) with `test/google-fixtures.ts`.
+- Exit check: `test/d25-booking.e2e.test.ts` (70) with `test/google-fixtures.ts`.
   Against the voice platform and Google themselves: `pnpm --filter @portal/api verify:booking-tools`
   (dev only, needs the API running and `API_PUBLIC_URL` reaching it; a text chat for about 2 cents,
   `--voice` for one web call capped at 60 s; removes what it creates).
@@ -2153,8 +2160,9 @@ throws and never waits past its budget (ADR 0010 §6).
   `DELETE /calendar/google` (owner/admin; `CALENDAR_NOT_CONNECTED`, `CALENDAR_RECONNECT_REQUIRED`,
   `NOT_CONFIGURED`, `UPSTREAM_UNAVAILABLE`).
 - ADR 0050 routes (tag `webhooks`, signed, no JWT): `POST /webhooks/retell/tools/check_availability`
-  (`checkAvailabilityAnswer`) and `POST /webhooks/retell/tools/book_appointment`
-  (`bookAppointmentAnswer`); `INVALID_SIGNATURE` is the only error. `PATCH /agents/:id/draft`
+  (`checkAvailabilityAnswer`), `POST /webhooks/retell/tools/book_appointment`
+  (`bookAppointmentAnswer`) and `POST /webhooks/retell/tools/send_invitation`
+  (`sendInvitationAnswer`); `INVALID_SIGNATURE` is the only error. `PATCH /agents/:id/draft`
   takes `booking_enabled`.
 - ADR 0050 list route (tag `booking`): `GET /booking/appointments?view=upcoming|all&cursor=&limit=`
   (any member, a §16 page of `appointmentItem`; `call_id` only for a call on record). Shown as the
@@ -2203,7 +2211,7 @@ paid | payment_failed | voided | marked_uncollectible`, `charge.dispute.created`
 
 **Google** (ADR 0051): OAuth 2.0 web client, `oauth2/v2/auth`, `oauth2.googleapis.com/token` and
 `/revoke`, `calendar/v3/users/me/calendarList` (and `/primary`), and since ADR 0052
-`calendar/v3/freeBusy`, `calendar/v3/calendars/{id}/events` (insert under an id of ours, get) and
+`calendar/v3/freeBusy`, `calendar/v3/calendars/{id}/events` (insert under an id of ours, get, and since 3 Dec a PATCH that adds the guest) and
 `calendarList/{id}` (is the calendar still there, asked after an event's 404). Scopes `calendar.freebusy`, `calendar.events.owned`,
 `calendar.calendarlist.readonly`. The app is in testing mode (a grant lasts 7 days) until Google
 verifies it.

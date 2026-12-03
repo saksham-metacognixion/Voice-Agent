@@ -6,12 +6,14 @@ import {
   type BookAppointmentAnswer,
   type BookingFailureReason,
   type CheckAvailabilityAnswer,
+  type SendInvitationAnswer,
   bookAppointmentArgs,
   bookingDetails,
   checkAvailabilityArgs,
   localClock,
   normaliseCallerId,
   offerTimes,
+  sendInvitationArgs,
   spokenDay,
   spokenTime,
   wallTime,
@@ -49,6 +51,12 @@ const SAY: Record<BookingFailureReason, string> = {
   abandoned: NOT_CONFIRMED,
 };
 
+// 3 Dec: the agent took an address after "confirmed", promised an invitation and had no way to send one.
+const INVITATION_NOT_SENT = 'The invitation could not be sent just now. Tell the caller the appointment itself is still booked, that the invitation could not be sent on this call and that the team will send it. Do not try again unless the caller asks.';
+const NO_APPOINTMENT_TO_INVITE = 'There is no confirmed appointment on this call to send an invitation for. Book the appointment first with book_appointment, passing the email address there.';
+const EMAIL_NOT_COMPLETE = 'The email address is not a complete address. Ask the caller to spell it once more, read it back, and send the invitation again.';
+const notSent = (say: string): SendInvitationAnswer => ({ status: 'not_sent', say });
+
 const SET_UP_CODES = new Set(['BOOKING_NOT_CONFIGURED', 'CALENDAR_NOT_CONNECTED', 'CALENDAR_RECONNECT_REQUIRED', 'CALENDAR_NOT_SELECTED', 'WORKSPACE_TIMEZONE_INVALID', 'NOT_CONFIGURED']);
 
 const unavailable = (say: string, date?: string): CheckAvailabilityAnswer => ({ status: 'unavailable', ...(date ? { date } : {}), times: [], say });
@@ -60,7 +68,7 @@ interface Origin {
 }
 
 /**
- * ADR 0050: the agent's two tools. Nothing throws to the route, and each answers
+ * ADR 0050: the agent's tools. Nothing throws to the route, and each answers
  * `BOOKING_TOOL_MARGIN_MS` ahead of the platform's timeout, past which the model is handed an error text.
  */
 @Injectable()
@@ -161,6 +169,24 @@ export class BookingToolsService {
     }
   }
 
+  /** An email address given after the appointment was booked: the calendar adds the guest and emails the invitation. */
+  async invite(facts: ToolCallFacts, receivedAt: number): Promise<SendInvitationAnswer> {
+    const answerBy = receivedAt + BOOKING_TOOL_TIMEOUT_MS.send_invitation - BOOKING_TOOL_MARGIN_MS;
+    const args = sendInvitationArgs.safeParse(facts.args);
+    if (!args.success) return notSent(EMAIL_NOT_COMPLETE);
+    if (!facts.callId) return notSent(INVITATION_NOT_SENT);
+    try {
+      const origin = await this.origin(facts);
+      if (!origin) return notSent(INVITATION_NOT_SENT);
+      const outcome = await withTimeout(Math.max(1, answerBy - Date.now()), () => this.bookings.invite({ workspaceId: origin.workspaceId, callId: facts.callId!, email: args.data.email, answerBy }));
+      if (outcome.status === 'not_sent') return notSent(outcome.reason === 'no_booking' ? NO_APPOINTMENT_TO_INVITE : INVITATION_NOT_SENT);
+      return { status: 'sent', say: invitationSentSay() };
+    } catch (error) {
+      if (!(error instanceof TimeoutError)) this.log.error(`send_invitation ${facts.callId}: ${describe(error)}`);
+      return notSent(INVITATION_NOT_SENT);
+    }
+  }
+
   /** Whose call this is: the metadata we minted it with, else the platform agent (a fail-open call has no metadata, ADR 0011 §2). */
   private async origin(facts: ToolCallFacts): Promise<Origin | null> {
     const tenantId = facts.metadata.tenant_id;
@@ -197,6 +223,11 @@ export function confirmedSay(day: string, at: string, invitation: boolean): stri
     'Nobody needs to confirm it again: never say the team will confirm, call or text about it.',
     'Then ask whether there is anything else, and stop there: wait for the answer before any goodbye.',
   ].join(' ');
+}
+
+/** 3 Dec QA: the address was asked about four more times after the caller's "Yes". */
+export function invitationSentSay(): string {
+  return 'The invitation is on its way to that email address. Tell the caller in one short sentence, without saying the address again. Then ask whether there is anything else, and stop there.';
 }
 
 const CALLER_ID = /^\+\d{7,15}$/;

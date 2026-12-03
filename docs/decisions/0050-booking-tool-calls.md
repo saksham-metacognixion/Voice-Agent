@@ -420,3 +420,51 @@ clear and the model did not follow them, so the answers now do the work:
 The answer shapes are server-side and reach every booking agent at the deploy; the new `time`
 parameter and tool descriptions reach a live agent at its next publish. Not yet run against a
 real model or call.
+
+## Addendum, 3 Dec 2026 — the email is asked for before booking, and `send_invitation`
+
+Staging, `call_dadb69200f74ca14720ecfb4708` (Luna salon, GPT-4.1 mini, stack v3), two cards:
+
+- The agent went name, phone, book. The block's "ask for the caller's name, and for an email
+  address" lost to the script's own steps, which name a phone number and no email. The booking
+  carried no guest, so Google sent no invitation.
+- Asked afterwards "will you send me an invitation by email?", the agent took an address, read
+  it back, and asked "Is that correct?" three more times, each after "Yes." It had no tool that
+  could use the address: only `book_appointment` put a guest on an event, and the block forbids
+  a second call to it. Nothing was sent, and the caller had been told it would be.
+- "Shall I book … for then?" / "Yes." was followed by "To confirm, you want to book … Is that
+  correct?". That second question was the block's own "read back the day, the time and the name
+  before you call book_appointment".
+
+Decided:
+
+- **`email` is a required argument of `book_appointment`.** An address, or an empty string for
+  a caller who has none or will not give one (`blankAsAbsent` already reads that as "no
+  guest"). The model has to answer for the email on every booking; the description says to
+  ask first and never to pass an address the caller did not say.
+- **The block gives the email its place in the order**: after the name and whatever else the
+  script asks for (a phone number), before the booking, "even when your instructions do not
+  mention one". It is read back once and the caller's yes is final.
+- **An agreed time is not confirmed twice.** The read-back of the whole appointment before
+  booking is gone: the caller agreeing to a time settles the day and time, and the name and the
+  email are each confirmed as they are taken (`CONFIRM_RULE`). `bookingSection()` tells the
+  generator not to write such a step.
+- **A third tool, `send_invitation {email}`**, for an address given or corrected after the
+  booking. `POST /webhooks/retell/tools/send_invitation` → `BookingToolsService.invite` →
+  `BookingService.invite`: the newest `confirmed` booking of that call (never another call's),
+  `GoogleCalendarGateway.inviteGuest` (a PATCH of the event's guest list and description with
+  `sendUpdates=all`, so Google sends the invitation), then `bookings.caller_email`. The guest
+  list is replaced, so a corrected address takes the first one's place. The address the row
+  already holds is answered `sent` without asking Google, which makes the platform's one retry
+  and the model asking again harmless; the time is not touched, so no lock is taken. Answers:
+  `sent`, or `not_sent` with a sentence of ours (no appointment on this call yet → book first;
+  an incomplete address → spell it again; the calendar did not answer or the event is gone →
+  "still booked, the invitation could not be sent on this call, the team will send it").
+- `CONFIRM_RULE` says where a read-back ends: the caller's yes settles the detail for the rest
+  of the call.
+
+A live agent gains the tool, the required argument and the new block at its next publish
+(`agents:republish --apply`). The route is server-side and is there at the deploy. Tests:
+`booking-rules.test.ts`, `retell.booking-tools.test.ts`, `guardrails-phone.test.ts`, and two
+cases in `test/d25-booking.e2e.test.ts` (70). **Not yet run against a real model or call**: no
+`bench:incall` scenario has the booking tools, so the proof is a staging call.

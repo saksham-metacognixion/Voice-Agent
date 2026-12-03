@@ -53,6 +53,12 @@ export interface BookInput {
   now?: Date;
 }
 
+/**
+ * `no_booking` = this call has no confirmed appointment to invite anyone to; `gone` = the
+ * business removed its event; `unavailable` = the calendar could not be asked or did not answer.
+ */
+export type InvitationOutcome = { status: 'sent'; bookingId: string; start: Date; timezone: string } | { status: 'not_sent'; reason: 'no_booking' | 'gone' | 'unavailable' };
+
 export type BookingOutcome =
   | { status: 'confirmed'; bookingId: string; start: Date; end: Date; /** True when an earlier request made this booking. */ repeated: boolean }
   | { status: 'not_confirmed'; reason: BookingFailureReason; /** Null when it was refused before anything was recorded. */ bookingId: string | null };
@@ -91,6 +97,13 @@ function isUniqueViolation(error: unknown): boolean {
 /** Postgres 23P01 from `bookings_no_overlap_excl`. Prisma has no code of its own for it. */
 function isOverlapViolation(error: unknown): boolean {
   return /23P01|bookings_no_overlap_excl|exclusion constraint/i.test(error instanceof Error ? error.message : '');
+}
+
+/** What the business reads on the event. */
+function eventDescription(row: { callerPhone?: string | null; callerEmail?: string | null; notes?: string | null }): string {
+  return [row.callerPhone ? `Phone: ${row.callerPhone}` : null, row.callerEmail ? `Email: ${row.callerEmail}` : null, row.notes ? `Notes: ${row.notes}` : null, 'Booked by phone through Oraly.']
+    .filter(Boolean)
+    .join('\n');
 }
 
 /** The calendar routes' errors, as the reason a booking records. */
@@ -222,6 +235,33 @@ export class BookingService {
     return { late };
   }
 
+  /**
+   * Adds the caller's email address to the appointment this call booked, so the calendar
+   * emails the invitation (3 Dec: an address given after "confirmed" went nowhere). The
+   * newest confirmed booking of the call is the one meant. Repeating it with the address the
+   * booking already holds asks nobody anything. The time is not touched, so no lock is taken.
+   */
+  async invite(input: { workspaceId: string; callId: string; email: string; answerBy?: number }): Promise<InvitationOutcome> {
+    const { workspaceId, callId, email } = input;
+    const row = await withWorkspace(workspaceId, (db) => db.booking.findFirst({ where: { tenantId: workspaceId, callId, status: 'confirmed' }, orderBy: { createdAt: 'desc' } }));
+    if (!row) return { status: 'not_sent', reason: 'no_booking' };
+    const sent: InvitationOutcome = { status: 'sent', bookingId: row.id, start: row.startsAt, timezone: row.timezone };
+    if (row.callerEmail === email) return sent;
+    if (timeLeft(input.answerBy) < BOOKING_MIN_INSERT_MS) return { status: 'not_sent', reason: 'unavailable' };
+    let there: boolean;
+    try {
+      there = await this.calendar.withCalendar(workspaceId, (access) =>
+        this.google.inviteGuest(access.accessToken, row.calendarId, eventIdFor(row.id), { email, description: eventDescription({ ...row, callerEmail: email }) }, googleTimeout(input.answerBy)),
+      );
+    } catch (error) {
+      this.log.warn(`booking ${row.id}: the invitation could not be added (${reasonOf(error)})`);
+      return { status: 'not_sent', reason: 'unavailable' };
+    }
+    if (!there) return { status: 'not_sent', reason: 'gone' };
+    await withWorkspace(workspaceId, (db) => db.booking.updateMany({ where: { id: row.id, tenantId: workspaceId }, data: { callerEmail: email } }));
+    return sent;
+  }
+
   /** The settings' verdict on a start time, before the calendar is asked anything. */
   private async plan(workspaceId: string, start: Date, now: Date): Promise<Slot | { refusal: BookingFailureReason }> {
     const context = await this.settings.context(workspaceId);
@@ -331,9 +371,7 @@ export class BookingService {
           {
             id: eventIdFor(row.id),
             summary: `Appointment with ${row.callerName}`,
-            description: [row.callerPhone ? `Phone: ${row.callerPhone}` : null, row.callerEmail ? `Email: ${row.callerEmail}` : null, row.notes ? `Notes: ${row.notes}` : null, 'Booked by phone through Oraly.']
-              .filter(Boolean)
-              .join('\n'),
+            description: eventDescription(row),
             start,
             end,
             timeZone: slot.timezone,

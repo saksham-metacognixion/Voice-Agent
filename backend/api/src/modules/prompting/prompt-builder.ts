@@ -280,6 +280,9 @@ export function spokenLinesSection(): string[] {
  *
  * The booking steps themselves are not the model's to write: `bookingBlock()` is appended at
  * the platform boundary like the guardrails. This keeps the script from contradicting it.
+ *
+ * 3 Dec: the script's own "confirm the details back" step put a second "is that correct?"
+ * after the caller had agreed to the time, and nothing in it asked for an email address.
  */
 export function bookingSection(booking: boolean): string[] {
   if (!booking) return [];
@@ -292,6 +295,10 @@ export function bookingSection(booking: boolean): string[] {
     'times; never write that the agent cannot book or confirm a slot, or that the team will call back',
     'or text to confirm the slot, the closing line included: a booked appointment needs no confirming.',
     'Keep the steps that come before the time, such as which service it is for.',
+    'The booking steps ask for the caller\'s name and for an email address to send the invitation to,',
+    'and confirm each once. Do not write a step that reads the whole appointment back for a second',
+    'confirmation before it is booked, and do not write that an invitation or a confirmation is sent',
+    'by text message.',
     'Where the brief asks for two preferred times or says only the team confirms a slot, that was',
     'written before booking was switched on: follow this section, and add a warning asking the',
     'customer to update that part of the brief.',

@@ -294,6 +294,30 @@ export class GoogleCalendarGateway {
     return { link: typeof body?.htmlLink === 'string' && body.htmlLink ? body.htmlLink : null, start: timed ? start : null, end: timed ? end : null };
   }
 
+  /**
+   * Puts one guest on an event of ours and has Google email them the invitation. The guest
+   * list is replaced, so a corrected address takes the place of the first one. False = the
+   * event is not there any more (the business deleted it), and nobody was invited.
+   */
+  async inviteGuest(accessToken: string, calendarId: string, eventId: string, guest: { email: string; description: string }, timeoutMs = GOOGLE_TIMEOUT_MS): Promise<boolean> {
+    const url = new URL(`${eventsUrl(calendarId)}/${encodeURIComponent(eventId)}`);
+    url.searchParams.set('sendUpdates', 'all');
+    const res = await this.send(
+      'event-invite',
+      url.toString(),
+      {
+        method: 'PATCH',
+        headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ attendees: [{ email: guest.email }], description: guest.description }),
+      },
+      timeoutMs,
+    );
+    if (res.status === 404 || res.status === 410) return false;
+    const body = await json(res);
+    if (!res.ok) throw refusal('event-invite', res.status, body);
+    return body?.status !== 'cancelled';
+  }
+
   /** Throws `GoogleCalendarMissing` when the account's calendar list no longer holds the calendar. */
   private async assertCalendarThere(accessToken: string, calendarId: string, timeoutMs: number): Promise<void> {
     const res = await this.send('calendar-get', `${CALENDAR_LIST_URL}/${encodeURIComponent(calendarId)}`, { headers: { authorization: `Bearer ${accessToken}` } }, timeoutMs);

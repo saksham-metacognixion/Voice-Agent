@@ -21780,6 +21780,25 @@
         ],
         "type": "object"
       },
+      "sendInvitationAnswer": {
+        "properties": {
+          "say": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "sent",
+              "not_sent"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "say"
+        ],
+        "type": "object"
+      },
       "signInMethodsResponse": {
         "properties": {
           "available": {
@@ -49188,6 +49207,52 @@
         },
         "security": [],
         "summary": "The agent's check_availability tool during a call: the free times on one date. Always 200 with a status of ours once the signature verified",
+        "tags": [
+          "webhooks"
+        ],
+        "x-auth": "webhook:retell",
+        "x-client": false
+      }
+    },
+    "/webhooks/retell/tools/send_invitation": {
+      "post": {
+        "description": "Spec ADR 0050.",
+        "operationId": "retellToolSendInvitation",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/RetellSignature"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/sendInvitationAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "204": {
+            "description": "Duplicate of an event already processed — nothing to do (§13.10)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_SIGNATURE}",
+            "x-error-codes": [
+              "INVALID_SIGNATURE"
+            ]
+          }
+        },
+        "security": [],
+        "summary": "The agent's send_invitation tool during a call: adds the caller's email address to the appointment the call booked. Always 200 with a status of ours once the signature verified",
         "tags": [
           "webhooks"
         ],

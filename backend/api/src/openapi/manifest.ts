@@ -1575,6 +1575,18 @@ export const MANIFEST: readonly EndpointSpec[] = [
   },
   {
     method: 'POST',
+    path: '/webhooks/retell/tools/send_invitation',
+    operationId: 'retellToolSendInvitation',
+    summary: "The agent's send_invitation tool during a call: adds the caller's email address to the appointment the call booked. Always 200 with a status of ours once the signature verified",
+    tag: 'webhooks',
+    spec: 'ADR 0050',
+    response: { schema: 'sendInvitationAnswer' },
+    client: false,
+    webhook: 'retell',
+    errors: ['INVALID_SIGNATURE'],
+  },
+  {
+    method: 'POST',
     path: '/webhooks/stripe',
     operationId: 'stripeWebhook',
     summary: 'checkout.session.*, payment_intent.*, invoice.*, charge.dispute.created',

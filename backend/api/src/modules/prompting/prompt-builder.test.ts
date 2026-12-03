@@ -650,6 +650,12 @@ describe('booking in the generation turns', () => {
     expect(bookingSection(true).join(' ')).toMatch(/call back or text to confirm the slot, the closing line included/);
   });
 
+  it('tells the generator the booking steps take the email, and to write no second confirmation (3 Dec QA)', () => {
+    const section = bookingSection(true).join(' ');
+    expect(section).toMatch(/ask for the caller's name and for an email address to send the invitation to/);
+    expect(section).toMatch(/Do not write a step that reads the whole appointment back for a second confirmation before it is booked/);
+  });
+
   it('changes nothing in a template with no booking lines', () => {
     const receptionist = loadTemplate('receptionist');
     expect(templateWithBooking(receptionist)).toEqual({ steps: receptionist.steps, rules: receptionist.rules });

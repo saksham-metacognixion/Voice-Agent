@@ -342,11 +342,11 @@ export function slotProblem(settings: BookingSettings, timeZone: string, start: 
 
 // ------------------------------------------------------------------ the agent's two tools (ADR 0050)
 
-export const BOOKING_TOOL_NAMES = ['check_availability', 'book_appointment'] as const;
+export const BOOKING_TOOL_NAMES = ['check_availability', 'book_appointment', 'send_invitation'] as const;
 export type BookingToolName = (typeof BOOKING_TOOL_NAMES)[number];
 
 /** How long the voice platform waits for each tool. Set on the tool itself, never left to its default. */
-export const BOOKING_TOOL_TIMEOUT_MS: Record<BookingToolName, number> = { check_availability: 5_000, book_appointment: 8_000 };
+export const BOOKING_TOOL_TIMEOUT_MS: Record<BookingToolName, number> = { check_availability: 5_000, book_appointment: 8_000, send_invitation: 6_000 };
 /** We answer this far ahead of the platform's timeout: past it the model is handed an error text of the platform's. */
 export const BOOKING_TOOL_MARGIN_MS = 1_500;
 /**
@@ -415,6 +415,21 @@ export const bookAppointmentAnswer = z.object({
   say: z.string(),
 });
 export type BookAppointmentAnswer = z.infer<typeof bookAppointmentAnswer>;
+
+/**
+ * 3 Dec, staging: an email address given after "confirmed" was read back four times and went
+ * nowhere, since only book_appointment could put a guest on an event. This adds the address
+ * to the appointment the call already booked.
+ */
+export const sendInvitationArgs = z.object({ email: z.string().trim().toLowerCase().email().max(254) });
+export type SendInvitationArgs = z.infer<typeof sendInvitationArgs>;
+
+export const sendInvitationAnswer = z.object({
+  /** `sent` = the calendar took the guest and sends the invitation itself. */
+  status: z.enum(['sent', 'not_sent']),
+  say: z.string(),
+});
+export type SendInvitationAnswer = z.infer<typeof sendInvitationAnswer>;
 
 /**
  * GET /booking/appointments. `upcoming` is what is in the calendar or still being settled and

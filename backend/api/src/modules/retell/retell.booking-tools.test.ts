@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { toolCallFacts } from './retell-tool-call';
 import { bookingTools } from './retell.gateway';
 
-/* ADR 0050: the shape of the two booking tools, and what is read from a request to them. */
+/* ADR 0050: the shape of the booking tools, and what is read from a request to them. */
 describe('bookingTools', () => {
   const tools = bookingTools((tool) => `https://api.test/webhooks/retell/tools/${tool}`);
 
@@ -11,6 +11,7 @@ describe('bookingTools', () => {
     expect(tools.map((t) => [t.name, t.url])).toEqual([
       ['check_availability', 'https://api.test/webhooks/retell/tools/check_availability'],
       ['book_appointment', 'https://api.test/webhooks/retell/tools/book_appointment'],
+      ['send_invitation', 'https://api.test/webhooks/retell/tools/send_invitation'],
     ]);
     for (const tool of tools) {
       expect(tool).toMatchObject({ type: 'custom', method: 'POST' });
@@ -18,16 +19,28 @@ describe('bookingTools', () => {
     }
   });
 
-  it('sets a timeout on both, retries the read once and never the booking', () => {
+  it('sets a timeout on each, retries the read and the invitation once and never the booking', () => {
     expect(tools.map((t) => [t.timeout_ms, t.max_retry])).toEqual([
       [BOOKING_TOOL_TIMEOUT_MS.check_availability, 1],
       [BOOKING_TOOL_TIMEOUT_MS.book_appointment, 0],
+      [BOOKING_TOOL_TIMEOUT_MS.send_invitation, 1],
     ]);
   });
 
-  it('asks for a date, a time and a name, and leaves the email optional', () => {
+  it('makes the model answer for the email on every booking: an address, or empty for a caller with none (3 Dec QA)', () => {
     expect((tools[0]!.parameters as { required: string[] }).required).toEqual(['date']);
-    expect((tools[1]!.parameters as { required: string[] }).required).toEqual(['date', 'time', 'name']);
+    const book = tools[1]!.parameters as { required: string[]; properties: Record<string, { description: string }> };
+    expect(book.required).toEqual(['date', 'time', 'name', 'email']);
+    expect(book.properties.email!.description).toMatch(/Ask for it before you call this tool/);
+    expect(book.properties.email!.description).toMatch(/An empty string only when you asked and the caller has no email address/);
+    expect(tools[1]!.description).toMatch(/has been asked for an email address/);
+  });
+
+  it('gives an address taken after the booking a tool of its own', () => {
+    const invite = tools[2]!;
+    expect((invite.parameters as { required: string[] }).required).toEqual(['email']);
+    expect(invite.description).toMatch(/appointment already confirmed on this call/);
+    expect(invite.description).toMatch(/Never use it before an appointment is confirmed/);
   });
 
   it('names no provider in anything the model reads', () => {

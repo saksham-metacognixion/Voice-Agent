@@ -868,6 +868,65 @@ describe("the agent's booking tools", () => {
     expect(JSON.stringify(down.body)).not.toMatch(/google|503|upstream/i);
   });
 
+  it('sends the invitation to an address given after the booking, once, and keeps it on the appointment (3 Dec QA)', async () => {
+    const { ws } = await bookable('tl-invite');
+    const callId = `call_${randomUUID()}`;
+    // Booked the way the model is told to for a caller with no address yet: an empty email.
+    expect((await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '09:30', name: 'Dana Lee', email: '', notes: 'Cleaning' }, { callId }))).body.status).toBe('confirmed');
+    expect(google.inserts[0]!.sendUpdates).toBe('none');
+    const [booked] = await rows(ws);
+
+    const sent = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'Dana@Example.test' }, { callId }));
+    expect(sent).toMatchObject({ status: 200, body: { status: 'sent' } });
+    expect(sent.body.say).toMatch(/on its way/);
+    expect(sent.body.say).not.toMatch(/dana@example\.test/i);
+    expect(google.invites).toMatchObject([{ calendarId: BOOKINGS, eventId: eventIdFor(booked!.id), sendUpdates: 'all', body: { attendees: [{ email: 'dana@example.test' }] } }]);
+    expect(String(google.invites[0]!.body.description)).toMatch(/Email: dana@example\.test/);
+    expect(String(google.invites[0]!.body.description)).toMatch(/Notes: Cleaning/);
+    expect(await rows(ws)).toMatchObject([{ status: 'confirmed', callerEmail: 'dana@example.test', startsAt: at(MONDAY, '09:30') }]);
+
+    // The platform's retry, or the model asking again: the calendar is not asked twice.
+    expect((await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId }))).body.status).toBe('sent');
+    expect(google.invites).toHaveLength(1);
+    // A corrected address takes the place of the first one.
+    expect((await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana.lee@example.test' }, { callId }))).body.status).toBe('sent');
+    expect(google.invites[1]!.body.attendees).toEqual([{ email: 'dana.lee@example.test' }]);
+    expect(await rows(ws)).toMatchObject([{ callerEmail: 'dana.lee@example.test' }]);
+    expect(google.inserts).toHaveLength(1);
+  });
+
+  it('says the invitation was not sent when it was not, in words of ours, and invites nobody', async () => {
+    const { ws } = await bookable('tl-invite-no');
+    const callId = `call_${randomUUID()}`;
+    // Nothing booked on this call yet.
+    const early = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId }));
+    expect(early).toMatchObject({ status: 200, body: { status: 'not_sent' } });
+    expect(early.body.say).toMatch(/Book the appointment first/);
+
+    expect((await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '10:00', name: 'Dana Lee', email: '' }, { callId }))).body.status).toBe('confirmed');
+    const incomplete = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana at example' }, { callId }));
+    expect(incomplete.body.status).toBe('not_sent');
+    expect(incomplete.body.say).toMatch(/not a complete address/);
+
+    // Another call's address never lands on this call's appointment.
+    expect((await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId: `call_${randomUUID()}` }))).body.status).toBe('not_sent');
+
+    google.down.add('eventPatch');
+    const down = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId }));
+    expect(down).toMatchObject({ status: 200, body: { status: 'not_sent' } });
+    expect(down.body.say).toMatch(/still booked/);
+    expect(down.body.say).toMatch(/the team will send it/);
+    expect(JSON.stringify(down.body)).not.toMatch(/google|503|upstream|calendar_/i);
+    google.down.delete('eventPatch');
+
+    // The business deleted the event: there is nothing to invite anyone to.
+    const [booked] = await rows(ws);
+    google.removeEvent(BOOKINGS, eventIdFor(booked!.id));
+    expect((await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId }))).body.status).toBe('not_sent');
+    expect(google.invites).toHaveLength(0);
+    expect(await rows(ws)).toMatchObject([{ callerEmail: null }]);
+  });
+
   it('refuses a request whose signature does not verify, and does nothing', async () => {
     const { ws } = await bookable('tl-sig');
     const gateway = h.retell as unknown as { verifyWebhookSignature: () => Promise<boolean> };
@@ -877,6 +936,7 @@ describe("the agent's booking tools", () => {
       const res = await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '09:00', name: 'Dana Lee' }));
       expect(res.status).toBe(401);
       expect((await post('check_availability', envelope(ws, 'check_availability', { date: MONDAY }))).status).toBe(401);
+      expect((await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }))).status).toBe(401);
     } finally {
       gateway.verifyWebhookSignature = original;
     }

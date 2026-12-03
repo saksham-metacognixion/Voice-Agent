@@ -40,10 +40,34 @@ describe('the booking rules in the runtime prompt', () => {
     expect(block).toMatch(/A confirmed appointment is booked: never add that the team will confirm, call or text about it, even where your instructions say so/);
   });
 
+  it('ask for an email address before booking, once, and let a caller without one book (3 Dec QA)', () => {
+    const block = bookingBlock();
+    expect(block).toMatch(/Always ask for the email address before you book, even when your instructions do not mention one/);
+    expect(block).toMatch(/after any other detail your instructions ask for, such as a phone number/);
+    expect(block).toMatch(/read it back once, and take their "yes" as final: never read it back or ask about it again/);
+    expect(block).toMatch(/can still book: pass an empty email/);
+    // The email step comes before the rule about what "confirmed" means.
+    expect(block.indexOf('Always ask for the email address')).toBeLessThan(block.indexOf('Say the appointment is confirmed only when'));
+  });
+
+  it('do not confirm an agreed time a second time (3 Dec QA: "Shall I book?" / "Yes." / "To confirm … is that correct?")', () => {
+    const block = bookingBlock();
+    expect(block).toMatch(/the day and the time are settled: never ask again whether to book it or whether the day and time are correct/);
+    expect(block).toMatch(/do not read the whole appointment back before you book/);
+    expect(block).not.toMatch(/read back the day, the time and the name/);
+  });
+
+  it('send an address given after the booking through send_invitation, and promise nothing it did not confirm (3 Dec QA)', () => {
+    const block = bookingBlock();
+    expect(block).toMatch(/after the appointment is confirmed, read it back once, and on their "yes" call send_invitation with it in that same turn/);
+    expect(block).toMatch(/never call book_appointment for it/);
+    expect(block).toMatch(/Say the invitation is sent only when send_invitation returned status "sent"/);
+    expect(block).toMatch(/the invitation could not be sent on this call, and that the team will send it/);
+  });
+
   it('say what the model may claim, and name no provider', () => {
     const block = bookingBlock();
     expect(block).toMatch(/confirmed only when book_appointment returned status "confirmed"/);
-    expect(block).toMatch(/letter by letter/);
     expect(block).toMatch(/Offer only the times it returned/);
     expect(block).not.toMatch(/google|retell/i);
   });
