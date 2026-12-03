@@ -468,3 +468,12 @@ A live agent gains the tool, the required argument and the new block at its next
 `booking-rules.test.ts`, `retell.booking-tools.test.ts`, `guardrails-phone.test.ts`, and two
 cases in `test/d25-booking.e2e.test.ts` (70). **Not yet run against a real model or call**: no
 `bench:incall` scenario has the booking tools, so the proof is a staging call.
+
+## Addendum, 3 Dec 2026 (later) — the event title names the business
+
+The caller is a guest on the business's own event, so the invitation they receive carries the
+title written for the business: "Appointment with Ria" was sent to Ria. `eventSummary()` now
+writes `Appointment at <workspace name>: <caller name>`, which reads from both sides
+(`BookingContext.businessName`). Events already in a calendar keep their title. The notes
+(phone, email, what it is for, "Booked by phone through Oraly.") are unchanged: the guest
+reads their own details there.

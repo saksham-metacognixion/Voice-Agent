@@ -67,6 +67,7 @@ type BookingRow = Prisma.BookingGetPayload<object>;
 
 interface Slot {
   settings: BookingSettings;
+  businessName: string;
   timezone: string;
   start: Date;
   end: Date;
@@ -99,7 +100,17 @@ function isOverlapViolation(error: unknown): boolean {
   return /23P01|bookings_no_overlap_excl|exclusion constraint/i.test(error instanceof Error ? error.message : '');
 }
 
-/** What the business reads on the event. */
+/**
+ * The event's title. The caller is a guest on the business's own event and reads the same
+ * title in their invitation: "Appointment with Ria" was sent to Ria (3 Dec QA). It names the
+ * business for the caller and the caller for the business.
+ */
+export function eventSummary(callerName: string, businessName: string): string {
+  const business = businessName.trim();
+  return business ? `Appointment at ${business}: ${callerName}` : `Appointment: ${callerName}`;
+}
+
+/** The event's notes, read by the business and by a caller who was invited. */
 function eventDescription(row: { callerPhone?: string | null; callerEmail?: string | null; notes?: string | null }): string {
   return [row.callerPhone ? `Phone: ${row.callerPhone}` : null, row.callerEmail ? `Email: ${row.callerEmail}` : null, row.notes ? `Notes: ${row.notes}` : null, 'Booked by phone through Oraly.']
     .filter(Boolean)
@@ -268,7 +279,7 @@ export class BookingService {
     if (!context.settings || !context.timezoneValid) return { refusal: 'booking_not_configured' };
     const problem = slotProblem(context.settings, context.timezone, start.getTime(), now.getTime());
     if (problem) return { refusal: problem };
-    return { settings: context.settings, timezone: context.timezone, start, end: new Date(start.getTime() + context.settings.appointment_minutes * MINUTE_MS) };
+    return { settings: context.settings, businessName: context.businessName, timezone: context.timezone, start, end: new Date(start.getTime() + context.settings.appointment_minutes * MINUTE_MS) };
   }
 
   /**
@@ -370,7 +381,7 @@ export class BookingService {
           access.calendarId,
           {
             id: eventIdFor(row.id),
-            summary: `Appointment with ${row.callerName}`,
+            summary: eventSummary(row.callerName, slot.businessName),
             description: eventDescription(row),
             start,
             end,

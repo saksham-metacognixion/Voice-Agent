@@ -741,3 +741,13 @@ rule said nothing about a change, and the agent had a confirmed number it could 
   phone argument made of digits and punctuation only.
 - The sentence said while booking repeated the name, the number and the email; the tool's
   `execution_message_description` now forbids that.
+
+## Addendum, 3 Dec 2026 (later) — an email address is read back letter by letter, as a question
+
+Staging, `call_a61797e9954f6cd661a7c38f58c` (Lead Qualification, no booking block). The caller
+spelled "S k y t e s t. Four one one at Gmail dot com."; the transcript had it right and the
+agent answered "I have your email as skytetest.411@gmail.com", an extra "te" and a dot, with
+no question. The letter-by-letter read-back lived only in the Appointments block.
+`CONFIRM_RULE` now says it for every agent: one character at a time, exactly what was
+spelled, nothing added or run together, and always ending in a question. Unmeasured. A check
+of a captured email against the caller's own turns, like `captured-phones.ts`, is not built.

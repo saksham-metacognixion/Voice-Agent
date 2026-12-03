@@ -133,6 +133,10 @@ describe('the 1 Dec rules on what the agent says', () => {
   it('says a name, a number and an email back, and a correction again before anything else', () => {
     expect(CONFIRM_RULE).toMatch(/^Say a name, a phone number and an email address back to the caller when you take it, once each/);
     expect(CONFIRM_RULE).toMatch(/ask whether you have it right before you ask for anything else: the whole name as you heard it, first name and last name, never the first name alone/);
+    // 3 Dec: "S k y t e s t four one one" said back as "skytetest.411@gmail.com", as a statement.
+    expect(CONFIRM_RULE).toMatch(/Say an email address back one character at a time, exactly the letters and digits the caller spelled, in their order/);
+    expect(CONFIRM_RULE).toMatch(/never add, drop, double or move a letter, never add a dot or a dash the caller did not say, and never run the letters together into a word or a name/);
+    expect(CONFIRM_RULE).toMatch(/Always end the read-back with a question, such as "is that right\?": never state a detail as a fact/);
     // 3 Dec: an email address read back four times, each after "Yes.".
     expect(CONFIRM_RULE).toMatch(/The caller's "yes" to what you said back settles that detail for the rest of the call: use it as it is, and never say it back or ask whether it is right again, in the same words or in others/);
     expect(CONFIRM_RULE).toMatch(/say the corrected detail back in full and wait for the caller to say it is right/);

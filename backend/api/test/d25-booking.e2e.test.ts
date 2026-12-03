@@ -311,11 +311,13 @@ describe('making a booking (exit check)', () => {
     expect(sent.sendUpdates).toBe('all');
     expect(sent.body).toMatchObject({
       id: eventIdFor(row!.id),
-      summary: 'Appointment with Dana Lee',
       start: { dateTime: iso(MONDAY, '09:30'), timeZone: TORONTO },
       end: { dateTime: iso(MONDAY, '10:00'), timeZone: TORONTO },
       attendees: [{ email: 'dana@example.test' }],
     });
+    // The caller is a guest on this event: the title names the business for them and the caller for the business (3 Dec QA).
+    const business = (await adminDb.tenant.findUniqueOrThrow({ where: { id: ws.workspaceId }, select: { name: true } })).name;
+    expect(sent.body.summary).toBe(`Appointment at ${business}: Dana Lee`);
     expect(String(sent.body.description)).toContain('+14165550123');
     // The time is gone from the next availability answer.
     expect((await freeOn(ws, MONDAY)).body.days[0]!.slots.map((s) => s.start)).not.toContain(iso(MONDAY, '09:30'));

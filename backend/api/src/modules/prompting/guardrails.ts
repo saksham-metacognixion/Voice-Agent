@@ -159,9 +159,14 @@ export const DETAILS_RULE =
  *
  * 3 Dec, staging: an email address was read back four times, each after "Yes.", spelt a
  * little differently each time. The rule now says where a read-back ends.
+ *
+ * Same day, a Lead Qualification agent (no booking block, so no letter-by-letter rule):
+ * "S k y t e s t. Four one one at Gmail dot com." was answered "I have your email as
+ * skytetest.411@gmail.com", an extra "te" and a dot, stated with no question. The
+ * letter-by-letter read-back and the question are now every agent's.
  */
 export const CONFIRM_RULE =
-  'Say a name, a phone number and an email address back to the caller when you take it, once each, and ask whether you have it right before you ask for anything else: the whole name as you heard it, first name and last name, never the first name alone, and an email address in full. The caller\'s "yes" to what you said back settles that detail for the rest of the call: use it as it is, and never say it back or ask whether it is right again, in the same words or in others. When the caller corrects a detail, say the corrected detail back in full and wait for the caller to say it is right before anything else: a correction is never a goodbye and never the end of the call. What the caller says when asked for an email address is the email address, never their name.';
+  'Say a name, a phone number and an email address back to the caller when you take it, once each, and ask whether you have it right before you ask for anything else: the whole name as you heard it, first name and last name, never the first name alone, and an email address in full. Say an email address back one character at a time, exactly the letters and digits the caller spelled, in their order, with "at" and "dot" where the caller said them: never add, drop, double or move a letter, never add a dot or a dash the caller did not say, and never run the letters together into a word or a name. Always end the read-back with a question, such as "is that right?": never state a detail as a fact ("I have your email as …") and move on. The caller\'s "yes" to what you said back settles that detail for the rest of the call: use it as it is, and never say it back or ask whether it is right again, in the same words or in others. When the caller corrects a detail, say the corrected detail back in full and wait for the caller to say it is right before anything else: a correction is never a goodbye and never the end of the call. What the caller says when asked for an email address is the email address, never their name.';
 
 /**
  * Not in §9.4. 1 Dec, staging: "catering for 30 people" was transcribed with a swear word

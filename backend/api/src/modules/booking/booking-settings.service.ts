@@ -14,6 +14,8 @@ import type { WorkspaceContext } from '../auth';
 
 /** What availability and booking read before anything else: the saved settings and the zone they are in. */
 export interface BookingContext {
+  /** The workspace's name, as the caller's invitation names it. */
+  businessName: string;
   /** Null until the workspace has saved its booking settings. */
   settings: BookingSettings | null;
   timezone: string;
@@ -45,10 +47,10 @@ function fromRow(row: SettingsRow): BookingSettings | null {
 export class BookingSettingsService {
   async context(workspaceId: string): Promise<BookingContext> {
     const { tenant, row } = await withWorkspace(workspaceId, async (db) => ({
-      tenant: await db.tenant.findUniqueOrThrow({ where: { id: workspaceId }, select: { timezone: true } }),
+      tenant: await db.tenant.findUniqueOrThrow({ where: { id: workspaceId }, select: { timezone: true, name: true } }),
       row: await db.bookingSetting.findUnique({ where: { tenantId: workspaceId } }),
     }));
-    return { settings: row ? fromRow(row) : null, timezone: tenant.timezone, timezoneValid: isTimeZone(tenant.timezone), updatedAt: row?.updatedAt ?? null };
+    return { settings: row ? fromRow(row) : null, businessName: tenant.name, timezone: tenant.timezone, timezoneValid: isTimeZone(tenant.timezone), updatedAt: row?.updatedAt ?? null };
   }
 
   /** GET /booking/settings. Before a first save the answer is a proposal, marked `saved: false`. */
