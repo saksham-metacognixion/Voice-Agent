@@ -329,6 +329,13 @@ describe('what the agent is handed to say (2 Dec QA)', () => {
     expect(spokenTime(h(14, 30), 'fr-CA')).toMatch(/^14\sh\s30$/);
     expect(spokenTime(h(9), 'ar-SA')).toMatch(/9/);
     expect(spokenTime(h(9), 'not a language')).toBe('9 AM');
+    // 3 Dec: "10 am" under en-IN was read out as the word "am".
+    for (const english of ['en-IN', 'en-GB', 'en-AU', 'en-NZ']) {
+      expect(spokenTime(h(10), english)).toBe('10 AM');
+      expect(spokenTime(h(16, 30), english)).toBe('4:30 PM');
+    }
+    expect(spokenTime(h(12), 'en-IN')).toBe('12 PM');
+    expect(spokenTime(h(0), 'en-GB')).toBe('12 AM');
     expect(spokenDay('2026-12-03', 'en-US')).toBe('Thursday, December 3');
     expect(spokenDay('2026-12-03', 'fr-CA')).toBe('jeudi 3 décembre');
     expect(spokenDay('2026-12-03')).not.toMatch(/2026|12-03/);

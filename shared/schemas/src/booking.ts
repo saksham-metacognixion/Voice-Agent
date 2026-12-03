@@ -513,9 +513,17 @@ function speechLocale(language: string | undefined): string {
  * o'clock PM"; handed nothing to say, it worked the words out itself.
  */
 export function spokenTime(minutes: number, language?: string): string {
+  const locale = speechLocale(language);
+  // 3 Dec, staging (en-IN): Intl writes "10 am" for every English locale but en-US, and the
+  // voice read "am" as the word. English times are written here, capitals always.
+  if (locale.toLowerCase().split('-')[0] === 'en') {
+    const hour = Math.floor(minutes / 60) % 24;
+    const minute = minutes % 60;
+    return `${hour % 12 === 0 ? 12 : hour % 12}${minute === 0 ? '' : `:${String(minute).padStart(2, '0')}`} ${hour < 12 ? 'AM' : 'PM'}`;
+  }
   const at = new Date(Date.UTC(2027, 0, 4, Math.floor(minutes / 60), minutes % 60));
   const options: Intl.DateTimeFormatOptions = minutes % 60 === 0 ? { hour: 'numeric', timeZone: 'UTC' } : { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' };
-  return new Intl.DateTimeFormat(speechLocale(language), options).format(at);
+  return new Intl.DateTimeFormat(locale, options).format(at);
 }
 
 /** A `YYYY-MM-DD` date as it is said: "Thursday, December 3" (2 Dec, staging: "Thursday 2026-12-03" was read out). */

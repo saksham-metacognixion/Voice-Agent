@@ -477,3 +477,12 @@ writes `Appointment at <workspace name>: <caller name>`, which reads from both s
 (`BookingContext.businessName`). Events already in a calendar keep their title. The notes
 (phone, email, what it is for, "Booked by phone through Oraly.") are unchanged: the guest
 reads their own details there.
+
+## Addendum, 3 Dec 2026 (later still) — English times are written "10 AM" in every locale
+
+Staging, `call_0b257dd7eb0d7eacb95b8519688` (Luna salon, `en-IN`). `spokenTime()` formatted
+with `Intl` in the agent's language, and `Intl` writes "10 am" for every English locale but
+`en-US`; told to say the times exactly as written, the voice read "am" as the word.
+English times are now written in code ("10 AM", "4:30 PM"), capitals always; other languages
+keep `Intl`. `spokenDay()` is unchanged: "Tuesday, 8 December" is how en-IN says a date.
+Server-side, so it holds from the deploy with no republish.
