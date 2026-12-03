@@ -36,6 +36,10 @@ describe('bookingTools', () => {
     expect(tools[1]!.description).toMatch(/has been asked for an email address/);
   });
 
+  it('keeps the caller\'s details out of the sentence said while booking (3 Dec: name, number and email read out again)', () => {
+    expect(tools[1]!.execution_message_description).toMatch(/do not repeat the name, the phone number or the email address/);
+  });
+
   it('gives an address taken after the booking a tool of its own', () => {
     const invite = tools[2]!;
     expect((invite.parameters as { required: string[] }).required).toEqual(['email']);

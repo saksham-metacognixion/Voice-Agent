@@ -759,7 +759,8 @@ export function bookingTools(urlOf: (tool: BookingToolName) => string): Retell.L
       url: urlOf('book_appointment'),
       description:
         'Books one appointment. Call it once, only after the caller has agreed to a time that check_availability returned, has given their name and has been asked for an email address. Never call it again for an appointment that is already confirmed.',
-      execution_message_description: 'One short sentence telling the caller you are booking the appointment. Never say it is booked or confirmed here, and never say a date or a time as numbers.',
+      execution_message_description:
+        'One short sentence telling the caller you are booking the appointment, such as "One moment while I book that." Never say it is booked or confirmed here, never say a date or a time as numbers, and do not repeat the name, the phone number or the email address.',
       timeout_ms: BOOKING_TOOL_TIMEOUT_MS.book_appointment,
       max_retry: 0,
       parameters: {

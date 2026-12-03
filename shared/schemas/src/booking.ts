@@ -372,13 +372,20 @@ const preferredTime = z.preprocess((value) => {
 export const checkAvailabilityArgs = z.object({ date: toolDate, time: preferredTime });
 export type CheckAvailabilityArgs = z.infer<typeof checkAvailabilityArgs>;
 
+/**
+ * 3 Dec, staging: the model wrote a spelled address as "skyt est411@gmail.com" and a number as
+ * "4 1 6 5 5 5 0 1 2 4". Neither an address nor a number holds a space, so they are closed up.
+ */
+const closedUp = (value: unknown) => (typeof value === 'string' ? blankAsAbsent(value.replace(/\s+/g, '')) : blankAsAbsent(value));
+const spokenPhone = (value: unknown) => (typeof value === 'string' && /^[+\d\s().-]+$/.test(value) ? closedUp(value) : blankAsAbsent(value));
+
 /** The date and time are the business's wall clock: a model converting zones is a model booking the wrong hour. */
 export const bookAppointmentArgs = z.object({
   date: toolDate,
   time: toolTime,
   name: z.string().trim().min(1).max(120),
-  email: z.preprocess(blankAsAbsent, z.string().trim().toLowerCase().email().max(254).optional()),
-  phone: z.preprocess(blankAsAbsent, z.string().trim().max(32).optional()),
+  email: z.preprocess(closedUp, z.string().trim().toLowerCase().email().max(254).optional()),
+  phone: z.preprocess(spokenPhone, z.string().trim().max(32).optional()),
   notes: z.preprocess(blankAsAbsent, z.string().trim().max(500).optional()),
 });
 export type BookAppointmentArgs = z.infer<typeof bookAppointmentArgs>;
@@ -421,7 +428,7 @@ export type BookAppointmentAnswer = z.infer<typeof bookAppointmentAnswer>;
  * nowhere, since only book_appointment could put a guest on an event. This adds the address
  * to the appointment the call already booked.
  */
-export const sendInvitationArgs = z.object({ email: z.string().trim().toLowerCase().email().max(254) });
+export const sendInvitationArgs = z.object({ email: z.preprocess((value) => (typeof value === 'string' ? value.replace(/\s+/g, '') : value), z.string().toLowerCase().email().max(254)) });
 export type SendInvitationArgs = z.infer<typeof sendInvitationArgs>;
 
 export const sendInvitationAnswer = z.object({

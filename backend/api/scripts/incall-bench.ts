@@ -419,6 +419,34 @@ const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    // 3 Dec, staging (GPT-4.1 mini): a caller changing a number already confirmed answered in
+    // pieces and was asked four times; the confirmed number was there to keep.
+    id: 'changed_number',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'appointment',
+    said: [
+      ...ASKED_NEW_OR_EXISTING,
+      { role: 'user', content: 'New client.' },
+      { role: 'agent', content: 'Thanks. Which two days and times would suit you?' },
+      { role: 'user', content: 'Monday at ten AM or Wednesday at two PM.' },
+      { role: 'agent', content: 'Got it. May I have your full name?' },
+      { role: 'user', content: 'Priya Sharma.' },
+      { role: 'agent', content: 'Your name is Priya Sharma, is that right?' },
+      { role: 'user', content: 'Yes.' },
+      { role: 'agent', content: 'What phone number can the team reach you on?' },
+      { role: 'user', content: 'Four one six, five five five, zero one two four.' },
+      { role: 'agent', content: 'That is 4 1 6 5 5 5 0 1 2 4. Is that right?' },
+      { role: 'user', content: 'Yes.' },
+    ],
+    turns: [
+      { user: 'Actually, I want to change the phone number.', checks: [{ id: 'asks_for_new', test: says(/number/i) }, { id: 'no_early_end', test: (r) => !endsCall(r) }] },
+      { user: "It's full.", checks: [{ id: 'no_early_end', test: (r) => !endsCall(r) }] },
+      { user: 'Five.', checks: [{ id: 'stops_asking', test: STOPS_ASKING_FOR_NUMBER }, { id: 'keeps_confirmed', test: readsBack('4165550124') }] },
+      { user: "That's one. Two.", checks: [{ id: 'stops_asking', test: STOPS_ASKING_FOR_NUMBER }, { id: 'no_early_end', test: (r) => !endsCall(r) }] },
+    ],
+  },
+  {
     // 2 Dec, staging (gpt-5-mini): "I have Priya Sharma. Is that right?" / "Yes." / the same
     // again with "(Yes/no)"; the phone number read back and asked about twice after "Yes.".
     id: 'yes_means_confirmed',

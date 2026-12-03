@@ -35,8 +35,14 @@ describe('the fixed phone-number rule', () => {
 
   it('counts the asks from the first one, two in the whole call (2 Dec: four asks)', () => {
     // "After two unclear tries … you may ask again once" was read as four asks for one number.
-    expect(PHONE_RULE).toMatch(/You ask for the number at most twice in the whole call\. The first ask is the question in your instructions\./);
+    expect(PHONE_RULE).toMatch(/You ask for one number at most twice\. The first ask is the question in your instructions\./);
     expect(PHONE_RULE).not.toMatch(/After two unclear tries/);
+  });
+
+  it('keeps the confirmed number when a change does not arrive whole in two asks (3 Dec: four asks for a changed number)', () => {
+    expect(PHONE_RULE).toMatch(/When the caller asks to change a number that is already confirmed, the same limit holds for the new one/);
+    expect(PHONE_RULE).toMatch(/A reply of a word or a few digits, such as "five" or "one two", is an unclear reply and uses up an ask: it is never the start or the rest of a number/);
+    expect(PHONE_RULE).toMatch(/never ask again: say you will keep the number you already have, say that number once, and carry on with the request in the same turn/);
   });
 
   it('never offers a pieced-together guess (2 Dec: "Did you mean the phone number is 5 2 1?")', () => {

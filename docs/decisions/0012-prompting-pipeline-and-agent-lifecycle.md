@@ -721,3 +721,23 @@ staging since; every bench retest was on GPT-4.1 mini. On the two 2 Dec calls
 Unmeasured: the new wording has not been run on `bench:incall` (scenario `yes_means_confirmed`
 added) or on a voice call. Staging needs `pnpm db:seed` (stack v2 and v3) and a republish of
 its live agents before a retest means anything.
+
+## Addendum, 3 Dec 2026 — a changed phone number, and spaces in a tool's arguments
+
+Staging, `call_2770d6949ab61e72b93138024b0` (Luna salon, GPT-4.1 mini). The first number was
+taken, read back once and confirmed. The caller then asked to change it and answered in pieces
+("It's full", "Five.", "That's one. Two,"), and was asked for the number four times.
+`PHONE_RULE` said "at most twice in the whole call": the first number had used that up, the
+rule said nothing about a change, and the agent had a confirmed number it could have kept.
+
+- The limit is per number ("You ask for one number at most twice"). A change of a confirmed
+  number gets the same two asks; a reply of a word or a few digits uses up an ask and is never
+  the start or the rest of a number; after the second, the agent keeps the number it already
+  has, says it once and carries on. `bench:incall` scenario `changed_number` exists and has not
+  been run.
+- On the same call the model passed the spelled address as `skyt est411@gmail.com` and the
+  number as `4 1 6 5 5 5 0 1 2 4`, and the booking was refused for the address.
+  `bookAppointmentArgs` and `sendInvitationArgs` close up whitespace in an email, and in a
+  phone argument made of digits and punctuation only.
+- The sentence said while booking repeated the name, the number and the email; the tool's
+  `execution_message_description` now forbids that.

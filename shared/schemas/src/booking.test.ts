@@ -15,6 +15,7 @@ import {
   defaultBookingSettings,
   freeSlots,
   offerTimes,
+  sendInvitationArgs,
   slotIsClear,
   slotProblem,
   slotStepMinutes,
@@ -275,6 +276,15 @@ describe('the agent tool arguments (ADR 0050)', () => {
     expect(bookAppointmentArgs.parse({ date: '2026-12-07', time: '09:00', name: ' Dana Lee ', email: '', phone: '  ', notes: null })).toEqual({ date: '2026-12-07', time: '09:00', name: 'Dana Lee' });
     expect(bookAppointmentArgs.parse({ date: '2026-12-07', time: '09:00', name: 'Dana', email: 'Dana@Example.Test' }).email).toBe('dana@example.test');
     expect(bookAppointmentArgs.safeParse({ date: '2026-12-07', time: '09:00', name: 'Dana', email: 'dana at example' }).success).toBe(false);
+  });
+
+  it('closes up the spaces a model leaves in a spelled address or a number said digit by digit (3 Dec)', () => {
+    const args = bookAppointmentArgs.parse({ date: '2026-12-07', time: '09:00', name: 'Ria', email: 'skyt est411@gmail.com', phone: '4 1 6 5 5 5 0 1 2 4' });
+    expect(args).toMatchObject({ email: 'skytest411@gmail.com', phone: '4165550124' });
+    // A phone argument that is not a number is left as written.
+    expect(bookAppointmentArgs.parse({ date: '2026-12-07', time: '09:00', name: 'Ria', phone: 'same as this one' }).phone).toBe('same as this one');
+    expect(sendInvitationArgs.parse({ email: ' Sky Test411@Gmail.com ' }).email).toBe('skytest411@gmail.com');
+    expect(sendInvitationArgs.safeParse({ email: '' }).success).toBe(false);
   });
 
   it('writes minutes after midnight as HH:MM', () => {

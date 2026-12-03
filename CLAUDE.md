@@ -588,6 +588,9 @@ job settles.
   model's own planning; `PHONE_RULE` counts **asks in the call (two, the script's question
   first)**, not "unclear tries", and forbids a pieced-together "did you mean …". Unmeasured
   (`bench:incall` scenario `yes_means_confirmed` exists, not run). Later the same day:
+  **3 Dec** (reopened card): `PHONE_RULE`'s limit is two asks **per number**; a change of a
+  confirmed number that does not arrive whole in two asks keeps the confirmed one (said once),
+  and a reply of a few digits uses up an ask (`bench:incall` scenario `changed_number`, not run).
   `SHORT_ANSWER_RULE` takes "yes" / "okay" to an offer as "do it now", `TRANSFER_RULE` and the
   transfer tool forbid a reworded second ask (three asks for one transfer on staging),
   `CLOSING_RULE` makes "anything else?" end the turn, `WRAP_UP_RULE` adds nothing to a confirmed
@@ -1672,7 +1675,8 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   "confirmed" goes through `send_invitation` → `BookingService.invite` (the call's newest
   confirmed booking, `GoogleCalendarGateway.inviteGuest` with `sendUpdates=all`, then
   `caller_email`; the same address again asks Google nothing); the agent says "sent" only on
-  status `sent`. Unmeasured on a real call. A live agent gains or loses it at its next publish. The switch is the "Appointments"
+  status `sent`. The tools' email and digit-only phone arguments have their whitespace
+  closed up (the model wrote "skyt est411@gmail.com"). Unmeasured on a real call. A live agent gains or loses it at its next publish. The switch is the "Appointments"
   card on D3 Settings; switching it **on** needs `bookingReadiness()` (`@portal/schemas`) to say
   `ready`, on the screen and again in `PATCH /agents/:id/draft` (`CALENDAR_NOT_CONNECTED`,
   `CALENDAR_RECONNECT_REQUIRED`, `CALENDAR_NOT_SELECTED`, `BOOKING_NOT_CONFIGURED`); switching it
