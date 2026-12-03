@@ -323,6 +323,15 @@ export class StripeGateway {
     return invoice.hosted_invoice_url ?? null;
   }
 
+  /**
+   * Both links of an invoice as Stripe issues them now. The ones a webhook carried expire,
+   * so a link shown to a customer is read here at the moment it is opened.
+   */
+  async invoiceLinks(invoiceId: string): Promise<{ hosted_url: string | null; pdf_url: string | null }> {
+    const invoice = await this.client.invoices.retrieve(invoiceId);
+    return { hosted_url: invoice.hosted_invoice_url ?? null, pdf_url: invoice.invoice_pdf ?? null };
+  }
+
   /** Customer Portal session (D5 "Payment methods"). */
   async createPortalSession(customerId: string, returnUrl: string): Promise<string> {
     const session = await this.client.billingPortal.sessions.create({ customer: customerId, return_url: returnUrl });

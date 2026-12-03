@@ -1,9 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma, adminDb, withWorkspace, type InvoiceStatus } from '@portal/db';
-import type { InvoiceResponse, Page, PaginationQuery } from '@portal/schemas';
+import { uuid, type InvoiceLinksResponse, type InvoiceResponse, type Page, type PaginationQuery } from '@portal/schemas';
+import { AppError } from '../../common/errors/app-error';
 import { cursorArgs, toPage } from '../../common/pagination';
 import type { WorkspaceContext } from '../auth';
-import type { InvoiceFacts } from './stripe.gateway';
+import { StripeGateway, type InvoiceFacts } from './stripe.gateway';
 
 /**
  * Stripe's `status` plus the event type → our enum. `payment_failed` is not a Stripe
@@ -43,6 +44,8 @@ export const STATUS_RANK: Record<InvoiceStatus, number> = { draft: 0, open: 1, p
 @Injectable()
 export class InvoicesService {
   private readonly log = new Logger(InvoicesService.name);
+
+  constructor(private readonly stripe: StripeGateway) {}
 
   async applyEvent(event: { id: string; type: string; created: number }, facts: InvoiceFacts): Promise<{ outcome: string; invoiceId?: string; reason?: string }> {
     const status = invoiceStatusOf(event.type, facts.status);
@@ -117,6 +120,31 @@ export class InvoicesService {
     };
   }
 
+  /**
+   * GET /wallet/invoices/:id/links. The stored links are the ones the last webhook carried,
+   * and Stripe's invoice links expire: a customer opening a two-month-old invoice got a dead
+   * page (3 Dec). So the links are read from Stripe when asked for, for an invoice of this
+   * workspace only, and the row is brought up to date for the other readers.
+   */
+  async links(ctx: WorkspaceContext, id: string): Promise<InvoiceLinksResponse> {
+    if (!uuid.safeParse(id).success) throw AppError.notFound('Invoice');
+    const row = await withWorkspace(ctx, (db) => db.invoice.findFirst({ where: { id, tenantId: ctx.workspaceId }, select: { id: true, stripeInvoiceId: true } }));
+    if (!row) throw AppError.notFound('Invoice');
+    let links: InvoiceLinksResponse;
+    try {
+      links = await this.stripe.invoiceLinks(row.stripeInvoiceId);
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      if (isMissingInvoice(error)) throw AppError.notFound('Invoice');
+      this.log.warn(`invoice ${row.stripeInvoiceId}: links not read: ${error instanceof Error ? error.message : String(error)}`);
+      throw new AppError('UPSTREAM_UNAVAILABLE', 'We could not reach the payment provider. Please try again in a moment.');
+    }
+    await adminDb.invoice
+      .updateMany({ where: { id: row.id }, data: { ...(links.hosted_url ? { hostedUrl: links.hosted_url } : {}), ...(links.pdf_url ? { pdfUrl: links.pdf_url } : {}) } })
+      .catch(() => undefined);
+    return links;
+  }
+
   /** metadata.workspace_id when it is ours, else the customer id on `tenants`. */
   private async resolveWorkspace(facts: InvoiceFacts): Promise<string | null> {
     const fromMeta = facts.metadata.workspace_id;
@@ -141,4 +169,10 @@ export class InvoicesService {
     }
     return null;
   }
+}
+
+/** Stripe's own "no such invoice", as opposed to not reaching Stripe. */
+function isMissingInvoice(error: unknown): boolean {
+  const e = error as { statusCode?: number; code?: string; raw?: { code?: string } } | null;
+  return Boolean(e) && (e!.code === 'resource_missing' || e!.raw?.code === 'resource_missing' || e!.statusCode === 404);
 }

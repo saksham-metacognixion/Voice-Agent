@@ -14,6 +14,32 @@ export interface OutboundEmail {
    * reply to "Priya invited you" reaches Priya.
    */
   replyTo?: string;
+  /**
+   * The name shown as the sender, for a message a business's own customer reads (a booking
+   * confirmation is "Luna salon", not the platform). The address stays the platform's.
+   */
+  fromName?: string;
+  /** Small text files sent along, such as a calendar file. Stored with the row, so a retry sends them too. */
+  attachments?: EmailAttachment[];
+}
+
+export interface EmailAttachment {
+  filename: string;
+  /** UTF-8 text. */
+  content: string;
+  contentType: string;
+}
+
+/**
+ * The From header for a message sent under another name: the platform's address with that
+ * name in front. Quotes, angle brackets and line breaks are dropped from the name, so it
+ * cannot add a header or a second address.
+ */
+export function fromAs(from: string, name: string | undefined): string {
+  const display = (name ?? '').replace(/["<>\\\r\n]/g, '').trim().slice(0, 80);
+  if (!display) return from;
+  const address = /<([^>]+)>/.exec(from)?.[1]?.trim() ?? from.trim();
+  return `"${display}" <${address}>`;
 }
 
 /** Where an email goes. Resend or SMTP when configured; the log in dev, CI and tests. */
@@ -46,12 +72,15 @@ export class ResendEmailSender implements EmailSender {
         method: 'POST',
         headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' },
         body: JSON.stringify({
-          from: this.from,
+          from: fromAs(this.from, email.fromName),
           to: [email.to],
           subject: email.subject,
           text: email.text,
           ...(email.html ? { html: email.html } : {}),
           ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+          ...(email.attachments?.length
+            ? { attachments: email.attachments.map((a) => ({ filename: a.filename, content: Buffer.from(a.content, 'utf8').toString('base64'), content_type: a.contentType })) }
+            : {}),
         }),
         signal,
       });
@@ -70,7 +99,7 @@ export const SMTP_TIMEOUT_MS = 15_000;
 
 /** The slice of a nodemailer transport this sender uses — what a test substitutes. */
 export interface SmtpTransport {
-  sendMail(message: { from: string; to: string; subject: string; text: string; html?: string; replyTo?: string }): Promise<{ messageId?: string }>;
+  sendMail(message: { from: string; to: string; subject: string; text: string; html?: string; replyTo?: string; attachments?: EmailAttachment[] }): Promise<{ messageId?: string }>;
 }
 
 /**
@@ -116,12 +145,13 @@ export class SmtpEmailSender implements EmailSender {
     return withTimeout(SMTP_TIMEOUT_MS, async () => {
       try {
         const info = await this.transport.sendMail({
-          from: this.from,
+          from: fromAs(this.from, email.fromName),
           to: email.to,
           subject: email.subject,
           text: email.text,
           ...(email.html ? { html: email.html } : {}),
           ...(email.replyTo ? { replyTo: email.replyTo } : {}),
+          ...(email.attachments?.length ? { attachments: email.attachments } : {}),
         });
         return { id: info.messageId ?? `smtp_${Date.now()}` };
       } catch (error) {

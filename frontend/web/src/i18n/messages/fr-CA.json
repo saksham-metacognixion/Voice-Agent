@@ -3011,8 +3011,8 @@
           "date": "Date",
           "type": "Type",
           "description": "Description",
-          "amount": "Montant",
-          "balance": "Solde"
+          "amount": "Crédits",
+          "balance": "Crédits restants"
         },
         "reason": {
           "trial": "Essai gratuit",

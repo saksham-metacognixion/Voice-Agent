@@ -422,6 +422,48 @@ describe('invoices', () => {
     expect(((await call('GET', '/wallet/invoices', await auth(other.sub, other.workspaceId))).body.items as unknown[]).length).toBe(0);
   }, 30_000);
 
+  it('View and PDF read the links from Stripe when asked: the stored ones expire', async () => {
+    const ws = await paidWorkspace(app, 'inv-links', 'growth');
+    const headers = await auth(ws.sub, ws.workspaceId);
+    const id = `in_${randomUUID().replace(/-/g, '').slice(0, 20)}`;
+    await post(event('invoice.paid', invoiceObject(ws, id, { status: 'paid', number: 'INV-0002', amount_paid: 14_900, hosted_invoice_url: 'https://invoice.stripe.com/i/old', invoice_pdf: 'https://pay.stripe.com/old/pdf' })));
+    const row = await adminDb.invoice.findUniqueOrThrow({ where: { stripeInvoiceId: id } });
+
+    const asked: string[] = [];
+    const read = vi.spyOn(stripe, 'invoiceLinks').mockImplementation(async (invoiceId) => {
+      asked.push(invoiceId);
+      return { hosted_url: 'https://invoice.stripe.com/i/new', pdf_url: 'https://pay.stripe.com/new/pdf' };
+    });
+    try {
+      const links = await call('GET', `/wallet/invoices/${row.id}/links`, headers);
+      expect(links.status).toBe(200);
+      expect(links.body).toEqual({ hosted_url: 'https://invoice.stripe.com/i/new', pdf_url: 'https://pay.stripe.com/new/pdf' });
+      expect(asked).toEqual([id]);
+      expect(await adminDb.invoice.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ hostedUrl: 'https://invoice.stripe.com/i/new', pdfUrl: 'https://pay.stripe.com/new/pdf' });
+
+      // Another workspace's invoice, an unknown id and a malformed one: 404, and Stripe is never asked.
+      const other = await paidWorkspace(app, 'inv-links-other', 'growth');
+      expect((await call('GET', `/wallet/invoices/${row.id}/links`, await auth(other.sub, other.workspaceId))).status).toBe(404);
+      expect((await call('GET', `/wallet/invoices/${randomUUID()}/links`, headers)).status).toBe(404);
+      expect((await call('GET', '/wallet/invoices/not-an-id/links', headers)).status).toBe(404);
+      expect(asked).toEqual([id]);
+
+      const { addMember } = await import('./d5-fixtures');
+      const editor = await addMember(ws.workspaceId, 'inv-links-editor', 'editor');
+      expect((await call('GET', `/wallet/invoices/${row.id}/links`, await auth(editor.sub, ws.workspaceId))).status).toBe(403);
+
+      // Stripe cannot be asked: 503 in our words, and the stored links stay.
+      read.mockRejectedValueOnce(new Error('connect ETIMEDOUT'));
+      const down = await call('GET', `/wallet/invoices/${row.id}/links`, headers);
+      expect(down.status).toBe(503);
+      expect(down.body.code).toBe('UPSTREAM_UNAVAILABLE');
+      expect(JSON.stringify(down.body)).not.toContain('ETIMEDOUT');
+      expect((await adminDb.invoice.findUniqueOrThrow({ where: { id: row.id } })).pdfUrl).toBe('https://pay.stripe.com/new/pdf');
+    } finally {
+      read.mockRestore();
+    }
+  }, 30_000);
+
   it('invoices are the owner and the admin\'s: an editor and a viewer get 403 (§6.1)', async () => {
     const ws = await paidWorkspace(app, 'inv-roles', 'growth');
     const { addMember } = await import('./d5-fixtures');

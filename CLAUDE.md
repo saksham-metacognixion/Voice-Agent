@@ -2024,6 +2024,13 @@ throws and never waits past its budget (ADR 0010 §6).
   `503 UPSTREAM_UNAVAILABLE` when Stripe cannot be asked).
   Buying, importing, releasing, activating and billing routes are owner/admin; knowledge and
   routing edits are editor and above.
+- **An invoice's View and PDF links are read from Stripe when pressed** (3 Dec):
+  `GET /wallet/invoices/:id/links` (owner/admin, `invoiceLinksResponse`; `NOT_FOUND` for an
+  invoice that is not this workspace's, never a Stripe call; `UPSTREAM_UNAVAILABLE`). Stripe's
+  `hosted_invoice_url` / `invoice_pdf` expire and every read of the invoice issues new ones, so
+  the links stored by the `invoice.*` webhooks are only "has a link" on `GET /wallet/invoices`
+  and are never opened by the portal (`InvoiceActions`); the route writes the fresh ones back.
+  The console's purchases table still opens the stored ones.
 - D7 routes: `GET /alerts/active`, `POST /alerts/:id/dismiss`,
   `GET|PATCH /workspace/notification-settings` (any member; a member edits only their own
   preferences), `GET /health/ready`. The full contract with every code and role is

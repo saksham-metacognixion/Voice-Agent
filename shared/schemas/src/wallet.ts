@@ -196,6 +196,17 @@ export type InvoiceResponse = z.infer<typeof invoiceResponse>;
 
 export const invoicesQuery = paginationQuery;
 
+/**
+ * GET /wallet/invoices/:id/links. Stripe's invoice links stop working some weeks after they
+ * are issued and every read of the invoice issues new ones, so the portal asks for them when
+ * the button is pressed instead of opening the ones stored with the row.
+ */
+export const invoiceLinksResponse = z.object({
+  hosted_url: z.string().url().nullable(),
+  pdf_url: z.string().url().nullable(),
+});
+export type InvoiceLinksResponse = z.infer<typeof invoiceLinksResponse>;
+
 /** POST /wallet/portal-session — the Stripe Customer Portal for cards and receipts. */
 export const portalSessionRequest = z.object({
   /** Where Stripe sends the customer back. Must be on the portal origin; the API checks. */

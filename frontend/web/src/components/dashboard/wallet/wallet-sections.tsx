@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  createPortalSession, exportLedger, isApiError, updateAutoTopup, useApi, useGetFlags, useGetStats, useGetWallet, useListCreditLots, useListInvoices, useListLedger,
+  createPortalSession, exportLedger, getInvoiceLinks, isApiError, updateAutoTopup, useApi, useGetFlags, useGetStats, useGetWallet, useListCreditLots, useListInvoices, useListLedger,
 } from '@portal/api-client';
 import type { InvoiceResponse, LedgerEntryResponse, LedgerReason, WalletResponse } from '@portal/schemas';
 import {
@@ -512,6 +512,53 @@ export function LedgerCard() {
 
 // ------------------------------------------------------------------ Invoices
 
+/**
+ * View and PDF for one invoice. The links kept with the row stop working some weeks after
+ * the payment, so each press asks `GET /wallet/invoices/:id/links` for the ones issued now.
+ * View opens its tab before the request (a tab opened after an await is a blocked pop-up);
+ * the PDF link answers with a file, so it is opened in place and the page stays.
+ */
+function InvoiceActions({ invoice }: { invoice: InvoiceResponse }) {
+  const t = useTranslations('dashboard.wallet.invoices');
+  const tc = useTranslations();
+  const api = useApi();
+  const [busy, setBusy] = React.useState<'view' | 'pdf' | null>(null);
+
+  async function open(kind: 'view' | 'pdf') {
+    if (busy) return;
+    const tab = kind === 'view' ? window.open('', '_blank') : null;
+    if (tab) tab.opener = null;
+    setBusy(kind);
+    try {
+      const links = await getInvoiceLinks(api, { id: invoice.id });
+      const url = kind === 'view' ? links.hosted_url : links.pdf_url;
+      if (!url) throw new Error('no link');
+      if (tab) tab.location.replace(url);
+      else window.location.assign(url);
+    } catch (e) {
+      tab?.close();
+      toast.error(errorMessage(e, tc));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="flex w-full justify-end gap-2">
+      {invoice.hosted_url ? (
+        <Button variant="outline" size="sm" className="flex-1 sm:flex-none" onClick={() => void open('view')} loading={busy === 'view'} disabled={busy !== null}>
+          {t('view')} <ExternalLink />
+        </Button>
+      ) : null}
+      {invoice.pdf_url ? (
+        <Button variant="ghost" size="sm" className="flex-1 sm:flex-none" onClick={() => void open('pdf')} loading={busy === 'pdf'} disabled={busy !== null}>
+          <FileText /> {t('pdf')}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 /** `GET /wallet/invoices`: the Stripe-hosted page and PDF for every invoice (spec p. 38). */
 export function InvoicesCard() {
   const t = useTranslations('dashboard.wallet.invoices');
@@ -536,22 +583,7 @@ export function InvoicesCard() {
       card: 'actions',
       align: 'right',
       cell: (i) => (
-        <div className="flex w-full justify-end gap-2">
-          {i.hosted_url ? (
-            <Button variant="outline" size="sm" className="flex-1 sm:flex-none" asChild>
-              <a href={i.hosted_url} target="_blank" rel="noopener noreferrer">
-                {t('view')} <ExternalLink />
-              </a>
-            </Button>
-          ) : null}
-          {i.pdf_url ? (
-            <Button variant="ghost" size="sm" className="flex-1 sm:flex-none" asChild>
-              <a href={i.pdf_url} target="_blank" rel="noopener noreferrer">
-                <FileText /> {t('pdf')}
-              </a>
-            </Button>
-          ) : null}
-        </div>
+        <InvoiceActions invoice={i} />
       ),
     },
   ];

@@ -1437,6 +1437,16 @@ export const MANIFEST: readonly EndpointSpec[] = [
     roles: ['owner', 'admin'],
   },
   {
+    method: 'GET',
+    path: '/wallet/invoices/:id/links',
+    operationId: 'getInvoiceLinks',
+    summary: 'The invoice page and PDF links as the payment provider issues them now',
+    tag: 'wallet',
+    response: { schema: 'invoiceLinksResponse' },
+    roles: ['owner', 'admin'],
+    errors: ['NOT_FOUND', 'UPSTREAM_UNAVAILABLE'],
+  },
+  {
     method: 'POST',
     path: '/wallet/portal-session',
     operationId: 'createPortalSession',

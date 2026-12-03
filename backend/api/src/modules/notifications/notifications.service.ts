@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS: EffectiveSettings = { new_message: 'instant', low
 export interface DeliverInput {
   workspaceId: string;
   userId: string | null;
-  kind: 'low_balance' | 'rental_overdue' | 'number_released' | 'daily_digest' | 'auto_topup_failed' | 'invite' | 'purchase_review' | 'booking_follow_up' | 'booking_follow_up_caller';
+  kind: 'low_balance' | 'rental_overdue' | 'number_released' | 'daily_digest' | 'auto_topup_failed' | 'invite' | 'purchase_review' | 'booking_follow_up' | 'booking_follow_up_caller' | 'booking_confirmation';
   /** Exactly-once key. Same key → the second call is a `duplicate` and sends nothing. */
   dedupeKey: string;
   email: OutboundEmail;
@@ -176,7 +176,7 @@ export class NotificationsService {
         await adminDb.notification.update({ where: { id: row.id }, data: { status: 'failed', attempts: MAX_SEND_ATTEMPTS, error: 'row carries no re-sendable body' } });
         continue;
       }
-      const result = await this.send(row.id, { to: row.recipient, subject: row.subject, text: payload.text, html: payload.html }, payload);
+      const result = await this.send(row.id, { to: row.recipient, subject: row.subject, text: payload.text, html: payload.html, ...storedEnvelope(payload) }, payload);
       if (result.outcome === 'sent') sent += 1;
     }
     if (rows.length) this.log.log(`notifications: retried ${rows.length} unsent, ${sent} delivered`);
@@ -229,7 +229,27 @@ export function fillSecrets(email: OutboundEmail, secrets: Record<string, string
 
 /** `payload_json`: the support-facing facts plus the re-sendable body. */
 function storedPayload(payload: Record<string, unknown> | undefined, email: OutboundEmail): Record<string, unknown> {
-  return { ...(payload ?? {}), text: email.text, ...(email.html ? { html: email.html } : {}) };
+  return {
+    ...(payload ?? {}),
+    text: email.text,
+    ...(email.html ? { html: email.html } : {}),
+    ...(email.fromName ? { from_name: email.fromName } : {}),
+    ...(email.replyTo ? { reply_to: email.replyTo } : {}),
+    ...(email.attachments?.length ? { attachments: email.attachments } : {}),
+  };
+}
+
+/** The sender name, reply address and attachments a stored row was first sent with, for a retry. */
+export function storedEnvelope(payload: Record<string, unknown>): Pick<OutboundEmail, 'fromName' | 'replyTo' | 'attachments'> {
+  const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined);
+  const attachments = Array.isArray(payload.attachments)
+    ? (payload.attachments as Record<string, unknown>[]).filter((a) => typeof a?.filename === 'string' && typeof a?.content === 'string' && typeof a?.contentType === 'string')
+    : [];
+  return {
+    ...(text(payload.from_name) ? { fromName: text(payload.from_name) } : {}),
+    ...(text(payload.reply_to) ? { replyTo: text(payload.reply_to) } : {}),
+    ...(attachments.length ? { attachments: attachments as unknown as OutboundEmail['attachments'] } : {}),
+  };
 }
 
 function effective(row: { newMessage: string; lowBalanceEmail: boolean; lowBalanceSms: boolean; weeklySummary: boolean }): EffectiveSettings {
