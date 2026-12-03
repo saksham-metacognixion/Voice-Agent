@@ -21785,9 +21785,13 @@
           "say": {
             "type": "string"
           },
+          "spoken_email": {
+            "type": "string"
+          },
           "status": {
             "enum": [
               "sent",
+              "confirm_first",
               "not_sent"
             ],
             "type": "string"

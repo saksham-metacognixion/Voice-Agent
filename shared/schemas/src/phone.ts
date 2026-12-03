@@ -111,3 +111,26 @@ export function nationalReading(stored: string, country: string | null | undefin
   const parsed = parsePhoneNumberFromString(stored.slice(1), country.toUpperCase() as CountryCode);
   return parsed?.isValid() ? parsed.number : null;
 }
+
+/**
+ * A phone number a caller dictated for an appointment → E.164, or null when it is not a whole
+ * number. With no country code it is read as a national number of the business's country.
+ * 3 Dec, staging: the caller got as far as "four five, one, two", the agent gave up on the
+ * number, and "4512" was saved on the appointment and shown in the invitation.
+ *
+ * The test is the number's length for its country, not whether the number is assigned: a
+ * number the business can try is kept, a fragment is not.
+ */
+export function toBookingPhone(input: string, country: string | null | undefined): string | null {
+  const value = input.trim();
+  if (!/^(?:\+|00)?[\d\s().-]+$/.test(value)) return null;
+  const international = typedInternational(value);
+  const region = country && /^[a-z]{2}$/i.test(country) ? (country.toUpperCase() as CountryCode) : undefined;
+  if (!international && !region) return null;
+  try {
+    const parsed = international ? parsePhoneNumberFromString(international) : parsePhoneNumberFromString(value, region);
+    return parsed?.isPossible() ? parsed.number : null;
+  } catch {
+    return null;
+  }
+}

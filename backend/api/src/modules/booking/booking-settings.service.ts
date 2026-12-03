@@ -19,6 +19,8 @@ export interface BookingContext {
   /** Null until the workspace has saved its booking settings. */
   settings: BookingSettings | null;
   timezone: string;
+  /** `tenants.country`: the region a number said without its country code is read in. */
+  country: string | null;
   /** False when Intl cannot read `tenants.timezone`: no local time can be worked out. */
   timezoneValid: boolean;
   updatedAt: Date | null;
@@ -47,10 +49,10 @@ function fromRow(row: SettingsRow): BookingSettings | null {
 export class BookingSettingsService {
   async context(workspaceId: string): Promise<BookingContext> {
     const { tenant, row } = await withWorkspace(workspaceId, async (db) => ({
-      tenant: await db.tenant.findUniqueOrThrow({ where: { id: workspaceId }, select: { timezone: true, name: true } }),
+      tenant: await db.tenant.findUniqueOrThrow({ where: { id: workspaceId }, select: { timezone: true, name: true, country: true } }),
       row: await db.bookingSetting.findUnique({ where: { tenantId: workspaceId } }),
     }));
-    return { settings: row ? fromRow(row) : null, businessName: tenant.name, timezone: tenant.timezone, timezoneValid: isTimeZone(tenant.timezone), updatedAt: row?.updatedAt ?? null };
+    return { settings: row ? fromRow(row) : null, businessName: tenant.name, timezone: tenant.timezone, country: tenant.country ?? null, timezoneValid: isTimeZone(tenant.timezone), updatedAt: row?.updatedAt ?? null };
   }
 
   /** GET /booking/settings. Before a first save the answer is a proposal, marked `saved: false`. */

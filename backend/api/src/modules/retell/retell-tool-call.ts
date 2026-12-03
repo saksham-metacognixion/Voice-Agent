@@ -21,6 +21,12 @@ const toolCallContext = z
 
 const toolCallEnvelope = z.object({ name: z.string().nullish(), args: z.record(z.unknown()).nullish(), call: toolCallContext.nullish(), chat: toolCallContext.nullish() }).passthrough();
 
+/** One thing said on the call before this request, in order. */
+export interface ToolCallTurn {
+  role: 'agent' | 'user';
+  content: string;
+}
+
 export interface ToolCallFacts {
   /** The call's id, or the chat's for a text chat. */
   callId: string | null;
@@ -32,7 +38,11 @@ export interface ToolCallFacts {
   args: Record<string, unknown>;
   /** The platform repeats this id on its own retry; a second ask by the model has a new one. */
   toolCallId: string | null;
+  /** What the agent and the caller have said so far. Read for a decision and never logged or stored. */
+  turns: ToolCallTurn[];
 }
+
+const spokenEntry = z.object({ role: z.enum(['agent', 'user']), content: z.string() }).passthrough();
 
 /** An invocation's arguments: a JSON string in the transcript, an object in the request. */
 function argsOf(value: unknown): Record<string, unknown> | null {
@@ -75,6 +85,11 @@ export function toolCallFacts(body: unknown, tool: string): ToolCallFacts | null
     if (made && sameArgs(made, args)) toolCallId = entry.data.tool_call_id;
   }
   toolCallId ??= newest;
+  const turns: ToolCallTurn[] = [];
+  for (const raw of entries) {
+    const spoken = spokenEntry.safeParse(raw);
+    if (spoken.success) turns.push({ role: spoken.data.role, content: spoken.data.content });
+  }
   return {
     callId: context.call_id ?? context.chat_id ?? null,
     platformAgentId: context.agent_id ?? null,
@@ -82,5 +97,6 @@ export function toolCallFacts(body: unknown, tool: string): ToolCallFacts | null
     variables: context.retell_llm_dynamic_variables ?? {},
     args,
     toolCallId,
+    turns,
   };
 }

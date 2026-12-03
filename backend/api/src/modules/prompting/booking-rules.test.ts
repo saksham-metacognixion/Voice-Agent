@@ -59,16 +59,32 @@ describe('the booking rules in the runtime prompt', () => {
 
   it('send an address given after the booking through send_invitation, and promise nothing it did not confirm (3 Dec QA)', () => {
     const block = bookingBlock();
-    expect(block).toMatch(/after the appointment is confirmed, read it back once, and on their "yes" call send_invitation with it in that same turn/);
+    expect(block).toMatch(/after the appointment is confirmed, say it back one character at a time and ask whether it is right\. On their "yes", call send_invitation with that address in the same turn, without saying it back again/);
     expect(block).toMatch(/never call book_appointment for it/);
     expect(block).toMatch(/Say the invitation is sent only when send_invitation returned status "sent"/);
     expect(block).toMatch(/the invitation could not be sent on this call, and that the team will send it/);
   });
 
+  it('never send to an address that was not said back, and send again for a corrected one (3 Dec retest: sent after "No. It\'s …")', () => {
+    const block = bookingBlock();
+    expect(block).toMatch(/On "no" or a correction, the address is whatever the caller says next: say that one back and wait for their "yes" before you call send_invitation, and never send to an address you have not said back/);
+    expect(block).toMatch(/When send_invitation returns status "confirm_first", nothing was sent: do what it says/);
+    expect(block).toMatch(/call send_invitation again with the corrected address once they have said yes to it: it replaces the earlier one/);
+    expect(block).toMatch(/On status "not_sent", an error or no answer, say the appointment is still booked/);
+  });
+
+  it('pass no phone number the agent gave up on, and never "note" a few digits (3 Dec QA: "Phone: 4512", "noted as 4 5")', () => {
+    const block = bookingBlock();
+    expect(block).toMatch(/Pass a phone number to book_appointment only when it is a whole number the caller confirmed/);
+    expect(block).toMatch(/said the team will confirm it, pass an empty phone: never pass the few digits you heard, and never say you have noted them/);
+    expect(block).toMatch(/A few digits or an unclear number is not noted: say the team will confirm the number with them/);
+  });
+
   it('never claim to have updated a confirmed appointment (3 Dec: "I have updated it for your appointment")', () => {
     const block = bookingBlock();
     expect(block).toMatch(/you have no tool that updates its name, phone number, day or time/);
-    expect(block).toMatch(/say you have noted it and the team will update the appointment\. Never say you have updated or changed the appointment yourself/);
+    expect(block).toMatch(/read it back once, then say you have noted it and the team will update the appointment/);
+    expect(block).toMatch(/Never say you have updated or changed the appointment yourself/);
   });
 
   it('say what the model may claim, and name no provider', () => {

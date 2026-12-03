@@ -36,4 +36,4 @@ export {
 } from './retell-webhook';
 export type { ParsedRetellWebhook, RetellCallFacts, RetellLifecycleEvent, RetellInboundEvent, RetellLifecycleEventType, RetellTransferEvent, RetellTransferEventType } from './retell-webhook';
 export { toolCallFacts } from './retell-tool-call';
-export type { ToolCallFacts } from './retell-tool-call';
+export type { ToolCallFacts, ToolCallTurn } from './retell-tool-call';

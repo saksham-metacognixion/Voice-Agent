@@ -486,3 +486,57 @@ with `Intl` in the agent's language, and `Intl` writes "10 am" for every English
 English times are now written in code ("10 AM", "4:30 PM"), capitals always; other languages
 keep `Intl`. `spokenDay()` is unchanged: "Tuesday, 8 December" is how en-IN says a date.
 Server-side, so it holds from the deploy with no republish.
+
+## Addendum, 3 Dec 2026 (retest) — an address is sent to only once it was said back
+
+Staging retest after the 08:55 UTC deploy, `call_2f71086a2d9ac3d2134b70ff14c` and
+`call_4b9455dc5722e4c8debd1751e73` (Luna salon). Asking for the email before booking held. An
+address given after the booking did not:
+
+- The caller said "SkyTest. Four one one at g mail dot com." The agent said back "S k y T e s t
+  at g m a i l dot com" (no digits). The caller: "No. No. It's sky s four one one at g mail dot
+  com." The agent called `send_invitation` with `skys411@gmail.com`, nothing said back. The
+  calendar owner received a bounce; an address that exists would have received the caller's
+  name and appointment.
+- The right address, said back and answered "Yes.", was asked about a second time and no
+  invitation went to it.
+- "It's four five." / "It's four five, one, two," ended, correctly, in "the team will confirm
+  your number", and `book_appointment` was still passed `4512`. The appointment and the
+  invitation carried "Phone: 4512"; afterwards the agent "noted" a new number as "4 5".
+- The invited caller read the business's notes: "Email: …", "Booked by phone through Oraly."
+
+Decisions:
+
+1. **The read-back is checked, not only asked for.** `readBackVerdict(turns, email)`
+   (`modules/booking/email-read-back.ts`, pure) reads the transcript the tool request itself
+   carries (`ToolCallFacts.turns`: the agent's and the caller's entries, in order). The address
+   is `confirmed` when one of the agent's last four turns holds it (letters and digits compared,
+   digit words in English, French and Spanish read as digits, "dot" and its kin dropped, "at"
+   the one landmark, word boundaries at both ends) and the caller's next reply does not open
+   with a "no". Otherwise `send_invitation` answers a new status, `confirm_first`, with
+   `spoken_email` ("s k y s 4 1 1 at gmail dot com") and a `say` telling the agent to say
+   exactly that and call again after a "yes". Nothing reaches Google and the row keeps the
+   address it had. The cost of a read-back the check cannot read (a language it has no digit
+   words for, "double t") is one more read-back, in the words the tool gave, which the check
+   does read.
+2. `book_appointment`'s email is not checked this way: that path passed the retest, and a
+   refusal there would cost the booking.
+3. **The phone number of a booking is a whole number or nothing.** `toBookingPhone(value,
+   country)` (`@portal/schemas`): with a country code as typed, else a national number of
+   `tenants.country`; the test is `isPossible()` (length), not `isValid()`, so a number the
+   business can try is kept and "4512" is not. A dropped argument falls back to the caller's
+   line as before, and to nothing on a browser call. Stored as E.164.
+4. The block gains a rule (no phone argument for a number the agent gave up on, never "noted"),
+   the after-booking rule notes only a whole number, and the invitation rule says a "no" or a
+   correction is said back first and a corrected address is sent again.
+5. **The event's notes are written for both readers** (`eventDescription`): what the
+   appointment is for, "Phone: …", "Booked by phone." The email line is gone (the address is the
+   guest) and so is the product's name. Events already in a calendar keep their notes.
+
+Not ours to change: Gmail's "Invitation from an unknown sender" in the subject. It is Gmail's
+own label for an invitation from an account the recipient has never corresponded with; the
+Calendar API has no field for it, and it goes once the recipient knows the sender.
+
+Reaches a live agent: the check, the phone test and the notes from the deploy; the rules and
+the tool descriptions at its next publish (`agents:republish --apply`). Not proved on a call.
+

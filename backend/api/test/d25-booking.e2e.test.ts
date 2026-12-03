@@ -725,10 +725,10 @@ describe('what the business does in its own calendar', () => {
  * the harness's stand-in, so a signature verifies unless a test says otherwise.
  */
 describe("the agent's booking tools", () => {
-  type ToolBody = { status: string; date?: string; time?: string; day?: string; spoken_time?: string; times?: string[]; spoken_times?: string[]; requested_free?: boolean; more?: boolean; say: string };
+  type ToolBody = { status: string; spoken_email?: string; date?: string; time?: string; day?: string; spoken_time?: string; times?: string[]; spoken_times?: string[]; requested_free?: boolean; more?: boolean; say: string };
 
   /** The envelope the platform posts: the call, the tool's name, the model's arguments (ADR 0050, findings 1 to 5). */
-  const envelope = (ws: TestWorkspace | null, tool: string, args: Record<string, unknown>, over: { callId?: string; toolCallId?: string | null; platformAgentId?: string; callerNumber?: string } = {}) => ({
+  const envelope = (ws: TestWorkspace | null, tool: string, args: Record<string, unknown>, over: { callId?: string; toolCallId?: string | null; platformAgentId?: string; callerNumber?: string; turns?: { role: 'agent' | 'user'; content: string }[] } = {}) => ({
     name: tool,
     args,
     call: {
@@ -739,10 +739,17 @@ describe("the agent's booking tools", () => {
       access_token: 'join-credential',
       transcript_with_tool_calls: [
         { role: 'agent', content: 'Let me check.' },
+        ...(over.turns ?? []),
         ...(over.toolCallId === null ? [] : [{ role: 'tool_call_invocation', tool_call_id: over.toolCallId ?? `call_${randomUUID()}`, name: tool, arguments: '{}', type: 'custom' }]),
       ],
     },
   });
+  /** The agent said the address back and the caller agreed: what send_invitation needs to have happened. */
+  const agreed = (spoken: string, reply = 'Yes.') => [
+    { role: 'agent' as const, content: `Your email address is ${spoken}, is that right?` },
+    { role: 'user' as const, content: reply },
+  ];
+  const DANA = agreed('d a n a at example dot test');
   const post = async (tool: string, payload: unknown) => {
     const res = await app.inject({ method: 'POST', url: `/webhooks/retell/tools/${tool}`, headers: { 'content-type': 'application/json', 'x-retell-signature': 'fake' }, payload: payload as object });
     return { status: res.statusCode, body: res.json() as ToolBody };
@@ -878,20 +885,20 @@ describe("the agent's booking tools", () => {
     expect(google.inserts[0]!.sendUpdates).toBe('none');
     const [booked] = await rows(ws);
 
-    const sent = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'Dana@Example.test' }, { callId }));
+    const sent = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'Dana@Example.test' }, { callId, turns: DANA }));
     expect(sent).toMatchObject({ status: 200, body: { status: 'sent' } });
     expect(sent.body.say).toMatch(/on its way/);
     expect(sent.body.say).not.toMatch(/dana@example\.test/i);
     expect(google.invites).toMatchObject([{ calendarId: BOOKINGS, eventId: eventIdFor(booked!.id), sendUpdates: 'all', body: { attendees: [{ email: 'dana@example.test' }] } }]);
-    expect(String(google.invites[0]!.body.description)).toMatch(/Email: dana@example\.test/);
-    expect(String(google.invites[0]!.body.description)).toMatch(/Notes: Cleaning/);
+    // The guest reads these notes too: what it is for and their own number, nothing written for the business alone.
+    expect(google.invites[0]!.body.description).toBe('Cleaning\nPhone: +14165550188\nBooked by phone.');
     expect(await rows(ws)).toMatchObject([{ status: 'confirmed', callerEmail: 'dana@example.test', startsAt: at(MONDAY, '09:30') }]);
 
     // The platform's retry, or the model asking again: the calendar is not asked twice.
-    expect((await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId }))).body.status).toBe('sent');
+    expect((await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId, turns: DANA }))).body.status).toBe('sent');
     expect(google.invites).toHaveLength(1);
     // A corrected address takes the place of the first one.
-    expect((await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana.lee@example.test' }, { callId }))).body.status).toBe('sent');
+    expect((await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana.lee@example.test' }, { callId, turns: agreed('d a n a dot l e e at example dot test') }))).body.status).toBe('sent');
     expect(google.invites[1]!.body.attendees).toEqual([{ email: 'dana.lee@example.test' }]);
     expect(await rows(ws)).toMatchObject([{ callerEmail: 'dana.lee@example.test' }]);
     expect(google.inserts).toHaveLength(1);
@@ -901,7 +908,7 @@ describe("the agent's booking tools", () => {
     const { ws } = await bookable('tl-invite-no');
     const callId = `call_${randomUUID()}`;
     // Nothing booked on this call yet.
-    const early = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId }));
+    const early = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId, turns: DANA }));
     expect(early).toMatchObject({ status: 200, body: { status: 'not_sent' } });
     expect(early.body.say).toMatch(/Book the appointment first/);
 
@@ -911,10 +918,10 @@ describe("the agent's booking tools", () => {
     expect(incomplete.body.say).toMatch(/not a complete address/);
 
     // Another call's address never lands on this call's appointment.
-    expect((await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId: `call_${randomUUID()}` }))).body.status).toBe('not_sent');
+    expect((await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId: `call_${randomUUID()}`, turns: DANA }))).body.status).toBe('not_sent');
 
     google.down.add('eventPatch');
-    const down = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId }));
+    const down = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId, turns: DANA }));
     expect(down).toMatchObject({ status: 200, body: { status: 'not_sent' } });
     expect(down.body.say).toMatch(/still booked/);
     expect(down.body.say).toMatch(/the team will send it/);
@@ -924,9 +931,54 @@ describe("the agent's booking tools", () => {
     // The business deleted the event: there is nothing to invite anyone to.
     const [booked] = await rows(ws);
     google.removeEvent(BOOKINGS, eventIdFor(booked!.id));
-    expect((await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId }))).body.status).toBe('not_sent');
+    expect((await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId, turns: DANA }))).body.status).toBe('not_sent');
     expect(google.invites).toHaveLength(0);
     expect(await rows(ws)).toMatchObject([{ callerEmail: null }]);
+  });
+
+  it('sends nothing to an address the agent has not said back, or the caller said no to (3 Dec QA: skys411@gmail.com)', async () => {
+    const { ws } = await bookable('tl-invite-gate');
+    const callId = `call_${randomUUID()}`;
+    expect((await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '09:30', name: 'Ria', email: '' }, { callId }))).body.status).toBe('confirmed');
+
+    // The staging call: another address was said back, the caller said no and gave this one, and it was sent with nothing said back.
+    const heard = [
+      { role: 'agent' as const, content: 'Your email address is S k y T e s t at g m a i l dot com, is that right?' },
+      { role: 'user' as const, content: "No. No. It's sky s four one one at g mail dot com." },
+      { role: 'agent' as const, content: 'Sending the invitation to the email address provided.' },
+    ];
+    const unsaid = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'skys411@gmail.com' }, { callId, turns: heard }));
+    expect(unsaid).toMatchObject({ status: 200, body: { status: 'confirm_first', spoken_email: 's k y s 4 1 1 at gmail dot com' } });
+    expect(unsaid.body.say).toMatch(/Nothing was sent yet/);
+    expect(unsaid.body.say).toMatch(/s k y s 4 1 1 at gmail dot com/);
+
+    // Said back, and turned down: still nothing.
+    const refused = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'skys411@gmail.com' }, { callId, turns: agreed('s k y s 4 1 1 at gmail dot com', 'No, that is wrong.') }));
+    expect(refused.body.status).toBe('confirm_first');
+    expect(refused.body.say).toMatch(/said that address is not right/);
+    // Asked and sent in one breath, before the caller answered.
+    const early = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'skytest411@gmail.com' }, { callId, turns: [{ role: 'agent', content: 'Your email address is s k y t e s t 4 1 1 at gmail dot com, is that right?' }] }));
+    expect(early.body.status).toBe('confirm_first');
+    expect(google.invites).toHaveLength(0);
+    expect(await rows(ws)).toMatchObject([{ callerEmail: null }]);
+
+    // The corrected address, said back with its digits as words and agreed to, is the one invited.
+    const sent = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'skytest411@gmail.com' }, { callId, turns: [...heard, ...agreed('sky test four one one at g mail dot com')] }));
+    expect(sent.body.status).toBe('sent');
+    expect(google.invites).toMatchObject([{ body: { attendees: [{ email: 'skytest411@gmail.com' }] } }]);
+  });
+
+  it('keeps a dictated phone number only when it is a whole number (3 Dec QA: "Phone: 4512")', async () => {
+    const { ws } = await bookable('tl-phone');
+    // A browser call has no caller number: the fragment is dropped and nothing takes its place.
+    const web = envelope(ws, 'book_appointment', { date: MONDAY, time: '09:30', name: 'Priya Sharma', email: '', phone: '4512' }, { callerNumber: '' });
+    expect((await post('book_appointment', web)).body.status).toBe('confirmed');
+    // On a phone call the line the caller is on is kept instead.
+    expect((await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '10:30', name: 'Priya Sharma', email: '', phone: '4 5' }, { callerNumber: '+14165550188' }))).body.status).toBe('confirmed');
+    // A whole number said without its country code is read in the business's country.
+    expect((await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '11:30', name: 'Priya Sharma', email: '', phone: '4 1 6 5 5 5 0 1 2 3' }, { callerNumber: '' }))).body.status).toBe('confirmed');
+    expect((await rows(ws)).map((row) => row.callerPhone)).toEqual([null, '+14165550188', '+14165550123']);
+    expect(google.inserts.map((insert) => insert.body.description)).toEqual(['Booked by phone.', 'Phone: +14165550188\nBooked by phone.', 'Phone: +14165550123\nBooked by phone.']);
   });
 
   it('refuses a request whose signature does not verify, and does nothing', async () => {

@@ -774,7 +774,7 @@ export function bookingTools(urlOf: (tool: BookingToolName) => string): Retell.L
             description:
               "The email address the invitation goes to, as the caller spelled it and confirmed it. Ask for it before you call this tool. An empty string only when you asked and the caller has no email address or does not want to give one; never an address the caller did not say.",
           },
-          phone: { type: 'string', description: 'A phone number for the appointment, only when the caller gave one other than the number they are calling from.' },
+          phone: { type: 'string', description: 'A phone number for the appointment, only when the caller gave a whole number, confirmed it, and it is not the number they are calling from. An empty string when the number stayed unclear or you stopped asking for it: never a few digits.' },
           notes: { type: 'string', description: 'What the appointment is for, in a few words. Leave it out when the caller did not say.' },
         },
         required: ['date', 'time', 'name', 'email'],
@@ -785,7 +785,7 @@ export function bookingTools(urlOf: (tool: BookingToolName) => string): Retell.L
       name: 'send_invitation',
       url: urlOf('send_invitation'),
       description:
-        'Sends the invitation for the appointment already confirmed on this call to an email address the caller gave or corrected after it was booked. Call it once the caller has said yes to your read-back of the address. Never use it before an appointment is confirmed, and never in the same turn as book_appointment: an address you have before booking goes to book_appointment, which sends the invitation itself.',
+        'Sends the invitation for the appointment already confirmed on this call to an email address the caller gave or corrected after it was booked. Call it only once you have said the address back and the caller has said yes to it, and again for a corrected address after the caller has said yes to that one. Never use it before an appointment is confirmed, and never in the same turn as book_appointment: an address you have before booking goes to book_appointment, which sends the invitation itself.',
       execution_message_description: 'One short sentence telling the caller you are sending the invitation. Never say it is sent here, and do not say the email address again.',
       timeout_ms: BOOKING_TOOL_TIMEOUT_MS.send_invitation,
       max_retry: 1,

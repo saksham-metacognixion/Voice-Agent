@@ -432,8 +432,13 @@ export const sendInvitationArgs = z.object({ email: z.preprocess((value) => (typ
 export type SendInvitationArgs = z.infer<typeof sendInvitationArgs>;
 
 export const sendInvitationAnswer = z.object({
-  /** `sent` = the calendar took the guest and sends the invitation itself. */
-  status: z.enum(['sent', 'not_sent']),
+  /**
+   * `sent` = the calendar took the guest and sends the invitation itself. `confirm_first` =
+   * nothing was sent: the agent has not said this address back, or the caller said no to it.
+   */
+  status: z.enum(['sent', 'confirm_first', 'not_sent']),
+  /** With `confirm_first`: the address as it is said back, one character at a time. */
+  spoken_email: z.string().optional(),
   say: z.string(),
 });
 export type SendInvitationAnswer = z.infer<typeof sendInvitationAnswer>;

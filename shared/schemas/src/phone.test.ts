@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { phoneNumberResponse, phonePlanRequest, transferTarget, updateNumberRequest } from './numbers.js';
-import { areaCodeCountry, blockedCallerFromCallerId, dialableE164, isDialableE164, nationalReading, normaliseCallerId, toBlockedCaller, toDialableE164 } from './phone.js';
+import { areaCodeCountry, blockedCallerFromCallerId, dialableE164, isDialableE164, nationalReading, normaliseCallerId, toBlockedCaller, toBookingPhone, toDialableE164 } from './phone.js';
 
 /* QA-106: hand-off targets take a real number with its country code; blocked callers `+` and digits. */
 
@@ -176,5 +176,27 @@ describe('areaCodeCountry', () => {
 
   it('knows no country for a code nobody is assigned, a toll-free code or anything that is not three digits', () => {
     for (const code of ['999', '555', '911', '200', '800', '888', '900', '12', '4165', '041', '1', '', 'abc']) expect(areaCodeCountry(code), code).toBeNull();
+  });
+});
+
+/* 3 Dec QA: "four five, one, two" was saved on an appointment as "Phone: 4512". */
+describe('a phone number dictated for an appointment', () => {
+  it('keeps a whole number, read in the business country when no country code was said', () => {
+    expect(toBookingPhone('4165550123', 'CA')).toBe('+14165550123');
+    expect(toBookingPhone('(416) 555-0123', 'ca')).toBe('+14165550123');
+    expect(toBookingPhone('+44 20 7183 8750', 'CA')).toBe('+442071838750');
+    expect(toBookingPhone('0044 20 7183 8750', null)).toBe('+442071838750');
+  });
+
+  it('keeps a number of the right length even when it is not an assigned one', () => {
+    expect(toBookingPhone('4615550123', 'US')).toBe('+14615550123');
+  });
+
+  it('drops a fragment, a word and a number with no country to read it in', () => {
+    for (const fragment of ['4512', '45', '416555', '41655501234567890']) expect(toBookingPhone(fragment, 'CA'), fragment).toBeNull();
+    expect(toBookingPhone('anonymous', 'CA')).toBeNull();
+    expect(toBookingPhone('', 'CA')).toBeNull();
+    expect(toBookingPhone('4165550123', null)).toBeNull();
+    expect(toBookingPhone('4165550123', 'ZZ')).toBeNull();
   });
 });

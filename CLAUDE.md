@@ -1686,7 +1686,13 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   be changed on the call (no tool does it): a new phone number or name is noted for the team,
   never "updated". The event's title is `eventSummary()`, "Appointment at <workspace>: <caller>":
   the caller is a guest and reads it too. The tools' email and digit-only phone arguments have their whitespace
-  closed up (the model wrote "skyt est411@gmail.com"). Unmeasured on a real call. A live agent gains or loses it at its next publish. The switch is the "Appointments"
+  closed up (the model wrote "skyt est411@gmail.com"). **`send_invitation` sends only to an address the agent said back and the
+  caller did not turn down** (3 Dec retest, ADR 0050 addendum): `readBackVerdict()` (`modules/booking/email-read-back.ts`, pure)
+  reads the request's own transcript (`ToolCallFacts.turns`, never logged or stored); anything else is status `confirm_first`
+  with `spoken_email`, the address to say, and nothing reaches Google. **A dictated phone is kept only when it is a whole number**
+  (`toBookingPhone`, length for the workspace country, E.164; a fragment falls back to the caller's line, else none), and the
+  block forbids passing or "noting" a few digits. The event's notes are `eventDescription()`: what it is for, the phone number,
+  "Booked by phone." — the guest reads them, so no email line and nothing for the business alone. Unmeasured on a real call. A live agent gains or loses it at its next publish. The switch is the "Appointments"
   card on D3 Settings; switching it **on** needs `bookingReadiness()` (`@portal/schemas`) to say
   `ready`, on the screen and again in `PATCH /agents/:id/draft` (`CALENDAR_NOT_CONNECTED`,
   `CALENDAR_RECONNECT_REQUIRED`, `CALENDAR_NOT_SELECTED`, `BOOKING_NOT_CONFIGURED`); switching it

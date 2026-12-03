@@ -79,6 +79,8 @@ describe('toolCallFacts', () => {
       variables: { caller_number: '+14165550188' },
       args: { date: '2026-12-07', time: '09:00', name: 'Dana Lee' },
       toolCallId: 'newest',
+      // What was said, in order, without the tool entries: send_invitation reads it for the read-back.
+      turns: [{ role: 'agent', content: 'Booking.' }],
     });
   });
 

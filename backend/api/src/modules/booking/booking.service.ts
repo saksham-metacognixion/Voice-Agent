@@ -110,11 +110,15 @@ export function eventSummary(callerName: string, businessName: string): string {
   return business ? `Appointment at ${business}: ${callerName}` : `Appointment: ${callerName}`;
 }
 
-/** The event's notes, read by the business and by a caller who was invited. */
-function eventDescription(row: { callerPhone?: string | null; callerEmail?: string | null; notes?: string | null }): string {
-  return [row.callerPhone ? `Phone: ${row.callerPhone}` : null, row.callerEmail ? `Email: ${row.callerEmail}` : null, row.notes ? `Notes: ${row.notes}` : null, 'Booked by phone through Oraly.']
-    .filter(Boolean)
-    .join('\n');
+/**
+ * The event's notes. The caller is a guest on the business's own event and reads the same
+ * text in the invitation, so nothing here is written for the business alone (3 Dec QA: the
+ * caller read "Email: …" and "Booked by phone through Oraly."). The email address is the
+ * guest and is not repeated; the phone number stays, since the business has to be able to
+ * call and the guest reads their own number.
+ */
+export function eventDescription(row: { callerPhone?: string | null; notes?: string | null }): string {
+  return [row.notes?.trim() || null, row.callerPhone ? `Phone: ${row.callerPhone}` : null, 'Booked by phone.'].filter(Boolean).join('\n');
 }
 
 /** The calendar routes' errors, as the reason a booking records. */
@@ -262,7 +266,7 @@ export class BookingService {
     let there: boolean;
     try {
       there = await this.calendar.withCalendar(workspaceId, (access) =>
-        this.google.inviteGuest(access.accessToken, row.calendarId, eventIdFor(row.id), { email, description: eventDescription({ ...row, callerEmail: email }) }, googleTimeout(input.answerBy)),
+        this.google.inviteGuest(access.accessToken, row.calendarId, eventIdFor(row.id), { email, description: eventDescription(row) }, googleTimeout(input.answerBy)),
       );
     } catch (error) {
       this.log.warn(`booking ${row.id}: the invitation could not be added (${reasonOf(error)})`);
