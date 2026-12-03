@@ -45,6 +45,8 @@ describe('bookingTools', () => {
     expect((invite.parameters as { required: string[] }).required).toEqual(['email']);
     expect(invite.description).toMatch(/appointment already confirmed on this call/);
     expect(invite.description).toMatch(/Never use it before an appointment is confirmed/);
+    // 3 Dec: both tools called in one turn.
+    expect(invite.description).toMatch(/never in the same turn as book_appointment/);
   });
 
   it('names no provider in anything the model reads', () => {

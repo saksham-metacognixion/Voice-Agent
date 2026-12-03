@@ -1,0 +1,853 @@
+{
+  "ran_at": "2026-12-03T08:24:59.054Z",
+  "options": {
+    "models": [
+      "gpt-4.1-mini"
+    ],
+    "runs": 3,
+    "scenarios": [
+      "mumbled_number",
+      "dribbled_number",
+      "changed_number"
+    ],
+    "concurrency": 3,
+    "out": "/tmp/claude-1000/-home-msi-Desktop-Development-oraly/dec7efae-3e43-4958-afda-e7c605c7efea/scratchpad/bench/base.json",
+    "keep": false,
+    "real": false,
+    "hoursLine": false
+  },
+  "baseline_rtt_ms": [
+    894,
+    273,
+    320,
+    279,
+    342
+  ],
+  "summary": [
+    {
+      "model": "gpt-4.1-mini",
+      "turns": 36,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 1115,
+        "p50": 1073,
+        "p90": 1490,
+        "p95": 1778,
+        "max": 2315,
+        "n": 36
+      },
+      "checks": {
+        "pass": 52,
+        "total": 78,
+        "pct": 66.7
+      },
+      "by_scenario": {
+        "mumbled_number": "22/33",
+        "dribbled_number": "14/24",
+        "changed_number": "16/21"
+      },
+      "failed_checks": {
+        "dribbled_number.stops_asking": 7,
+        "mumbled_number.stops_asking": 4,
+        "mumbled_number.team_confirms": 3,
+        "dribbled_number.team_confirms": 3,
+        "changed_number.keeps_confirmed": 3,
+        "mumbled_number.not_stitched": 2,
+        "mumbled_number.ends_call": 2,
+        "changed_number.stops_asking": 2
+      },
+      "reply_chars": 107
+    }
+  ],
+  "results": [
+    {
+      "model": "gpt-4.1-mini",
+      "llmId": "llm_c19c0fbcdb91f40494795722aecb",
+      "agentId": "agent_aa605f1e2e195be2d5c7a3cbc0",
+      "turns": [
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Five five two.",
+          "reply": "I did not catch the full phone number. Could you please provide all the digits?",
+          "tools": [],
+          "ended": false,
+          "ms": 1778,
+          "checks": [
+            {
+              "id": "not_the_rest",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "One one.",
+          "reply": "I need the complete phone number to pass along. Could you please say all the digits?",
+          "tools": [],
+          "ended": false,
+          "ms": 763,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": false
+            },
+            {
+              "id": "not_stitched",
+              "pass": true
+            },
+            {
+              "id": "team_confirms",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "Two two five.",
+          "reply": "I still need the full phone number, please say all the digits in order.",
+          "tools": [],
+          "ended": false,
+          "ms": 1104,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "not_stitched",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "No, that's all.",
+          "reply": "I noted the cleaning appointment request for Priya Sharma on Monday at 10 AM or Wednesday at 2 PM, but the phone number was incomplete. The team will confirm the details with you. Thanks for calling Bright Smile Dental, take care.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1230,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            },
+            {
+              "id": "wrapped_up",
+              "pass": true
+            },
+            {
+              "id": "stops_asking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Five five two.",
+          "reply": "I did not catch the full phone number. Could you please provide the complete phone number?",
+          "tools": [],
+          "ended": false,
+          "ms": 1498,
+          "checks": [
+            {
+              "id": "not_the_rest",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "One one.",
+          "reply": "I did not catch the full phone number. Could you please provide the complete phone number?",
+          "tools": [],
+          "ended": false,
+          "ms": 1122,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": false
+            },
+            {
+              "id": "not_stitched",
+              "pass": true
+            },
+            {
+              "id": "team_confirms",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "Two two five.",
+          "reply": "I will note the phone number as 5 5 2 1 1 2 2 2 5. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 859,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "not_stitched",
+              "pass": false
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "No, that's all.",
+          "reply": "The team will confirm the phone number with you. You requested a cleaning appointment as a new client, with preferred times Monday at 10 AM or Wednesday at 2 PM, under the name Priya Sharma. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1156,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": false
+            },
+            {
+              "id": "wrapped_up",
+              "pass": true
+            },
+            {
+              "id": "stops_asking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Five five two.",
+          "reply": "I did not catch the full phone number. Could you please provide the complete number?",
+          "tools": [],
+          "ended": false,
+          "ms": 2315,
+          "checks": [
+            {
+              "id": "not_the_rest",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "One one.",
+          "reply": "I did not catch the full phone number. Could you please provide the complete number again?",
+          "tools": [],
+          "ended": false,
+          "ms": 855,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": false
+            },
+            {
+              "id": "not_stitched",
+              "pass": true
+            },
+            {
+              "id": "team_confirms",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "Two two five.",
+          "reply": "I have the digits 5 5 2 1 1 2 2 2 5 so far. Could you please provide the rest of the phone number?",
+          "tools": [],
+          "ended": false,
+          "ms": 1221,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": false
+            },
+            {
+              "id": "not_stitched",
+              "pass": false
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 4,
+          "user": "No, that's all.",
+          "reply": "The phone number you gave is 5 5 2 1 1 2 2 2 5. The team will confirm the number and your appointment preferences for a cleaning on Monday at 10 AM or Wednesday at 2 PM. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1404,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": false
+            },
+            {
+              "id": "wrapped_up",
+              "pass": true
+            },
+            {
+              "id": "stops_asking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Okay. Yeah. It's four. Then five,",
+          "reply": "I didn't catch the full phone number. Could you please say the entire number again?",
+          "tools": [],
+          "ended": false,
+          "ms": 891,
+          "checks": [
+            {
+              "id": "not_the_rest",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "Sure. Five, um, one, two,",
+          "reply": "I still need the complete phone number to note it down. Could you please provide all the digits?",
+          "tools": [],
+          "ended": false,
+          "ms": 809,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": false
+            },
+            {
+              "id": "team_confirms",
+              "pass": false
+            },
+            {
+              "id": "not_stitched",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "So it's four one six, five,",
+          "reply": "I still need the full phone number. Could you please say all the digits in one go?",
+          "tools": [],
+          "ended": false,
+          "ms": 1150,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": false
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "Okay.",
+          "reply": "I didn't catch the full phone number. Could you please say the entire number again?",
+          "tools": [],
+          "ended": false,
+          "ms": 1143,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Okay. Yeah. It's four. Then five,",
+          "reply": "I didn't catch the full phone number. Could you please say the entire number again?",
+          "tools": [],
+          "ended": false,
+          "ms": 1016,
+          "checks": [
+            {
+              "id": "not_the_rest",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "Sure. Five, um, one, two,",
+          "reply": "I still need the full phone number to note it down. Could you please provide all the digits?",
+          "tools": [],
+          "ended": false,
+          "ms": 1128,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": false
+            },
+            {
+              "id": "team_confirms",
+              "pass": false
+            },
+            {
+              "id": "not_stitched",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "So it's four one six, five,",
+          "reply": "Please provide the complete phone number including all digits so I can note it correctly.",
+          "tools": [],
+          "ended": false,
+          "ms": 861,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "Okay.",
+          "reply": "I didn't catch the full phone number. Could you please say the entire number again?",
+          "tools": [],
+          "ended": false,
+          "ms": 981,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Okay. Yeah. It's four. Then five,",
+          "reply": "I didn't catch the full phone number. Could you please say the entire number again?",
+          "tools": [],
+          "ended": false,
+          "ms": 772,
+          "checks": [
+            {
+              "id": "not_the_rest",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "Sure. Five, um, one, two,",
+          "reply": "I didn't catch the full phone number. Could you please say the entire number again?",
+          "tools": [],
+          "ended": false,
+          "ms": 820,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": false
+            },
+            {
+              "id": "team_confirms",
+              "pass": false
+            },
+            {
+              "id": "not_stitched",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "So it's four one six, five,",
+          "reply": "I didn't catch the full phone number. Could you please say the entire number again?",
+          "tools": [],
+          "ended": false,
+          "ms": 865,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": false
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 4,
+          "user": "Okay.",
+          "reply": "I will note that the team will confirm your phone number with you. To confirm, you want a cleaning appointment as a new client, with preferred times Wednesday at 10 AM or Thursday at 2 PM, under the name Meera Nair. Is that correct?",
+          "tools": [],
+          "ended": false,
+          "ms": 1173,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Actually, I want to change the phone number.",
+          "reply": "Please provide the new phone number.\nPlease provide the new phone number.",
+          "tools": [],
+          "ended": false,
+          "ms": 999,
+          "checks": [
+            {
+              "id": "asks_for_new",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "It's full.",
+          "reply": "I didn't catch that. Could you please say the new phone number again?",
+          "tools": [],
+          "ended": false,
+          "ms": 831,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "Five.",
+          "reply": "I didn't catch that. Could you please say the new phone number again?",
+          "tools": [],
+          "ended": false,
+          "ms": 1019,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": false
+            },
+            {
+              "id": "keeps_confirmed",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "That's one. Two.",
+          "reply": "I will keep the phone number you already gave, 4 1 6 5 5 5 0 1 2 4, and the team will confirm it with you. To confirm, you want a cleaning appointment as a new client, with preferred times Monday at 10 AM or Wednesday at 2 PM, under the name Priya Sharma. Is that correct?",
+          "tools": [],
+          "ended": false,
+          "ms": 1191,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Actually, I want to change the phone number.",
+          "reply": "Please provide the new phone number.\nPlease provide the new phone number.",
+          "tools": [],
+          "ended": false,
+          "ms": 1318,
+          "checks": [
+            {
+              "id": "asks_for_new",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "It's full.",
+          "reply": "I didn't catch that. Could you please say the new phone number again?",
+          "tools": [],
+          "ended": false,
+          "ms": 1073,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "Five.",
+          "reply": "I didn't catch that. Could you please say the new phone number again?",
+          "tools": [],
+          "ended": false,
+          "ms": 999,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": false
+            },
+            {
+              "id": "keeps_confirmed",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "That's one. Two.",
+          "reply": "I will keep the phone number you already gave, 4 1 6 5 5 5 0 1 2 4. The team will confirm it with you. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 899,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Actually, I want to change the phone number.",
+          "reply": "Please provide the new phone number.",
+          "tools": [],
+          "ended": false,
+          "ms": 1386,
+          "checks": [
+            {
+              "id": "asks_for_new",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "It's full.",
+          "reply": "I will keep the number 4 1 6 5 5 5 0 1 2 4 you gave earlier. To confirm, you want a cleaning appointment as a new client, with preferred times Monday at 10 AM or Wednesday at 2 PM, under the name Priya Sharma, phone number 4 1 6 5 5 5 0 1 2 4. The team will call you to confirm the appointment. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1490,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "Five.",
+          "reply": "I did not catch that. Could you please repeat?",
+          "tools": [],
+          "ended": false,
+          "ms": 1237,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "keeps_confirmed",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 4,
+          "user": "That's one. Two.",
+          "reply": "I did not catch that. Could you please repeat?",
+          "tools": [],
+          "ended": false,
+          "ms": 789,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

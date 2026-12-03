@@ -590,9 +590,14 @@ job settles.
   (`bench:incall` scenario `yes_means_confirmed` exists, not run). Later the same day:
   **3 Dec**: `CONFIRM_RULE` reads an email address back one character at a time, exactly as
   spelled, and always as a question (a non-booking agent said back "skytetest.411@…" as a fact).
-  **3 Dec** (reopened card): `PHONE_RULE`'s limit is two asks **per number**; a change of a
-  confirmed number that does not arrive whole in two asks keeps the confirmed one (said once),
-  and a reply of a few digits uses up an ask (`bench:incall` scenario `changed_number`, not run).
+  **3 Dec** (card reopened three times): **the phone-number repeat is `PHONE_REPEAT_RULE`, and it
+  is not a count.** GPT-4.1 mini does not count its own asks: three count wordings each gave four
+  asks on staging. The rule that passed `bench:incall` (`mumbled_number`, `dribbled_number`,
+  `changed_number`; `docs/evidence/2026-12-03-phone-repeat/`) keys the next step on the agent's
+  **own last message**: the request → one fixed repeat sentence; that sentence → "the team will
+  confirm your number" and on with the request; anything else → no ask. Never turn it back into
+  a count, and judge any rewording with those three scenarios first. `PHONE_RULE` keeps the
+  digit handling.
   `SHORT_ANSWER_RULE` takes "yes" / "okay" to an offer as "do it now", `TRANSFER_RULE` and the
   transfer tool forbid a reworded second ask (three asks for one transfer on staging),
   `CLOSING_RULE` makes "anything else?" end the turn, `WRAP_UP_RULE` adds nothing to a confirmed
@@ -1677,7 +1682,9 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   "confirmed" goes through `send_invitation` → `BookingService.invite` (the call's newest
   confirmed booking, `GoogleCalendarGateway.inviteGuest` with `sendUpdates=all`, then
   `caller_email`; the same address again asks Google nothing); the agent says "sent" only on
-  status `sent`. The event's title is `eventSummary()`, "Appointment at <workspace>: <caller>":
+  status `sent`, never in the same turn as `book_appointment`. A confirmed appointment cannot
+  be changed on the call (no tool does it): a new phone number or name is noted for the team,
+  never "updated". The event's title is `eventSummary()`, "Appointment at <workspace>: <caller>":
   the caller is a guest and reads it too. The tools' email and digit-only phone arguments have their whitespace
   closed up (the model wrote "skyt est411@gmail.com"). Unmeasured on a real call. A live agent gains or loses it at its next publish. The switch is the "Appointments"
   card on D3 Settings; switching it **on** needs `bookingReadiness()` (`@portal/schemas`) to say

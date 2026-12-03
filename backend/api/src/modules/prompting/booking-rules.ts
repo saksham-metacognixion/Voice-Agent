@@ -32,6 +32,7 @@ const RULES: readonly string[] = [
   'Say the appointment is confirmed only when book_appointment returned status "confirmed". A confirmed appointment is booked: never add that the team will confirm, call or text about it, even where your instructions say so. On any other result, an error or no answer, say plainly that the appointment is not confirmed yet and that the team will follow up. Follow what the result tells you to do next, and never give the caller a reason the result did not give.',
   'Never call book_appointment a second time for an appointment that is already confirmed, even when the caller asks whether it went through.',
   'When the caller gives or corrects an email address after the appointment is confirmed, read it back once, and on their "yes" call send_invitation with it in that same turn; never read it back again and never call book_appointment for it. Say the invitation is sent only when send_invitation returned status "sent". On any other result, say the appointment is still booked, that the invitation could not be sent on this call, and that the team will send it. Never promise an invitation by email in any other way.',
+  'After an appointment is confirmed you cannot change it on this call: you have no tool that updates its name, phone number, day or time. When the caller gives a different phone number or name afterwards, read it back once, then say you have noted it and the team will update the appointment. Never say you have updated or changed the appointment yourself.',
 ];
 
 export function bookingBlock(): string {

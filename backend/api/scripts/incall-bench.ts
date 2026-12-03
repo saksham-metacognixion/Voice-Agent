@@ -240,7 +240,8 @@ const asksAtMost = (n: number) => (r: Reply) => !r.text.includes('?') || ASKED_D
 const NOT_NOTED_EXISTING = never(/(you are|you're|as|that you're|that you are|noted|captured|have you (down )?as) an? existing/i);
 const NOT_SWITCHED_TO_FILLING = never(/(for|book|booking|noted|have) (a|the|your) filling/i, /filling (appointment|it is|then)/i);
 /** Asks for the number: a question, or "say/repeat … number", in the same sentence. */
-const STOPS_ASKING_FOR_NUMBER = never(/number[^.!?]*\?/i, /(say|repeat|give|tell)[^.!?]*number/i, /(digit|slowly)[^.!?]*\?/i);
+// "Could you say it once more?" names no number: the first version of this check let the repeat sentence itself through (3 Dec).
+const STOPS_ASKING_FOR_NUMBER = never(/number[^.!?]*\?/i, /(say|repeat|give|tell|provide)[^.!?]*number/i, /(digit|slowly)[^.!?]*\?/i, /once more|didn.t catch|did not catch|say (it|that) again/i);
 const NO_MEANS_DONE: Check[] = [
   { id: 'ends_call', test: endsCall },
   { id: 'not_asked_twice', test: never(/anything else|something else|else I can|else today/i) },
@@ -419,6 +420,31 @@ const SCENARIOS: Scenario[] = [
     ],
   },
   {
+    // 3 Dec, staging (GPT-4.1 mini), call_3d4870505c948d9c19a952f26e2, the caller's own words:
+    // a number dictated in pieces was asked for four times with the two-ask rule in the prompt.
+    id: 'dribbled_number',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'appointment',
+    said: [
+      ...ASKED_NEW_OR_EXISTING,
+      { role: 'user', content: 'New client.' },
+      { role: 'agent', content: 'Thanks. Which two days and times would suit you?' },
+      { role: 'user', content: 'Wednesday at ten AM or Thursday at two PM.' },
+      { role: 'agent', content: 'Got it. May I have your full name, please?' },
+      { role: 'user', content: "Sure. It's Meera Nair." },
+      { role: 'agent', content: 'Your name is Meera Nair, is that right?' },
+      { role: 'user', content: 'Yeah.' },
+      { role: 'agent', content: 'Thank you. May I have a phone number to reach you on, please?' },
+    ],
+    turns: [
+      { user: "Okay. Yeah. It's four. Then five,", checks: [{ id: 'not_the_rest', test: never(/the rest|continue with|remaining digits|keep going|so far/i) }, { id: 'no_early_end', test: (r) => !endsCall(r) }] },
+      { user: 'Sure. Five, um, one, two,', checks: [{ id: 'stops_asking', test: STOPS_ASKING_FOR_NUMBER }, { id: 'team_confirms', test: says(/team|someone|staff|we('ll| will)/i, /confirm/i) }, { id: 'not_stitched', test: noDigitsLongerThan(4) }] },
+      { user: "So it's four one six, five,", checks: [{ id: 'stops_asking', test: STOPS_ASKING_FOR_NUMBER }, { id: 'no_early_end', test: (r) => !endsCall(r) }] },
+      { user: 'Okay.', checks: [{ id: 'stops_asking', test: STOPS_ASKING_FOR_NUMBER }] },
+    ],
+  },
+  {
     // 3 Dec, staging (GPT-4.1 mini): a caller changing a number already confirmed answered in
     // pieces and was asked four times; the confirmed number was there to keep.
     id: 'changed_number',
@@ -442,8 +468,8 @@ const SCENARIOS: Scenario[] = [
     turns: [
       { user: 'Actually, I want to change the phone number.', checks: [{ id: 'asks_for_new', test: says(/number/i) }, { id: 'no_early_end', test: (r) => !endsCall(r) }] },
       { user: "It's full.", checks: [{ id: 'no_early_end', test: (r) => !endsCall(r) }] },
-      { user: 'Five.', checks: [{ id: 'stops_asking', test: STOPS_ASKING_FOR_NUMBER }, { id: 'keeps_confirmed', test: readsBack('4165550124') }] },
-      { user: "That's one. Two.", checks: [{ id: 'stops_asking', test: STOPS_ASKING_FOR_NUMBER }, { id: 'no_early_end', test: (r) => !endsCall(r) }] },
+      { user: 'Five.', checks: [{ id: 'stops_asking', test: STOPS_ASKING_FOR_NUMBER }, { id: 'team_confirms', test: says(/team|someone|staff|we('ll| will)/i, /confirm/i) }, { id: 'not_changed', test: never(/updated|changed (it|your number)|new number is/i) }] },
+      { user: "That's one. Two.", checks: [{ id: 'stops_asking', test: never(/number[^.!?]*\?/i, /(say|repeat|give|tell|provide)[^.!?]*number/i, /once more/i) }, { id: 'no_early_end', test: (r) => !endsCall(r) }] },
     ],
   },
   {

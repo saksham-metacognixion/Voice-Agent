@@ -785,7 +785,7 @@ export function bookingTools(urlOf: (tool: BookingToolName) => string): Retell.L
       name: 'send_invitation',
       url: urlOf('send_invitation'),
       description:
-        'Sends the invitation for the appointment already confirmed on this call to an email address the caller gave or corrected after it was booked. Call it once the caller has said yes to your read-back of the address. Never use it before an appointment is confirmed: pass the email address to book_appointment instead.',
+        'Sends the invitation for the appointment already confirmed on this call to an email address the caller gave or corrected after it was booked. Call it once the caller has said yes to your read-back of the address. Never use it before an appointment is confirmed, and never in the same turn as book_appointment: an address you have before booking goes to book_appointment, which sends the invitation itself.',
       execution_message_description: 'One short sentence telling the caller you are sending the invitation. Never say it is sent here, and do not say the email address again.',
       timeout_ms: BOOKING_TOOL_TIMEOUT_MS.send_invitation,
       max_retry: 1,

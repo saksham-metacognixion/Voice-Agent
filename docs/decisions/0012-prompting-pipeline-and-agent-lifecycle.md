@@ -751,3 +751,38 @@ no question. The letter-by-letter read-back lived only in the Appointments block
 `CONFIRM_RULE` now says it for every agent: one character at a time, exactly what was
 spelled, nothing added or run together, and always ending in a question. Unmeasured. A check
 of a captured email against the caller's own turns, like `captured-phones.ts`, is not built.
+
+## Addendum, 3 Dec 2026 (third) — the phone-number repeat is measured, and no longer a count
+
+The card "asks for an unclear phone number many times" was reopened three times, each after a
+rewording of a limit nobody had run: "after two unclear tries", "at most twice in the whole
+call", "one number at most twice". Staging, `call_3d4870505c948d9c19a952f26e2`: four asks with
+the third wording in the prompt. This time the wording was chosen with `bench:incall` on
+GPT-4.1 mini (`docs/evidence/2026-12-03-phone-repeat/`), about 330 billed playground
+messages in all.
+
+- **The bench reproduces it.** Scenarios `mumbled_number`, `dribbled_number` (the caller's own
+  words from that call) and `changed_number`, baseline: the agent re-asked in every run, up
+  to four times.
+- **GPT-4.1 mini does not count its own asks.** A rule keyed on a fixed sentence "anywhere
+  earlier in the call" still repeated it. A rule whose next step depends **only on the
+  agent's own last message** did not: last message = the request → the one repeat sentence
+  ("Sorry, I didn't catch the whole number. Could you say it once more?"); last message =
+  that sentence → no ask, "No problem, the team will confirm your number." and on with the
+  request; any other last message → no ask at all. Final wording, 3 runs: exactly one repeat
+  then closed in 6 of 6 unclear-number runs, one request plus one repeat then closed in 3 of 3
+  changed-number runs, 78 of 78 checks; the two earlier candidates of the same shape gave the
+  same result in 16 more runs.
+- It is its own fixed rule, `PHONE_REPEAT_RULE`, after `PHONE_RULE` (which keeps the digit
+  handling). A separate closing sentence for a changed number ("I'll keep the number you
+  confirmed") was ignored in 4 of 4 runs and was dropped: one closing sentence for every case.
+- **The check was wrong too**: `STOPS_ASKING_FOR_NUMBER` did not recognise "Could you say it
+  once more?" as an ask, so the first passing runs were re-scored offline with a stricter
+  pattern before any figure here was believed. The pattern is in the script now.
+- Valid numbers (`booking`, `short_number`, `yes_means_confirmed`, 2 runs) are read back as
+  before; a nine-digit number is still read back as said, by design.
+
+Limits: a text bench has no audio, so it cannot show the agent cutting in between digit
+groups. Same pass, from the same call: the booking block says a confirmed appointment cannot
+be changed on the call (the agent had said "I have updated it for your appointment" with no
+tool that could), and `send_invitation` is never called in the same turn as `book_appointment`.

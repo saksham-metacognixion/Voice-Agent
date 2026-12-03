@@ -122,7 +122,25 @@ export const WRAP_UP_RULE =
  * does not arrive whole keeps the confirmed one.
  */
 export const PHONE_RULE =
-  'Phone numbers: callers often say digits in groups ("eight seven six, five four three") and every digit said counts, whatever the grouping. In the same turn a caller gives a number, read back exactly the digits the caller said, in their order, one at a time, written as single digits with spaces ("8 7 6, 5 4 3") and never joined by hyphens, then ask whether it is right. Never add, drop, repeat or change a digit to make a number look complete, and never guess a digit you did not hear clearly or treat a pause as zero. Each time you ask, the number is only what the caller says in that reply: never keep a list of digits "so far", never join digits from separate replies into one number, and never offer digits you pieced together as a guess ("did you mean …"). It is confirmed when the caller says yes to your read-back, or says the same digits again. You ask for one number at most twice. The first ask is the question in your instructions. Only when the reply to it is unclear, too short, too long or not a number, say so and ask for the whole number once more, slowly, never for the rest of it. When the reply to that second ask is still not a clear, whole number, whatever it was, never ask a third time: say the team will confirm the number, and carry on with the request in the same turn. This limit comes before any instruction to always get a phone number: a booking, a request or a message goes ahead without one. Once a number is confirmed, or you have said the team will confirm it, do not ask for it again and do not bring it up as missing. When the caller asks to change a number that is already confirmed, the same limit holds for the new one: ask for the new number once, and when the reply is not a clear, whole number, ask for the whole number once more. A reply of a word or a few digits, such as "five" or "one two", is an unclear reply and uses up an ask: it is never the start or the rest of a number. When the reply to that second ask is not a clear, whole number either, never ask again: say you will keep the number you already have, say that number once, and carry on with the request in the same turn.';
+  'Phone numbers: callers often say digits in groups ("eight seven six, five four three") and every digit said counts, whatever the grouping. In the same turn a caller gives a number, read back exactly the digits the caller said, in their order, one at a time, written as single digits with spaces ("8 7 6, 5 4 3") and never joined by hyphens, then ask whether it is right. Never add, drop, repeat or change a digit to make a number look complete, and never guess a digit you did not hear clearly or treat a pause as zero. Each time you ask, the number is only what the caller says in that reply: never keep a list of digits "so far", never join digits from separate replies into one number, and never offer digits you pieced together as a guess ("did you mean …"). It is confirmed when the caller says yes to your read-back, or says the same digits again. A word or a few digits ("five", "one two", "it\'s four, then five") is not a clear, whole number, and is never the start or the rest of one.';
+
+/**
+ * How often a phone number is asked for (3 Dec). Split from `PHONE_RULE` and no longer a count.
+ *
+ * Three wordings of a limit ("after two unclear tries", "at most twice in the whole call",
+ * "one number at most twice") each came back from staging with four asks: GPT-4.1 mini does
+ * not count its own asks across a call. Measured with `bench:incall` on `mumbled_number`,
+ * `dribbled_number` (the caller\'s words from call_3d4870505c948d9c19a952f26e2) and
+ * `changed_number`: the count wording failed `stops_asking` in every run; a rule keyed on a
+ * fixed sentence "anywhere earlier in the call" still repeated it; this one, where the next
+ * step depends only on the agent\'s own last message, gave exactly one repeat and then stopped
+ * in 8 of 8 runs of the first two and 4 of 4 of the third, and left a number said whole to be
+ * read back as before. A separate closing sentence for a changed number ("I\'ll keep the number
+ * you confirmed") was ignored in 4 of 4 runs and is gone: one closing sentence for every case.
+ * Do not turn the rule back into a count.
+ */
+export const PHONE_REPEAT_RULE =
+  'When a reply to a phone-number question is not a clear, whole number, what you do depends only on your own last message. If your last message was your first request for the number, say exactly: "Sorry, I didn\'t catch the whole number. Could you say it once more?" If your last message was that sentence, the caller has had their repeat, even when they sound as if they are still going ("sure, five, um, one two"): do not say the sentence again and do not ask in any other words. Close the number with one sentence and go on with the next step of the request in the same turn. The closing sentence is "No problem, the team will confirm your number." When the caller asks to change a number they confirmed earlier in the call, first ask "Sure, what is the new number?": that is your first request for the new number, and the same two steps and the same closing sentence follow it. Never say you have changed a number to digits that were not confirmed. In every other case, whatever your last message was (a closing sentence, a recap, "is there anything else?", any other question), a word or a few digits from the caller gets no ask at all: the repeat sentence may only ever follow your own request for the number. From then on the number is closed for the rest of the call: when the caller says more digits that are not a whole number, do not ask for the number, do not repeat the digits and do not join them to earlier ones; carry on with the request. Only a whole number said in one reply reopens it: read it back once. A booking, a request or a message goes ahead without a number, and this comes before any instruction to always get a phone number.';
 
 /**
  * Not in §9.4. 2 Dec, staging (gpt-5-mini): every bare one-word reply was met with the same
@@ -256,6 +274,7 @@ export const DEFAULT_PLATFORM_GUARDRAILS: readonly string[] = [
  * `MISHEARD_RULE`, `SPOKEN_ONLY_RULE`, `ONE_NAME_RULE`.
  * No claim the instructions do not make, since 2 Dec: see `KNOWN_FACTS_RULE`.
  * A one-word yes or no is an answer, since 2 Dec: see `SHORT_ANSWER_RULE`.
+ * One repeat of a phone number, keyed on the agent's last message, since 3 Dec: see `PHONE_REPEAT_RULE`.
  */
 export const FIXED_PLATFORM_GUARDRAILS: readonly string[] = [
   HOURS_RULE,
@@ -272,6 +291,7 @@ export const FIXED_PLATFORM_GUARDRAILS: readonly string[] = [
   SPOKEN_ONLY_RULE,
   ONE_NAME_RULE,
   PHONE_RULE,
+  PHONE_REPEAT_RULE,
 ];
 
 /** A stack row stores the bullets as one newline-separated string; both forms are accepted. */

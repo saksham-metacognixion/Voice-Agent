@@ -19,30 +19,48 @@ import {
 
 /** The 26 Oct phone-number rule: in every prompt, whatever the stack row's wording. */
 const PHONE_RULE = FIXED_PLATFORM_GUARDRAILS.find((r) => r.startsWith('Phone numbers:'))!;
+const PHONE_REPEAT_RULE = FIXED_PLATFORM_GUARDRAILS.find((r) => r.startsWith('When a reply to a phone-number question'))!;
 
 describe('the fixed phone-number rule', () => {
-  it('forbids inventing digits and asks again instead', () => {
+  it('forbids inventing digits', () => {
     expect(PHONE_RULE).toMatch(/Never add, drop, repeat or change a digit/);
     expect(PHONE_RULE).toMatch(/treat a pause as zero/);
-    expect(PHONE_RULE).toMatch(/Only when the reply to it is unclear, too short, too long or not a number, say so and ask for the whole number once more/);
-    expect(PHONE_RULE).toMatch(/say the team will confirm the number, and carry on with the request in the same turn/);
+    expect(PHONE_RULE).toMatch(/A word or a few digits \("five", "one two", "it's four, then five"\) is not a clear, whole number, and is never the start or the rest of one/);
   });
 
-  it('stops at one more ask, whatever the second reply was (1 Dec: nine asks for one number)', () => {
-    expect(PHONE_RULE).toMatch(/whatever it was, never ask a third time/);
-    expect(PHONE_RULE).toMatch(/do not ask for it again and do not bring it up as missing/);
+  /*
+   * 1 to 3 Dec: three wordings of a count ("after two unclear tries", "twice in the whole
+   * call", "one number at most twice") each came back from staging with four asks. The rule
+   * that passed bench:incall has no count: the step depends on the agent's
+   * own last message.
+   */
+  it('gives one repeat, decided from the agent\'s own last message, never from a count', () => {
+    expect(PHONE_REPEAT_RULE).toMatch(/what you do depends only on your own last message/);
+    expect(PHONE_REPEAT_RULE).toMatch(/If your last message was your first request for the number, say exactly: "Sorry, I didn't catch the whole number\. Could you say it once more\?"/);
+    expect(PHONE_REPEAT_RULE).toMatch(/If your last message was that sentence, the caller has had their repeat, even when they sound as if they are still going/);
+    expect(PHONE_REPEAT_RULE).toMatch(/do not say the sentence again and do not ask in any other words/);
+    expect(`${PHONE_RULE} ${PHONE_REPEAT_RULE}`).not.toMatch(/at most twice|two unclear tries|a third time|second ask/i);
   });
 
-  it('counts the asks from the first one, two in the whole call (2 Dec: four asks)', () => {
-    // "After two unclear tries … you may ask again once" was read as four asks for one number.
-    expect(PHONE_RULE).toMatch(/You ask for one number at most twice\. The first ask is the question in your instructions\./);
-    expect(PHONE_RULE).not.toMatch(/After two unclear tries/);
+  it('closes the number in one sentence and carries on, and keeps it closed', () => {
+    expect(PHONE_REPEAT_RULE).toMatch(/The closing sentence is "No problem, the team will confirm your number\."/);
+    expect(PHONE_REPEAT_RULE).toMatch(/go on with the next step of the request in the same turn/);
+    expect(PHONE_REPEAT_RULE).toMatch(/From then on the number is closed for the rest of the call/);
+    expect(PHONE_REPEAT_RULE).toMatch(/do not ask for the number, do not repeat the digits and do not join them to earlier ones/);
+    expect(PHONE_REPEAT_RULE).toMatch(/Only a whole number said in one reply reopens it: read it back once/);
   });
 
-  it('keeps the confirmed number when a change does not arrive whole in two asks (3 Dec: four asks for a changed number)', () => {
-    expect(PHONE_RULE).toMatch(/When the caller asks to change a number that is already confirmed, the same limit holds for the new one/);
-    expect(PHONE_RULE).toMatch(/A reply of a word or a few digits, such as "five" or "one two", is an unclear reply and uses up an ask: it is never the start or the rest of a number/);
-    expect(PHONE_RULE).toMatch(/never ask again: say you will keep the number you already have, say that number once, and carry on with the request in the same turn/);
+  it('gives a changed number the same one repeat and the same closing sentence (3 Dec: four asks for a changed number)', () => {
+    expect(PHONE_REPEAT_RULE).toMatch(/first ask "Sure, what is the new number\?": that is your first request for the new number, and the same two steps and the same closing sentence follow it/);
+    expect(PHONE_REPEAT_RULE).toMatch(/Never say you have changed a number to digits that were not confirmed/);
+    expect(PHONE_REPEAT_RULE).toMatch(/In every other case, whatever your last message was .* a word or a few digits from the caller gets no ask at all: the repeat sentence may only ever follow your own request for the number/);
+  });
+
+  it('is fixed like the phone rule: after it in every prompt, once', () => {
+    const prompt = applyGuardrails('## Identity\nYou are Marie.', 'Never claim to be human.');
+    expect(prompt).toContain(`- ${PHONE_REPEAT_RULE}`);
+    expect(prompt.indexOf(PHONE_RULE)).toBeLessThan(prompt.indexOf(PHONE_REPEAT_RULE));
+    expect(applyGuardrails(prompt, 'Never claim to be human.')).toBe(prompt);
   });
 
   it('never offers a pieced-together guess (2 Dec: "Did you mean the phone number is 5 2 1?")', () => {
@@ -55,8 +73,7 @@ describe('the fixed phone-number rule', () => {
   });
 
   it('outranks a script that says to always get a number, so the booking goes ahead without one', () => {
-    expect(PHONE_RULE).toMatch(/comes before any instruction to always get a phone number/);
-    expect(PHONE_RULE).toMatch(/a booking, a request or a message goes ahead without one/);
+    expect(PHONE_REPEAT_RULE).toMatch(/A booking, a request or a message goes ahead without a number, and this comes before any instruction to always get a phone number/);
   });
 
   it('counts digits said in groups, so a complete grouped number is read back, not re-asked', () => {

@@ -65,6 +65,12 @@ describe('the booking rules in the runtime prompt', () => {
     expect(block).toMatch(/the invitation could not be sent on this call, and that the team will send it/);
   });
 
+  it('never claim to have updated a confirmed appointment (3 Dec: "I have updated it for your appointment")', () => {
+    const block = bookingBlock();
+    expect(block).toMatch(/you have no tool that updates its name, phone number, day or time/);
+    expect(block).toMatch(/say you have noted it and the team will update the appointment\. Never say you have updated or changed the appointment yourself/);
+  });
+
   it('say what the model may claim, and name no provider', () => {
     const block = bookingBlock();
     expect(block).toMatch(/confirmed only when book_appointment returned status "confirmed"/);
