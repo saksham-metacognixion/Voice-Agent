@@ -65,6 +65,8 @@ export interface GoogleEventInput {
   start: Date;
   end: Date;
   timeZone: string;
+  /** Invited, and emailed by Google, when given. */
+  attendeeEmail?: string | null;
 }
 
 export interface GoogleEventRef {
@@ -243,14 +245,10 @@ export class GoogleCalendarGateway {
    * Creates the event under an id of ours. Google answers 409 to an id it already holds,
    * which is the same success: the first request did arrive. `GoogleUnavailable` here
    * means the outcome is unknown, and `eventExists` is how it is found out.
-   *
-   * The event never carries a guest and Google emails nobody (ADR 0050 addendum, 3 Dec): Gmail
-   * titled Google's invitation "Invitation from an unknown sender". The caller's confirmation
-   * is an email of ours.
    */
   async insertEvent(accessToken: string, calendarId: string, event: GoogleEventInput, timeoutMs = GOOGLE_TIMEOUT_MS): Promise<GoogleEventRef> {
     const url = new URL(eventsUrl(calendarId));
-    url.searchParams.set('sendUpdates', 'none');
+    url.searchParams.set('sendUpdates', event.attendeeEmail ? 'all' : 'none');
     const res = await this.send(
       'event-insert',
       url.toString(),
@@ -263,6 +261,7 @@ export class GoogleCalendarGateway {
           description: event.description,
           start: { dateTime: event.start.toISOString(), timeZone: event.timeZone },
           end: { dateTime: event.end.toISOString(), timeZone: event.timeZone },
+          ...(event.attendeeEmail ? { attendees: [{ email: event.attendeeEmail }] } : {}),
         }),
       },
       timeoutMs,
@@ -296,25 +295,26 @@ export class GoogleCalendarGateway {
   }
 
   /**
-   * Rewrites the notes of an event of ours, for an email address the caller gave after the
-   * booking. Google emails nobody. False = the event is not there any more (the business deleted it).
+   * Puts one guest on an event of ours and has Google email them the invitation. The guest
+   * list is replaced, so a corrected address takes the place of the first one. False = the
+   * event is not there any more (the business deleted it), and nobody was invited.
    */
-  async updateEventNotes(accessToken: string, calendarId: string, eventId: string, description: string, timeoutMs = GOOGLE_TIMEOUT_MS): Promise<boolean> {
+  async inviteGuest(accessToken: string, calendarId: string, eventId: string, guest: { email: string; description: string }, timeoutMs = GOOGLE_TIMEOUT_MS): Promise<boolean> {
     const url = new URL(`${eventsUrl(calendarId)}/${encodeURIComponent(eventId)}`);
-    url.searchParams.set('sendUpdates', 'none');
+    url.searchParams.set('sendUpdates', 'all');
     const res = await this.send(
-      'event-notes',
+      'event-invite',
       url.toString(),
       {
         method: 'PATCH',
         headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ description }),
+        body: JSON.stringify({ attendees: [{ email: guest.email }], description: guest.description }),
       },
       timeoutMs,
     );
     if (res.status === 404 || res.status === 410) return false;
     const body = await json(res);
-    if (!res.ok) throw refusal('event-notes', res.status, body);
+    if (!res.ok) throw refusal('event-invite', res.status, body);
     return body?.status !== 'cancelled';
   }
 
