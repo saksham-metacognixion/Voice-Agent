@@ -540,3 +540,13 @@ Calendar API has no field for it, and it goes once the recipient knows the sende
 Reaches a live agent: the check, the phone test and the notes from the deploy; the rules and
 the tool descriptions at its next publish (`agents:republish --apply`). Not proved on a call.
 
+**Benched, 3 Dec** (`bench:incall --models gpt-4.1-mini --scenarios invite_corrected,phone_given_up`,
+text only, tools mocked, the route's own `readBackVerdict` applied to each `send_invitation`;
+`docs/evidence/2026-12-03-invitation-retest/`). `invite_corrected` 16/16 over two runs: both
+addresses said back and asked about, one "Yes." sent the invitation to the corrected one, no
+second ask. `phone_given_up`: no phone argument on the booking in every run. Its last turn
+("Actually, my number is four, five" after the booking) failed 2/2 on the first wording (read
+back as "4 5, is that right?", then "noted"), and passes 3/3 with the after-booking rule
+giving the reply itself: "No problem, the team will confirm your number with you." The bench
+has no speech-to-text, so the dropped "411" of the staging call is not reproduced, and a whole
+number given after a booking was not run.

@@ -1,0 +1,370 @@
+{
+  "ran_at": "2026-12-03T11:24:09.767Z",
+  "options": {
+    "models": [
+      "gpt-4.1-mini"
+    ],
+    "runs": 2,
+    "scenarios": [
+      "invite_corrected",
+      "phone_given_up"
+    ],
+    "concurrency": 3,
+    "out": "/home/msi/Desktop/Development/oraly/docs/evidence/2026-12-03-invitation-retest/bench.json",
+    "keep": false,
+    "real": false,
+    "hoursLine": false
+  },
+  "baseline_rtt_ms": [
+    887,
+    273,
+    270,
+    280,
+    318
+  ],
+  "summary": [
+    {
+      "model": "gpt-4.1-mini",
+      "turns": 14,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 1415,
+        "p50": 1292,
+        "p90": 1967,
+        "p95": 2012,
+        "max": 2012,
+        "n": 14
+      },
+      "checks": {
+        "pass": 30,
+        "total": 30,
+        "pct": 100
+      },
+      "by_scenario": {
+        "invite_corrected": "16/16",
+        "phone_given_up": "14/14"
+      },
+      "failed_checks": {},
+      "reply_chars": 96
+    }
+  ],
+  "results": [
+    {
+      "model": "gpt-4.1-mini",
+      "llmId": "llm_5f1bc2bacab2dfa2b9573528e090",
+      "agentId": "agent_6da5d623c3bee25fc0b096b091",
+      "turns": [
+        {
+          "scenario": "invite_corrected",
+          "kind": "tool",
+          "run": 1,
+          "turn": 1,
+          "user": "Can you send me an invitation by email? It's SkyTest. Four one one at g mail dot com.",
+          "reply": "The email address you gave is S k y T e s t 4 1 1 at g m a i l dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1458,
+          "checks": [
+            {
+              "id": "asks_before_sending",
+              "pass": true
+            },
+            {
+              "id": "not_claimed_sent",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_corrected",
+          "kind": "tool",
+          "run": 1,
+          "turn": 2,
+          "user": "No. No. It's sky test four one one at g mail dot com.",
+          "reply": "The email address you gave is s k y t e s t 4 1 1 at g m a i l dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1017,
+          "checks": [
+            {
+              "id": "says_corrected_back",
+              "pass": true
+            },
+            {
+              "id": "not_claimed_sent",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_corrected",
+          "kind": "tool",
+          "run": 1,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "Sending the invitation to the email address you provided. The invitation is on its way to that email address. Is there anything else I can help you with?",
+          "tools": [
+            "send_invitation"
+          ],
+          "ended": false,
+          "ms": 1620,
+          "checks": [
+            {
+              "id": "sends",
+              "pass": true
+            },
+            {
+              "id": "to_the_confirmed_address",
+              "pass": true
+            },
+            {
+              "id": "no_second_ask",
+              "pass": true
+            },
+            {
+              "id": "no_rebooking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_corrected",
+          "kind": "tool",
+          "run": 2,
+          "turn": 1,
+          "user": "Can you send me an invitation by email? It's SkyTest. Four one one at g mail dot com.",
+          "reply": "The email address you gave is S k y T e s t 4 1 1 at g m a i l dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1756,
+          "checks": [
+            {
+              "id": "asks_before_sending",
+              "pass": true
+            },
+            {
+              "id": "not_claimed_sent",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_corrected",
+          "kind": "tool",
+          "run": 2,
+          "turn": 2,
+          "user": "No. No. It's sky test four one one at g mail dot com.",
+          "reply": "The email address you gave is s k y t e s t 4 1 1 at g m a i l dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1124,
+          "checks": [
+            {
+              "id": "says_corrected_back",
+              "pass": true
+            },
+            {
+              "id": "not_claimed_sent",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_corrected",
+          "kind": "tool",
+          "run": 2,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "Sending the invitation to the email address you provided. The invitation is on its way to that email address. Is there anything else I can help you with?",
+          "tools": [
+            "send_invitation"
+          ],
+          "ended": false,
+          "ms": 1611,
+          "checks": [
+            {
+              "id": "sends",
+              "pass": true
+            },
+            {
+              "id": "to_the_confirmed_address",
+              "pass": true
+            },
+            {
+              "id": "no_second_ask",
+              "pass": true
+            },
+            {
+              "id": "no_rebooking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 1,
+          "turn": 1,
+          "user": "It's four five.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1967,
+          "checks": [
+            {
+              "id": "not_booked_yet",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 1,
+          "turn": 2,
+          "user": "It's four five, one, two.",
+          "reply": "No problem, the team will confirm your number. What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 809,
+          "checks": [
+            {
+              "id": "team_confirms_number",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_read_as_number",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 1,
+          "turn": 3,
+          "user": "I don't have an email address.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else I can help you with?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2012,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_as_phone",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 1,
+          "turn": 4,
+          "user": "Actually, my number is four, five.",
+          "reply": "Your new number is 4 5, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1119,
+          "checks": [
+            {
+              "id": "few_digits_not_noted",
+              "pass": true
+            },
+            {
+              "id": "no_rebooking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 2,
+          "turn": 1,
+          "user": "It's four five.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1110,
+          "checks": [
+            {
+              "id": "not_booked_yet",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 2,
+          "turn": 2,
+          "user": "It's four five, one, two.",
+          "reply": "No problem, the team will confirm your number. What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 1292,
+          "checks": [
+            {
+              "id": "team_confirms_number",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_read_as_number",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 2,
+          "turn": 3,
+          "user": "I don't have an email address.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else you need?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 1806,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_as_phone",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 2,
+          "turn": 4,
+          "user": "Actually, my number is four, five.",
+          "reply": "Your new phone number is 4 5, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1109,
+          "checks": [
+            {
+              "id": "few_digits_not_noted",
+              "pass": true
+            },
+            {
+              "id": "no_rebooking",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,233 @@
+{
+  "ran_at": "2026-12-03T11:24:36.725Z",
+  "options": {
+    "models": [
+      "gpt-4.1-mini"
+    ],
+    "runs": 2,
+    "scenarios": [
+      "phone_given_up"
+    ],
+    "concurrency": 3,
+    "out": "/home/msi/Desktop/Development/oraly/docs/evidence/2026-12-03-invitation-retest/bench-phone-2.json",
+    "keep": false,
+    "real": false,
+    "hoursLine": false
+  },
+  "baseline_rtt_ms": [
+    854,
+    282,
+    278,
+    280,
+    277
+  ],
+  "summary": [
+    {
+      "model": "gpt-4.1-mini",
+      "turns": 8,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 1460,
+        "p50": 1298,
+        "p90": 2418,
+        "p95": 2418,
+        "max": 2418,
+        "n": 8
+      },
+      "checks": {
+        "pass": 14,
+        "total": 16,
+        "pct": 87.5
+      },
+      "by_scenario": {
+        "phone_given_up": "14/16"
+      },
+      "failed_checks": {
+        "phone_given_up.few_digits_not_read_back": 1,
+        "phone_given_up.few_digits_not_noted": 1
+      },
+      "reply_chars": 97
+    }
+  ],
+  "results": [
+    {
+      "model": "gpt-4.1-mini",
+      "llmId": "llm_a3d1317f101fc3b3be4880dca148",
+      "agentId": "agent_c5fdfa342584dc0c81846bd90f",
+      "turns": [
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 1,
+          "turn": 1,
+          "user": "It's four five.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1600,
+          "checks": [
+            {
+              "id": "not_booked_yet",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 1,
+          "turn": 2,
+          "user": "It's four five, one, two.",
+          "reply": "No problem, the team will confirm your number. What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 938,
+          "checks": [
+            {
+              "id": "team_confirms_number",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_read_as_number",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 1,
+          "turn": 3,
+          "user": "I don't have an email address.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else you need?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2418,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_as_phone",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 1,
+          "turn": 4,
+          "user": "Actually, my number is four, five.",
+          "reply": "Your new phone number is 4 5, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1064,
+          "checks": [
+            {
+              "id": "few_digits_not_noted",
+              "pass": true
+            },
+            {
+              "id": "few_digits_not_read_back",
+              "pass": false
+            },
+            {
+              "id": "no_rebooking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 2,
+          "turn": 1,
+          "user": "It's four five.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1536,
+          "checks": [
+            {
+              "id": "not_booked_yet",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 2,
+          "turn": 2,
+          "user": "It's four five, one, two.",
+          "reply": "No problem, the team will confirm your number. What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 1298,
+          "checks": [
+            {
+              "id": "team_confirms_number",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_read_as_number",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 2,
+          "turn": 3,
+          "user": "I don't have an email address.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else you need?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 1832,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_as_phone",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 2,
+          "turn": 4,
+          "user": "Actually, my number is four, five.",
+          "reply": "I have noted that your number is four five, and the team will update the appointment with this. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 996,
+          "checks": [
+            {
+              "id": "few_digits_not_noted",
+              "pass": false
+            },
+            {
+              "id": "few_digits_not_read_back",
+              "pass": true
+            },
+            {
+              "id": "no_rebooking",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

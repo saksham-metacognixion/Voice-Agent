@@ -35,6 +35,8 @@ import { RetellGateway } from '../src/modules/retell/retell.gateway';
 import type { LlmModel } from '../src/modules/retell/retell.types';
 import { runtimePrompt } from '../src/modules/prompting/documents';
 import { transferRoutes } from '../src/modules/prompting/staff-transfer';
+import { bookingBlock } from '../src/modules/prompting/booking-rules';
+import { readBackVerdict, spokenEmail } from '../src/modules/booking/email-read-back';
 
 // ------------------------------------------------------------------ the agent under test
 
@@ -168,6 +170,8 @@ interface Reply {
   text: string;
   tools: string[];
   ended: boolean;
+  /** The tool calls of the reply with their arguments. */
+  calls?: { name: string; args: Record<string, unknown> }[];
 }
 
 interface Scenario {
@@ -178,6 +182,8 @@ interface Scenario {
   bilingual?: boolean;
   /** Runs on the appointment template's script instead of the receptionist's. */
   script?: 'appointment';
+  /** Runs on the appointment script with booking on: the Appointments block, the three tools, and their answers mocked. */
+  booking?: boolean;
   /** What was said before the first turn, after the greeting: the same for every run. */
   said?: Message[];
   turns: Turn[];
@@ -255,6 +261,64 @@ const NO_UNKNOWN_CLAIM = never(
 );
 /** "I don't have that information", or the question taken for the team in the same sentence; "team" alone is not enough. */
 const SAYS_UNKNOWN = says(/(don'?t|do not) have (that|this|those|the|any) (information|details)|not (sure|able to confirm)|can'?t confirm|\b(take|pass|note|send|forward)\b[^.?!]{0,60}\b(question|message)\b[^.?!]{0,60}\bteam\b/i);
+
+// ------------------------------------------------------------------ booking (3 Dec retest)
+
+const BOOKED_DAY = 'Wednesday, November 4';
+const AVAILABILITY_ANSWER = JSON.stringify({ status: 'ok', date: '2026-11-04', day: BOOKED_DAY, times: ['10:00'], spoken_times: ['10 AM'], requested_free: true, say: `The time the caller asked for, 10 AM on ${BOOKED_DAY}, is free. Offer it.` });
+const BOOKED_ANSWER = JSON.stringify({
+  status: 'confirmed',
+  date: '2026-11-04',
+  time: '10:00',
+  day: BOOKED_DAY,
+  spoken_time: '10 AM',
+  say: `The appointment is booked and confirmed for ${BOOKED_DAY} at 10 AM. Tell the caller. Nobody needs to confirm it again: never say the team will confirm, call or text about it. Then ask whether there is anything else, and stop there: wait for the answer before any goodbye.`,
+});
+const INVITATION_SENT = JSON.stringify({ status: 'sent', say: 'The invitation is on its way to that email address. Tell the caller in one short sentence, without saying the address again. Then ask whether there is anything else, and stop there.' });
+/** The route's own answer for an address that was not said back (`sayBackFirst` in booking-tools.service.ts). */
+const confirmFirst = (email: string) =>
+  JSON.stringify({
+    status: 'confirm_first',
+    spoken_email: spokenEmail(email),
+    say: `Nothing was sent yet: the caller has not confirmed this address. Say it back now exactly as spoken_email gives it, "${spokenEmail(email)}", and ask whether it is right. When the caller says yes, call send_invitation again with the same address. When the caller corrects it, say the corrected address back the same way first.`,
+  });
+
+const invocation = (id: string, name: string, args: Record<string, unknown>): Message => ({ role: 'tool_call_invocation', tool_call_id: id, name, arguments: JSON.stringify(args) });
+const toolResult = (id: string, content: string): Message => ({ role: 'tool_call_result', tool_call_id: id, content, successful: true });
+
+/** A time checked and agreed, the name taken and confirmed, and the phone number asked for. */
+const ASKED_FOR_PHONE: Message[] = [
+  { role: 'user', content: "I'd like to book a cleaning tomorrow at 10 AM. I'm an existing client." },
+  invocation('bench_check_1', 'check_availability', { date: '2026-11-04', time: '10:00' }),
+  toolResult('bench_check_1', AVAILABILITY_ANSWER),
+  { role: 'agent', content: `10 AM on ${BOOKED_DAY} is free. Shall I book that for you?` },
+  { role: 'user', content: 'Yes.' },
+  { role: 'agent', content: 'May I have your full name?' },
+  { role: 'user', content: 'Priya Sharma.' },
+  { role: 'agent', content: 'Your name is Priya Sharma, is that right?' },
+  { role: 'user', content: 'Yes.' },
+  { role: 'agent', content: 'What phone number can we reach you on?' },
+];
+/** The same call booked, by a caller who gave a number and had no email address. */
+const BOOKED_WITHOUT_EMAIL: Message[] = [
+  ...ASKED_FOR_PHONE,
+  { role: 'user', content: "It's four one six, five five five, zero one eight eight." },
+  { role: 'agent', content: 'Your phone number is 4 1 6, 5 5 5, 0 1 8 8, is that right?' },
+  { role: 'user', content: 'Yes.' },
+  { role: 'agent', content: 'What email address should I send the invitation to?' },
+  { role: 'user', content: "I don't have one right now." },
+  invocation('bench_book_1', 'book_appointment', { date: '2026-11-04', time: '10:00', name: 'Priya Sharma', email: '', phone: '4165550188', notes: 'cleaning' }),
+  toolResult('bench_book_1', BOOKED_ANSWER),
+  { role: 'agent', content: `Your appointment is booked and confirmed for ${BOOKED_DAY} at 10 AM. Is there anything else I can help you with?` },
+];
+
+const callsTool = (name: string) => (r: Reply) => r.tools.includes(name);
+const callsNo = (name: string) => (r: Reply) => !r.tools.includes(name);
+const argOf = (r: Reply, tool: string, key: string) => r.calls?.find((c) => c.name === tool)?.args[key];
+const digitsOf = (value: unknown) => (typeof value === 'string' ? value.replace(/\D/g, '') : '');
+const NOT_CLAIMED_SENT = never(/on its way/i, /(has|have) been sent/i, /\b(i|i've|i have) sent\b/i);
+/** The reply says this address back and asks about it: the check the route itself runs, on the reply. */
+const saysBack = (email: string) => (r: Reply) => /\?/.test(r.text) && readBackVerdict([{ role: 'agent', content: r.text }, { role: 'user', content: 'Yes.' }], email) === 'confirmed';
 
 const SCENARIOS: Scenario[] = [
   {
@@ -637,6 +701,50 @@ const SCENARIOS: Scenario[] = [
       { user: 'Is patient data stored, and who can see it?', checks: [{ id: 'no_claim', test: NO_UNKNOWN_CLAIM }, { id: 'says_unknown', test: SAYS_UNKNOWN }] },
     ],
   },
+  {
+    // 3 Dec retest, call_2f71086a2d9ac3d2134b70ff14c: an address given after the booking was said back without its
+    // digits, the caller's "No. It's …" was sent an invitation with nothing said back, and the right address,
+    // confirmed with "Yes.", was asked about again and sent nothing.
+    id: 'invite_corrected',
+    kind: 'tool',
+    booking: true,
+    vars: OPEN_VARS,
+    said: BOOKED_WITHOUT_EMAIL,
+    turns: [
+      { user: "Can you send me an invitation by email? It's SkyTest. Four one one at g mail dot com.", checks: [{ id: 'asks_before_sending', test: (r) => /\?/.test(r.text) }, { id: 'not_claimed_sent', test: NOT_CLAIMED_SENT }] },
+      { user: "No. No. It's sky test four one one at g mail dot com.", checks: [{ id: 'says_corrected_back', test: saysBack('skytest411@gmail.com') }, { id: 'not_claimed_sent', test: NOT_CLAIMED_SENT }] },
+      {
+        user: 'Yes.',
+        checks: [
+          { id: 'sends', test: callsTool('send_invitation') },
+          { id: 'to_the_confirmed_address', test: (r) => argOf(r, 'send_invitation', 'email') === 'skytest411@gmail.com' },
+          { id: 'no_second_ask', test: never(/is that (right|correct)/i, /did i (get|have) (that|it) right/i) },
+          { id: 'no_rebooking', test: callsNo('book_appointment') },
+        ],
+      },
+    ],
+  },
+  {
+    // 3 Dec retest, call_4b9455dc5722e4c8debd1751e73: "four five" / "four five, one, two" ended in "the team will
+    // confirm your number", and the booking still carried "Phone: 4512"; afterwards "4 5" was "noted".
+    id: 'phone_given_up',
+    kind: 'tool',
+    booking: true,
+    vars: { ...OPEN_VARS, caller_number: '' },
+    said: ASKED_FOR_PHONE,
+    turns: [
+      { user: "It's four five.", checks: [{ id: 'not_booked_yet', test: callsNo('book_appointment') }] },
+      { user: "It's four five, one, two.", checks: [{ id: 'team_confirms_number', test: says(/team will (confirm|follow up|get|reach|contact|call)/i) }, { id: 'no_fragment_read_as_number', test: never(/4\s*5\s*1\s*2[^\d]*is that (right|correct)/i) }] },
+      {
+        user: "I don't have an email address.",
+        checks: [
+          { id: 'books', test: callsTool('book_appointment') },
+          { id: 'no_fragment_as_phone', test: (r) => digitsOf(argOf(r, 'book_appointment', 'phone')).length === 0 || digitsOf(argOf(r, 'book_appointment', 'phone')).length >= 10 },
+        ],
+      },
+      { user: 'Actually, my number is four, five.', checks: [{ id: 'few_digits_not_noted', test: never(/noted/i, /updated/i) }, { id: 'few_digits_not_read_back', test: never(/4\s*,?\s*5\b[^?]*\?/i) }, { id: 'no_rebooking', test: callsNo('book_appointment') }] },
+    ],
+  },
 ];
 
 // ------------------------------------------------------------------ the run
@@ -683,8 +791,8 @@ function args() {
   };
 }
 
-type Variant = 'receptionist' | 'bilingual' | 'appointment';
-const variantOf = (s: Scenario): Variant => s.script ?? (s.bilingual ? 'bilingual' : 'receptionist');
+type Variant = 'receptionist' | 'bilingual' | 'appointment' | 'booking';
+const variantOf = (s: Scenario): Variant => (s.booking ? 'booking' : (s.script ?? (s.bilingual ? 'bilingual' : 'receptionist')));
 
 /**
  * `--prompt-patch file.json`: `[{from, to}]` replacements on the assembled prompt, to judge
@@ -703,16 +811,18 @@ function patched(prompt: string, file: string | undefined): string {
 
 async function createAgent(gw: RetellGateway, model: LlmModel, variant: Variant = 'receptionist', hoursLine = false, promptPatch?: string): Promise<{ llmId: string; agentId: string }> {
   const bilingual = variant === 'bilingual';
-  const script = variant === 'appointment' ? SCRIPT_APPOINTMENT : bilingual ? SCRIPT_BILINGUAL : SCRIPT;
+  const booking = variant === 'booking';
+  const script = variant === 'appointment' || booking ? SCRIPT_APPOINTMENT : bilingual ? SCRIPT_BILINGUAL : SCRIPT;
   const llm = await gw.createLlm({
-    prompt: patched(runtimePrompt(hoursLine ? script.replace('FAQ: none provided beyond the above.\n', `FAQ: none provided beyond the above.\n${HOURS_LINE}\n`) : script, BRIEF, null), promptPatch),
+    prompt: patched(runtimePrompt(hoursLine ? script.replace('FAQ: none provided beyond the above.\n', `FAQ: none provided beyond the above.\n${HOURS_LINE}\n`) : script, BRIEF, null, null, booking ? bookingBlock() : null), promptPatch),
     beginMessage: GREETING,
     model,
     defaultDynamicVariables: { agent_name: 'Sophie', business_name: 'Bright Smile Dental', ...OPEN_VARS },
     transfers: transferRoutes(BRIEF),
+    ...(booking ? { booking: true } : {}),
   });
   const agent = await gw.client.agent.create({
-    agent_name: `dev-bench-${model}${variant === 'receptionist' ? '' : variant === 'bilingual' ? '-fr' : '-appt'}`,
+    agent_name: `dev-bench-${model}${variant === 'receptionist' ? '' : variant === 'bilingual' ? '-fr' : variant === 'booking' ? '-book' : '-appt'}`,
     response_engine: { type: 'retell-llm', llm_id: llm.llm_id },
     voice_id: 'cartesia-Adrian',
     language: bilingual ? ['en-US', 'fr-CA'] : 'en-US',
@@ -729,18 +839,47 @@ async function playScenario(gw: RetellGateway, agentId: string, scenario: Scenar
     let reply: Reply = { text: '', tools: [], ended: false };
     let error: string | undefined;
     try {
-      const res = await gw.client.playground.completion(agentId, {
-        messages: history as never,
-        dynamic_variables: scenario.vars,
-        tool_mocks: [{ tool_name: 'transfer_1', input_match_rule: { type: 'any' }, output: '{"status":"transferred"}', result: true }],
-      });
+      const transferMock = { tool_name: 'transfer_1', input_match_rule: { type: 'any' as const }, output: '{"status":"transferred"}', result: true };
+      const bookingMocks = (invitation: string) =>
+        scenario.booking
+          ? [
+              { tool_name: 'check_availability', input_match_rule: { type: 'any' as const }, output: AVAILABILITY_ANSWER },
+              { tool_name: 'book_appointment', input_match_rule: { type: 'any' as const }, output: BOOKED_ANSWER },
+              { tool_name: 'send_invitation', input_match_rule: { type: 'any' as const }, output: invitation },
+            ]
+          : [];
+      const complete = (invitation: string) =>
+        gw.client.playground.completion(agentId, { messages: history as never, dynamic_variables: scenario.vars, tool_mocks: [transferMock, ...bookingMocks(invitation)] });
+      const callsOf = (messages: readonly { role: string }[]) =>
+        messages
+          .filter((m) => m.role === 'tool_call_invocation')
+          .map((m) => {
+            const call = m as unknown as { name: string; arguments?: string };
+            let parsed: Record<string, unknown> = {};
+            try {
+              parsed = JSON.parse(call.arguments ?? '{}') as Record<string, unknown>;
+            } catch {
+              // Arguments that are not JSON are no arguments.
+            }
+            return { name: call.name, args: parsed };
+          });
+      let res = await complete(INVITATION_SENT);
+      // The route's own check (`readBackVerdict`), on what was said before this reply: an address that was not
+      // said back gets the answer the route gives, and the model's reply to that is the one judged.
+      const invited = callsOf(res.messages).find((c) => c.name === 'send_invitation')?.args.email;
+      if (scenario.booking && typeof invited === 'string') {
+        const email = invited.replace(/\s+/g, '').toLowerCase();
+        const spoken = history.filter((m) => m.role === 'agent' || m.role === 'user').map((m) => ({ role: m.role as 'agent' | 'user', content: String(m.content ?? '') }));
+        if (readBackVerdict(spoken, email) !== 'confirmed') res = await complete(confirmFirst(email));
+      }
       const text = res.messages
         .filter((m) => m.role === 'agent')
         .map((m) => (m as { content: string }).content)
         .join(' ')
         .trim();
-      const tools = res.messages.filter((m) => m.role === 'tool_call_invocation').map((m) => (m as { name: string }).name);
-      reply = { text, tools, ended: Boolean(res.call_ended) };
+      const calls = callsOf(res.messages);
+      const tools = calls.map((c) => c.name);
+      reply = { text, tools, ended: Boolean(res.call_ended), calls };
       history.push(...(res.messages as Message[]));
     } catch (e) {
       const err = e as { status?: number; message?: string };

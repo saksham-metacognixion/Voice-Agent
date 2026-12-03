@@ -77,13 +77,13 @@ describe('the booking rules in the runtime prompt', () => {
     const block = bookingBlock();
     expect(block).toMatch(/Pass a phone number to book_appointment only when it is a whole number the caller confirmed/);
     expect(block).toMatch(/said the team will confirm it, pass an empty phone: never pass the few digits you heard, and never say you have noted them/);
-    expect(block).toMatch(/A few digits or an unclear number is not noted: say the team will confirm the number with them/);
+    expect(block).toMatch(/only a few digits \("my number is four, five", "it's four five one two"\), that is not a phone number\. Your whole reply about it is: "No problem, the team will confirm your number with you\." Never say those digits back, never ask whether they are right, and never say you have noted them/);
   });
 
   it('never claim to have updated a confirmed appointment (3 Dec: "I have updated it for your appointment")', () => {
     const block = bookingBlock();
     expect(block).toMatch(/you have no tool that updates its name, phone number, day or time/);
-    expect(block).toMatch(/read it back once, then say you have noted it and the team will update the appointment/);
+    expect(block).toMatch(/Only when the caller gives a different name, or a whole phone number in one reply, read it back once, then say you have noted it and the team will update the appointment/);
     expect(block).toMatch(/Never say you have updated or changed the appointment yourself/);
   });
 
