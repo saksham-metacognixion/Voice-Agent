@@ -550,3 +550,28 @@ back as "4 5, is that right?", then "noted"), and passes 3/3 with the after-book
 giving the reply itself: "No problem, the team will confirm your number with you." The bench
 has no speech-to-text, so the dropped "411" of the staging call is not reproduced, and a whole
 number given after a booking was not run.
+
+## Addendum, 4 Dec 2026 — an invitation asked for before anything is booked
+
+Same call as ADR 0012's addendum of this date. `send_invitation` was called twice before
+`book_appointment`: once with the address not yet said back, once after the caller's "Yes". Nothing
+was sent, but the tool's spoken line ("Sending the invitation to the email address you provided")
+was said both times, and the second answer, "book first", was followed by a third ask for a phone
+number the agent had given up on.
+
+- The tool's `execution_message_description` asks for a few neutral words ("One moment, please.")
+  and forbids mentioning an invitation, an email or anything sent: what is spoken before the route
+  answers cannot promise what the route may refuse.
+- `BookingToolsService.invite` asks `BookingService.hasConfirmed` before the read-back verdict. With
+  nothing booked the answer is `invitationBeforeBooking(verdict, email)`: `confirm_first` (say the
+  address back, then call `book_appointment` with it, not `send_invitation`) or, for an address
+  already agreed, `not_sent` with "call book_appointment now, in this turn … do not ask again for
+  anything you already asked for: a phone number you stopped asking for is passed empty".
+- The Appointments block: before a confirmed appointment the address goes to `book_appointment`
+  only, and a number the agent stopped asking for is never asked for again before booking.
+
+Bench (`invite_before_booking`, 3 + 6 runs): booked on the caller's "Yes" in every run, no phone
+question, nothing about an invitation said before the booking. Tests: `d25-booking.e2e.test.ts`
+(the three before-booking answers), `retell.booking-tools.test.ts`, `booking-rules.test.ts`. A live
+agent takes the tool description and the rules at its next publish (`agents:republish --apply`).
+

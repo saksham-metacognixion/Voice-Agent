@@ -56,6 +56,25 @@ const SAY: Record<BookingFailureReason, string> = {
 // 3 Dec: the agent took an address after "confirmed", promised an invitation and had no way to send one.
 const INVITATION_NOT_SENT = 'The invitation could not be sent just now. Tell the caller the appointment itself is still booked, that the invitation could not be sent on this call and that the team will send it. Do not try again unless the caller asks.';
 const NO_APPOINTMENT_TO_INVITE = 'There is no confirmed appointment on this call to send an invitation for. Book the appointment first with book_appointment, passing the email address there.';
+const NOTHING_BOOKED = 'Nothing was sent: no appointment is booked on this call yet, so there is no invitation to send. Never tell the caller an invitation was sent or is being sent.';
+const BOOK_WITH_WHAT_YOU_HAVE = 'Use the time the caller agreed to and the details you already have, and do not ask again for anything you already asked for: a phone number you stopped asking for is passed empty.';
+/**
+ * 4 Dec QA (call_9ba400935bbc9c9b0649879f8ca): the tool was called before anything was booked, once with the
+ * address not yet said back and once after the caller's "Yes". The second answer said only "book first", and
+ * the agent went back to ask for a phone number it had given up on. Each state now says what to do next.
+ */
+export function invitationBeforeBooking(verdict: ReturnType<typeof readBackVerdict>, email: string): SendInvitationAnswer {
+  if (verdict === 'confirmed') return { status: 'not_sent', say: `${NOTHING_BOOKED} Book the appointment first: call book_appointment now, in this turn, with this email address. ${BOOK_WITH_WHAT_YOU_HAVE}` };
+  const next = `When the caller says yes, call book_appointment with that address, not send_invitation. ${BOOK_WITH_WHAT_YOU_HAVE}`;
+  return {
+    status: 'confirm_first',
+    spoken_email: spokenEmail(email),
+    say:
+      verdict === 'refused'
+        ? `${NOTHING_BOOKED} The caller said that address is not right. Ask the caller to spell the email address once more, say it back one character at a time and ask whether it is right. ${next}`
+        : `${NOTHING_BOOKED} The caller has not confirmed this address either. Say it back now exactly as spoken_email gives it, "${spokenEmail(email)}", and ask whether it is right. ${next} When the caller corrects it, say the corrected address back the same way first.`,
+  };
+}
 const EMAIL_NOT_COMPLETE = 'The email address is not a complete address. Ask the caller to spell it once more, read it back, and send the invitation again.';
 const ADDRESS_REFUSED = 'Nothing was sent: the caller said that address is not right. Ask the caller to spell the email address once more, say it back one character at a time, ask whether it is right, and call send_invitation only after the caller says yes.';
 /** 3 Dec QA: an address heard in the caller's "No. It's …" was used with nothing said back. */
@@ -185,13 +204,17 @@ export class BookingToolsService {
     if (!facts.callId) return notSent(INVITATION_NOT_SENT);
     const { email } = args.data;
     const verdict = readBackVerdict(facts.turns, email);
-    if (verdict !== 'confirmed') {
-      this.log.log(`send_invitation ${facts.callId}: held back, ${verdict}`);
-      return { status: 'confirm_first', spoken_email: spokenEmail(email), say: verdict === 'refused' ? ADDRESS_REFUSED : sayBackFirst(email) };
-    }
     try {
       const origin = await this.origin(facts);
       if (!origin) return notSent(INVITATION_NOT_SENT);
+      if (!(await this.bookings.hasConfirmed(origin.workspaceId, facts.callId))) {
+        this.log.log(`send_invitation ${facts.callId}: nothing booked yet, address ${verdict}`);
+        return invitationBeforeBooking(verdict, email);
+      }
+      if (verdict !== 'confirmed') {
+        this.log.log(`send_invitation ${facts.callId}: held back, ${verdict}`);
+        return { status: 'confirm_first', spoken_email: spokenEmail(email), say: verdict === 'refused' ? ADDRESS_REFUSED : sayBackFirst(email) };
+      }
       const outcome = await withTimeout(Math.max(1, answerBy - Date.now()), () => this.bookings.invite({ workspaceId: origin.workspaceId, callId: facts.callId!, email, answerBy }));
       if (outcome.status === 'not_sent') return notSent(outcome.reason === 'no_booking' ? NO_APPOINTMENT_TO_INVITE : INVITATION_NOT_SENT);
       return { status: 'sent', say: invitationSentSay() };

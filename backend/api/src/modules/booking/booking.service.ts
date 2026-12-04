@@ -250,6 +250,12 @@ export class BookingService {
     return { late };
   }
 
+  /** Whether this call has an appointment an invitation could be sent for. */
+  async hasConfirmed(workspaceId: string, callId: string): Promise<boolean> {
+    const row = await withWorkspace(workspaceId, (db) => db.booking.findFirst({ where: { tenantId: workspaceId, callId, status: 'confirmed' }, select: { id: true } }));
+    return row !== null;
+  }
+
   /**
    * Adds the caller's email address to the appointment this call booked, so the calendar
    * emails the invitation (3 Dec: an address given after "confirmed" went nowhere). The

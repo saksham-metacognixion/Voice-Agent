@@ -786,3 +786,40 @@ Limits: a text bench has no audio, so it cannot show the agent cutting in betwee
 groups. Same pass, from the same call: the booking block says a confirmed appointment cannot
 be changed on the call (the agent had said "I have updated it for your appointment" with no
 tool that could), and `send_invitation` is never called in the same turn as `book_appointment`.
+
+## Addendum, 4 Dec 2026 — a corrected number is read back; nothing denied about what is kept; a side question does not end a request
+
+Three QA cards from one staging call (call_9ba400935bbc9c9b0649879f8ca, GPT-4.1 mini, booking on),
+each confirmed from the call's transcript. The booking side is ADR 0050's addendum of the same day.
+
+1. **A number given in answer to a read-back.** Nine digits were read back; the caller's answer to
+   "is that right?" was the whole ten; the agent said "the team will confirm your number". `PHONE_RULE`
+   now says: different digits in answer to a read-back are a correction, read back once; a whole
+   number said in one reply is never an unclear reply. The same digits said again stay a confirmation.
+   `PHONE_REPEAT_RULE` is unchanged.
+2. **`KEPT_DETAILS_RULE`** (fixed, after `KNOWN_FACTS_RULE`). The agent said "I do not record or store
+   numbers myself" on a call that opened with the recording notice. It never says it does not record,
+   store or keep what the caller tells it; asked whether the call is recorded, it says yes when its own
+   greeting said so and otherwise that it does not have that information (the model knows the setting
+   only from the notice); asked what number it has, it states the confirmed one without asking again.
+3. **`SIDE_QUESTION_RULE`** (fixed, after `CLOSING_RULE`). That answer ended "Is there anything else?"
+   with the email not asked for and nothing booked. After a side question the agent goes back to the
+   step it was on; "anything else?" waits for the request to be finished.
+
+**Measured** (`bench:incall --models gpt-4.1-mini`, text, `docs/evidence/2026-12-04-qa-call-9ba4/`),
+on two scenarios in the caller's words, `full_number_after_read_back` and `invite_before_booking`.
+Old wording: number given up on 4/4, storage denial 4/4. Shipped wording, 3 runs: the ten digits read
+back and passed to the booking 3/3, no denial, no "anything else?" before the booking, 6/6.
+`mumbled_number`, `dribbled_number`, `changed_number`, `phone_given_up`: 64/64 over 2 runs.
+
+**What the bench caught on the way.** A first wording ("answers your read-back with a number") made
+the agent read back the same digits a second time, and a version of `KEPT_DETAILS_RULE` that opened
+"what the caller tells you is noted" and carried the example "I have your number as …" stopped the
+read-back of a number given with the name (`short_number`, 3/3) and became the agent's read-back
+sentence. Both are gone. An example sentence in one rule is copied in others.
+
+**Still seen.** Asked "what number have I given you?" about a number it gave up on, the agent says the
+few digits back ("the number you gave is four five one two") in 3 of 3 runs instead of "the team will
+confirm it"; four rewordings moved this and broke something else each time. It claims nothing false
+and the booking carries no fragment (`toBookingPhone`). Not proved on a voice call.
+

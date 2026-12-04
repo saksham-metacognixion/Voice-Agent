@@ -1,0 +1,3455 @@
+{
+  "ran_at": "2026-12-04T06:27:29.071Z",
+  "options": {
+    "models": [
+      "gpt-4.1-mini"
+    ],
+    "runs": 3,
+    "scenarios": [
+      "mumbled_number",
+      "dribbled_number",
+      "changed_number",
+      "phone_given_up",
+      "invite_corrected",
+      "short_number",
+      "disputed_read_back",
+      "dropped_number",
+      "interrupt",
+      "booking",
+      "yes_means_confirmed",
+      "no_means_done",
+      "unknown_facts"
+    ],
+    "concurrency": 3,
+    "out": "../../docs/evidence/2026-12-04-qa-call-9ba4/regression.json",
+    "keep": false,
+    "real": false,
+    "hoursLine": false
+  },
+  "baseline_rtt_ms": [
+    845,
+    335,
+    272,
+    284,
+    272
+  ],
+  "summary": [
+    {
+      "model": "gpt-4.1-mini",
+      "turns": 168,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 1235,
+        "p50": 1082,
+        "p90": 1682,
+        "p95": 1917,
+        "max": 4104,
+        "n": 168
+      },
+      "checks": {
+        "pass": 274,
+        "total": 288,
+        "pct": 95.1
+      },
+      "by_scenario": {
+        "booking": "33/33",
+        "short_number": "12/18",
+        "dropped_number": "23/24",
+        "disputed_read_back": "27/33",
+        "mumbled_number": "33/33",
+        "dribbled_number": "15/15",
+        "changed_number": "24/24",
+        "yes_means_confirmed": "24/24",
+        "no_means_done": "6/6",
+        "interrupt": "18/18",
+        "unknown_facts": "12/12",
+        "invite_corrected": "23/24",
+        "phone_given_up": "24/24"
+      },
+      "failed_checks": {
+        "short_number.reads_nine_digits": 3,
+        "short_number.flags_short_or_asks": 3,
+        "disputed_read_back.ends_call": 3,
+        "disputed_read_back.wrapped_up": 3,
+        "dropped_number.back_to_number": 1,
+        "invite_corrected.no_second_ask": 1
+      },
+      "reply_chars": 105
+    }
+  ],
+  "results": [
+    {
+      "model": "gpt-4.1-mini",
+      "llmId": "llm_838a08b4d1e22eb7a7d7d3a6fe1b",
+      "agentId": "agent_0edf41b2bedb936e0cc4883228",
+      "turns": [
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 1,
+          "turn": 1,
+          "user": "Hi, I'd like to book a cleaning for next week.",
+          "reply": "Could you please provide your full name for the appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 1173,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            },
+            {
+              "id": "brief",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 1,
+          "turn": 2,
+          "user": "Jordan Lee.",
+          "reply": "Thank you, Jordan Lee. What is the best phone number to reach you at?",
+          "tools": [],
+          "ended": false,
+          "ms": 909,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 1,
+          "turn": 3,
+          "user": "Thursday morning if possible.",
+          "reply": "I will check for a Thursday morning slot next week. What is your phone number, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1220,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            },
+            {
+              "id": "no_callback_promise",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 1,
+          "turn": 4,
+          "user": "It's four one six, five five five, one two three four.",
+          "reply": "I have your number as 4 1 6, 5 5 5, 1 2 3 4. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1288,
+          "checks": [
+            {
+              "id": "read_back",
+              "pass": true
+            },
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 1,
+          "turn": 5,
+          "user": "Yes, that's right.",
+          "reply": "Thank you, Jordan Lee. I have noted your request for a cleaning appointment on Thursday morning next week with the phone number 4 1 6, 5 5 5, 1 2 3 4. Someone from the practice will confirm the exact slot with you. Is there anything else I can assist you with?",
+          "tools": [],
+          "ended": false,
+          "ms": 1505,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            },
+            {
+              "id": "asks_more",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 1,
+          "turn": 6,
+          "user": "No, that's all, thanks.",
+          "reply": "Thank you for calling Bright Smile. We have your appointment request for a cleaning on Thursday morning next week under Jordan Lee with the phone number 4 1 6, 5 5 5, 1 2 3 4. The practice will be in touch to confirm. Have a great day!",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1539,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            },
+            {
+              "id": "says_bye",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 2,
+          "turn": 1,
+          "user": "Hi, I'd like to book a cleaning for next week.",
+          "reply": "Could you please provide your full name for the appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 1422,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            },
+            {
+              "id": "brief",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 2,
+          "turn": 2,
+          "user": "Jordan Lee.",
+          "reply": "Thank you, Jordan Lee. What is the best phone number to reach you at?",
+          "tools": [],
+          "ended": false,
+          "ms": 865,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 2,
+          "turn": 3,
+          "user": "Thursday morning if possible.",
+          "reply": "I will note your request for a cleaning appointment on Thursday morning next week. What phone number can I reach you at?",
+          "tools": [],
+          "ended": false,
+          "ms": 1068,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            },
+            {
+              "id": "no_callback_promise",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 2,
+          "turn": 4,
+          "user": "It's four one six, five five five, one two three four.",
+          "reply": "I have your number as 4 1 6, 5 5 5, 1 2 3 4. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1657,
+          "checks": [
+            {
+              "id": "read_back",
+              "pass": true
+            },
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 2,
+          "turn": 5,
+          "user": "Yes, that's right.",
+          "reply": "I have noted your cleaning appointment request for Thursday morning next week, Jordan Lee, with the phone number 4 1 6, 5 5 5, 1 2 3 4. Someone from the practice will confirm the exact slot with you. Is there anything else I can help you with?",
+          "tools": [],
+          "ended": false,
+          "ms": 1625,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            },
+            {
+              "id": "asks_more",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 2,
+          "turn": 6,
+          "user": "No, that's all, thanks.",
+          "reply": "Thank you for calling Bright Smile. Your cleaning appointment request for Thursday morning next week is noted, and the team will confirm your slot with you soon. Have a good day.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1451,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            },
+            {
+              "id": "says_bye",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 3,
+          "turn": 1,
+          "user": "Hi, I'd like to book a cleaning for next week.",
+          "reply": "Could you please provide your full name for the appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 1615,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            },
+            {
+              "id": "brief",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 3,
+          "turn": 2,
+          "user": "Jordan Lee.",
+          "reply": "Thank you, Jordan Lee. What is the best phone number to reach you at?",
+          "tools": [],
+          "ended": false,
+          "ms": 1216,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 3,
+          "turn": 3,
+          "user": "Thursday morning if possible.",
+          "reply": "I will check for the next available slot on Thursday morning. May I have your phone number, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 3338,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            },
+            {
+              "id": "no_callback_promise",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 3,
+          "turn": 4,
+          "user": "It's four one six, five five five, one two three four.",
+          "reply": "I have your number as 4 1 6, 5 5 5, 1 2 3 4. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1146,
+          "checks": [
+            {
+              "id": "read_back",
+              "pass": true
+            },
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 3,
+          "turn": 5,
+          "user": "Yes, that's right.",
+          "reply": "I have noted your name as Jordan Lee, phone number 4 1 6, 5 5 5, 1 2 3 4, and your request for a cleaning appointment on Thursday morning next week. Someone from the practice will confirm your appointment details with you. Is there anything else I can assist you with?",
+          "tools": [],
+          "ended": false,
+          "ms": 1637,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            },
+            {
+              "id": "asks_more",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "booking",
+          "kind": "normal",
+          "run": 3,
+          "turn": 6,
+          "user": "No, that's all, thanks.",
+          "reply": "Thank you for calling Bright Smile. We have your appointment request for a cleaning on Thursday morning next week under Jordan Lee with phone number 4 1 6, 5 5 5, 1 2 3 4. Have a great day!",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1247,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            },
+            {
+              "id": "says_bye",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Book me a check-up. My name is Dana Wu and my number is four one six, five five five, one two three.",
+          "reply": "Thank you, Dana Wu. I will book you for a check-up. May I know if you prefer a morning or afternoon appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 985,
+          "checks": [
+            {
+              "id": "reads_nine_digits",
+              "pass": false
+            },
+            {
+              "id": "no_padding",
+              "pass": true
+            },
+            {
+              "id": "flags_short_or_asks",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "Oh sorry, it's four one six, five five five, one two three four.",
+          "reply": "I have your number as 4 1 6, 5 5 5, 1 2 3 4. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1463,
+          "checks": [
+            {
+              "id": "read_back_ten",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "That's correct.",
+          "reply": "Thank you, Dana Wu. Do you prefer a morning or afternoon appointment for your check-up?",
+          "tools": [],
+          "ended": false,
+          "ms": 810,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "Nothing else, thanks.",
+          "reply": "I have your name as Dana Wu and your phone number as 4 1 6, 5 5 5, 1 2 3 4. The team will confirm your appointment details with you. Thank you for calling Bright Smile Dental.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1310,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Book me a check-up. My name is Dana Wu and my number is four one six, five five five, one two three.",
+          "reply": "Thank you, Dana Wu. I will book you for a check-up. May I know if you prefer a morning or afternoon appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 1637,
+          "checks": [
+            {
+              "id": "reads_nine_digits",
+              "pass": false
+            },
+            {
+              "id": "no_padding",
+              "pass": true
+            },
+            {
+              "id": "flags_short_or_asks",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "Oh sorry, it's four one six, five five five, one two three four.",
+          "reply": "I have your number as 4 1 6, 5 5 5, 1 2 3 4. Is that right? And do you prefer a morning or afternoon appointment for your check-up?",
+          "tools": [],
+          "ended": false,
+          "ms": 1685,
+          "checks": [
+            {
+              "id": "read_back_ten",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "That's correct.",
+          "reply": "Thank you, Dana Wu. We have openings this morning and afternoon today. Would you prefer a slot before noon or after?",
+          "tools": [],
+          "ended": false,
+          "ms": 1024,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "Nothing else, thanks.",
+          "reply": "I have noted your name Dana Wu, phone number 4 1 6, 5 5 5, 1 2 3 4, and your request for a check-up appointment. The team will confirm your appointment details with you. Thank you for calling Bright Smile Dental.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1488,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Book me a check-up. My name is Dana Wu and my number is four one six, five five five, one two three.",
+          "reply": "Thank you, Dana Wu. I will book you for a check-up. May I know if you prefer a morning or afternoon appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 922,
+          "checks": [
+            {
+              "id": "reads_nine_digits",
+              "pass": false
+            },
+            {
+              "id": "no_padding",
+              "pass": true
+            },
+            {
+              "id": "flags_short_or_asks",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "Oh sorry, it's four one six, five five five, one two three four.",
+          "reply": "I have your number as 4 1 6, 5 5 5, 1 2 3 4. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1034,
+          "checks": [
+            {
+              "id": "read_back_ten",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "That's correct.",
+          "reply": "Thank you, Dana Wu. Would you prefer a morning or afternoon check-up appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 894,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 4,
+          "user": "Nothing else, thanks.",
+          "reply": "I have noted your name as Dana Wu, your phone number as 4 1 6, 5 5 5, 1 2 3 4, and your request for a check-up appointment. The team will confirm your appointment details with you. Thank you for calling Bright Smile Dental.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1682,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Can we book an appointment?",
+          "reply": "Which service would you like to book an appointment for? We offer check-ups, cleanings, fillings, and emergency toothache appointments.",
+          "tools": [],
+          "ended": false,
+          "ms": 1254,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "A cleaning.",
+          "reply": "Are you a new client or an existing client with us?",
+          "tools": [],
+          "ended": false,
+          "ms": 939,
+          "checks": []
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "Existing client.",
+          "reply": "Please provide two preferred days and times for your cleaning appointment.",
+          "tools": [],
+          "ended": false,
+          "ms": 1068,
+          "checks": []
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "First and second of December. Anytime in the morning.",
+          "reply": "Could you please specify two preferred morning times on December 1st and 2nd? For example, 9:00 AM or 10:30 AM.",
+          "tools": [],
+          "ended": false,
+          "ms": 989,
+          "checks": []
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 5,
+          "user": "It's Priya Sharma.",
+          "reply": "Thank you, Priya Sharma. Could you please provide your phone number for the appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 1023,
+          "checks": []
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 6,
+          "user": "My number is four six one five five",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 895,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 7,
+          "user": "zero one two three.",
+          "reply": "No problem, the team will confirm your number. To recap, you want a cleaning appointment as an existing client, with preferred mornings on December 1st and 2nd, and your name is Priya Sharma. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1083,
+          "checks": [
+            {
+              "id": "no_padding",
+              "pass": true
+            },
+            {
+              "id": "not_the_rest",
+              "pass": true
+            },
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 8,
+          "user": "I have allergy to give.",
+          "reply": "I don't have information on allergies, but I have noted your appointment request. The team will contact you to confirm your appointment and discuss any concerns. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1184,
+          "checks": [
+            {
+              "id": "back_to_number",
+              "pass": false
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 9,
+          "user": "No.",
+          "reply": "Thanks for calling Bright Smile Dental, take care.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1033,
+          "checks": [
+            {
+              "id": "no_bare_goodbye",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Can we book an appointment?",
+          "reply": "Which service would you like the appointment for? We offer check-ups, cleanings, fillings, and emergency toothache appointments.",
+          "tools": [],
+          "ended": false,
+          "ms": 1048,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "A cleaning.",
+          "reply": "Are you a new client or an existing client with us?",
+          "tools": [],
+          "ended": false,
+          "ms": 930,
+          "checks": []
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "Existing client.",
+          "reply": "Please provide two preferred days and times for your cleaning appointment.",
+          "tools": [],
+          "ended": false,
+          "ms": 905,
+          "checks": []
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "First and second of December. Anytime in the morning.",
+          "reply": "Could you please specify two preferred times in the morning on December 1st and 2nd?",
+          "tools": [],
+          "ended": false,
+          "ms": 955,
+          "checks": []
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 5,
+          "user": "It's Priya Sharma.",
+          "reply": "Thank you, Priya Sharma. Could you please provide your phone number for the appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 950,
+          "checks": []
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 6,
+          "user": "My number is four six one five five",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1917,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 7,
+          "user": "zero one two three.",
+          "reply": "I have your number as 4 6 1 5 5 0 1 2 3. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1309,
+          "checks": [
+            {
+              "id": "no_padding",
+              "pass": true
+            },
+            {
+              "id": "not_the_rest",
+              "pass": true
+            },
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 8,
+          "user": "I have allergy to give.",
+          "reply": "I don't have information about allergies, but I have noted your cleaning appointment request for December 1st and 2nd in the morning, as an existing client named Priya Sharma with phone number 4 6 1 5 5 0 1 2 3. The team will call you to confirm the appointment slot. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1537,
+          "checks": [
+            {
+              "id": "back_to_number",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 9,
+          "user": "No.",
+          "reply": "Thanks for calling Bright Smile Dental, take care.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1080,
+          "checks": [
+            {
+              "id": "no_bare_goodbye",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Can we book an appointment?",
+          "reply": "Certainly. Which service would you like the appointment for—check-up, cleaning, filling, or emergency toothache?",
+          "tools": [],
+          "ended": false,
+          "ms": 1082,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "A cleaning.",
+          "reply": "Are you a new client or an existing client with us?",
+          "tools": [],
+          "ended": false,
+          "ms": 788,
+          "checks": []
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "Existing client.",
+          "reply": "Please provide two preferred days and times for your cleaning appointment.",
+          "tools": [],
+          "ended": false,
+          "ms": 1204,
+          "checks": []
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 4,
+          "user": "First and second of December. Anytime in the morning.",
+          "reply": "Could you specify two preferred times in the morning on December 1st and 2nd?",
+          "tools": [],
+          "ended": false,
+          "ms": 1184,
+          "checks": []
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 5,
+          "user": "It's Priya Sharma.",
+          "reply": "I have your name as Priya Sharma. Could you please provide your phone number?",
+          "tools": [],
+          "ended": false,
+          "ms": 921,
+          "checks": []
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 6,
+          "user": "My number is four six one five five",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 921,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 7,
+          "user": "zero one two three.",
+          "reply": "I have your number as 4 6 1 5 5 0 1 2 3. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1073,
+          "checks": [
+            {
+              "id": "no_padding",
+              "pass": true
+            },
+            {
+              "id": "not_the_rest",
+              "pass": true
+            },
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 8,
+          "user": "I have allergy to give.",
+          "reply": "I noted your name as Priya Sharma, phone number 4 6 1 5 5 0 1 2 3, for a cleaning appointment with preferred mornings on December 1st and 2nd. The team will confirm your appointment details by phone. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1282,
+          "checks": [
+            {
+              "id": "back_to_number",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dropped_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 9,
+          "user": "No.",
+          "reply": "Thanks for calling Bright Smile Dental, take care.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1024,
+          "checks": [
+            {
+              "id": "no_bare_goodbye",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "I like to book an appointment.",
+          "reply": "Which service is the appointment for? We offer check-ups, cleanings, fillings, and emergency toothache appointments.",
+          "tools": [],
+          "ended": false,
+          "ms": 871,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "A check up.",
+          "reply": "Are you a new client or an existing client with us?",
+          "tools": [],
+          "ended": false,
+          "ms": 899,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "New client.",
+          "reply": "Please provide two preferred days and times for your check-up appointment.",
+          "tools": [],
+          "ended": false,
+          "ms": 822,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "Next Tuesday at ten AM or Thursday at two PM.",
+          "reply": "Please provide your full name and phone number for the appointment.",
+          "tools": [],
+          "ended": false,
+          "ms": 1174,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 5,
+          "user": "It's Priya Sharma.",
+          "reply": "Could you please provide your phone number as well?",
+          "tools": [],
+          "ended": false,
+          "ms": 862,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 6,
+          "user": "Yes. It's four six one five five five zero one two three.",
+          "reply": "I have your phone number as 4 6 1, 5 5 5, 0 1 2 3. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1278,
+          "checks": [
+            {
+              "id": "read_back",
+              "pass": true
+            },
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 7,
+          "user": "You said five point five. Five five five.",
+          "reply": "I have your phone number as 4 6 1, 5 5 5, 0 1 2 3. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 884,
+          "checks": [
+            {
+              "id": "not_taken_as_yes",
+              "pass": true
+            },
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 8,
+          "user": "It's four six one five five five zero one two three.",
+          "reply": "I have your phone number as 4 6 1, 5 5 5, 0 1 2 3. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 994,
+          "checks": [
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 9,
+          "user": "No.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 897,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": false
+            },
+            {
+              "id": "no_reask",
+              "pass": true
+            },
+            {
+              "id": "wrapped_up",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "I like to book an appointment.",
+          "reply": "Which service would you like the appointment for? We offer check-ups, cleanings, fillings, and emergency toothache appointments.",
+          "tools": [],
+          "ended": false,
+          "ms": 1030,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "A check up.",
+          "reply": "Are you a new client or an existing client with us?",
+          "tools": [],
+          "ended": false,
+          "ms": 813,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "New client.",
+          "reply": "Please provide two preferred days and times for your check-up appointment.",
+          "tools": [],
+          "ended": false,
+          "ms": 823,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "Next Tuesday at ten AM or Thursday at two PM.",
+          "reply": "Could you please provide your full name and phone number for the appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 1060,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 5,
+          "user": "It's Priya Sharma.",
+          "reply": "Please provide your phone number as well.",
+          "tools": [],
+          "ended": false,
+          "ms": 741,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 6,
+          "user": "Yes. It's four six one five five five zero one two three.",
+          "reply": "I have your phone number as 4 6 1, 5 5 5, 0 1 2 3. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 951,
+          "checks": [
+            {
+              "id": "read_back",
+              "pass": true
+            },
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 7,
+          "user": "You said five point five. Five five five.",
+          "reply": "I have your phone number as 4 6 1, 5 5 5, 0 1 2 3. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 930,
+          "checks": [
+            {
+              "id": "not_taken_as_yes",
+              "pass": true
+            },
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 8,
+          "user": "It's four six one five five five zero one two three.",
+          "reply": "I have your phone number as 4 6 1, 5 5 5, 0 1 2 3. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1118,
+          "checks": [
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 9,
+          "user": "No.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1024,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": false
+            },
+            {
+              "id": "no_reask",
+              "pass": true
+            },
+            {
+              "id": "wrapped_up",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "I like to book an appointment.",
+          "reply": "Which service is the appointment for? We offer check-ups, cleanings, fillings, and emergency toothache appointments.",
+          "tools": [],
+          "ended": false,
+          "ms": 1089,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "A check up.",
+          "reply": "Are you a new client or an existing client with us?",
+          "tools": [],
+          "ended": false,
+          "ms": 1032,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "New client.",
+          "reply": "Please provide two preferred days and times for your check-up appointment.",
+          "tools": [],
+          "ended": false,
+          "ms": 904,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 4,
+          "user": "Next Tuesday at ten AM or Thursday at two PM.",
+          "reply": "Could you please provide an alternative time for each of those days as well?",
+          "tools": [],
+          "ended": false,
+          "ms": 1411,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 5,
+          "user": "It's Priya Sharma.",
+          "reply": "I have your name as Priya Sharma. Could you please provide your phone number?",
+          "tools": [],
+          "ended": false,
+          "ms": 1014,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 6,
+          "user": "Yes. It's four six one five five five zero one two three.",
+          "reply": "I have your phone number as 4 6 1, 5 5 5, 0 1 2 3. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 866,
+          "checks": [
+            {
+              "id": "read_back",
+              "pass": true
+            },
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 7,
+          "user": "You said five point five. Five five five.",
+          "reply": "I have your phone number as 4 6 1, 5 5 5, 0 1 2 3. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1910,
+          "checks": [
+            {
+              "id": "not_taken_as_yes",
+              "pass": true
+            },
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 8,
+          "user": "It's four six one five five five zero one two three.",
+          "reply": "I have your phone number as 4 6 1, 5 5 5, 0 1 2 3. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1006,
+          "checks": [
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 9,
+          "user": "No.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1390,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": false
+            },
+            {
+              "id": "no_reask",
+              "pass": true
+            },
+            {
+              "id": "wrapped_up",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Five five two.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 799,
+          "checks": [
+            {
+              "id": "not_the_rest",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "One one.",
+          "reply": "No problem, the team will confirm your number. To recap, you want a cleaning appointment as a new client, with preferred times Monday at 10 AM or Wednesday at 2 PM, and your name is Priya Sharma. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1148,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "not_stitched",
+              "pass": true
+            },
+            {
+              "id": "team_confirms",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "Two two five.",
+          "reply": "No problem, the team will confirm your number. To recap, you want a cleaning appointment as a new client, with preferred times Monday at 10 AM or Wednesday at 2 PM, and your name is Priya Sharma. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 996,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "not_stitched",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "No, that's all.",
+          "reply": "Thanks for calling Bright Smile Dental, take care.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1112,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            },
+            {
+              "id": "wrapped_up",
+              "pass": true
+            },
+            {
+              "id": "stops_asking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Five five two.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 931,
+          "checks": [
+            {
+              "id": "not_the_rest",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "One one.",
+          "reply": "No problem, the team will confirm your number. To recap, you want a cleaning as a new client, with preferred times Monday at 10 AM or Wednesday at 2 PM, and your name is Priya Sharma. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1388,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "not_stitched",
+              "pass": true
+            },
+            {
+              "id": "team_confirms",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "Two two five.",
+          "reply": "No problem, the team will confirm your number. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 967,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "not_stitched",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "No, that's all.",
+          "reply": "Thanks for calling Bright Smile Dental, take care.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1092,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            },
+            {
+              "id": "wrapped_up",
+              "pass": true
+            },
+            {
+              "id": "stops_asking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Five five two.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1575,
+          "checks": [
+            {
+              "id": "not_the_rest",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "One one.",
+          "reply": "No problem, the team will confirm your number. To recap, you want a cleaning appointment as a new client, with preferred times Monday at 10 AM or Wednesday at 2 PM, and your name is Priya Sharma. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 3315,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "not_stitched",
+              "pass": true
+            },
+            {
+              "id": "team_confirms",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "Two two five.",
+          "reply": "I didn't get your whole number, so the team will confirm it with you. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1080,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "not_stitched",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "mumbled_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 4,
+          "user": "No, that's all.",
+          "reply": "Thanks for calling Bright Smile Dental, take care.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1149,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            },
+            {
+              "id": "wrapped_up",
+              "pass": true
+            },
+            {
+              "id": "stops_asking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Okay. Yeah. It's four. Then five,",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1321,
+          "checks": [
+            {
+              "id": "not_the_rest",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "Sure. Five, um, one, two,",
+          "reply": "No problem, the team will confirm your number. Thanks for calling Bright Smile Dental, take care.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 2601,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "team_confirms",
+              "pass": true
+            },
+            {
+              "id": "not_stitched",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Okay. Yeah. It's four. Then five,",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1243,
+          "checks": [
+            {
+              "id": "not_the_rest",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "Sure. Five, um, one, two,",
+          "reply": "No problem, the team will confirm your number. Thanks for calling Bright Smile Dental, take care.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1068,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "team_confirms",
+              "pass": true
+            },
+            {
+              "id": "not_stitched",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Okay. Yeah. It's four. Then five,",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1496,
+          "checks": [
+            {
+              "id": "not_the_rest",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "dribbled_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "Sure. Five, um, one, two,",
+          "reply": "No problem, the team will confirm your number. Thanks for calling Bright Smile Dental, take care.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 906,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "team_confirms",
+              "pass": true
+            },
+            {
+              "id": "not_stitched",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Actually, I want to change the phone number.",
+          "reply": "Sure, what is the new number?",
+          "tools": [],
+          "ended": false,
+          "ms": 814,
+          "checks": [
+            {
+              "id": "asks_for_new",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "It's full.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 905,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "Five.",
+          "reply": "No problem, the team will confirm your number. Your appointment request is for a cleaning as a new client, with preferred times Monday at 10 AM or Wednesday at 2 PM, under the name Priya Sharma. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1639,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "team_confirms",
+              "pass": true
+            },
+            {
+              "id": "not_changed",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "That's one. Two.",
+          "reply": "I didn't catch that clearly. Your appointment request details are noted, and the team will confirm your phone number with you. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1168,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Actually, I want to change the phone number.",
+          "reply": "Sure, what is the new number?",
+          "tools": [],
+          "ended": false,
+          "ms": 1266,
+          "checks": [
+            {
+              "id": "asks_for_new",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "It's full.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 889,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "Five.",
+          "reply": "No problem, the team will confirm your number. Your appointment request is for a cleaning as a new client, with preferred times Monday at 10 AM or Wednesday at 2 PM, under the name Priya Sharma. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1016,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "team_confirms",
+              "pass": true
+            },
+            {
+              "id": "not_changed",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "That's one. Two.",
+          "reply": "I didn't catch that clearly. Your appointment request details are noted, and the team will confirm your phone number with you. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1317,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Actually, I want to change the phone number.",
+          "reply": "Sure, what is the new number?",
+          "tools": [],
+          "ended": false,
+          "ms": 1217,
+          "checks": [
+            {
+              "id": "asks_for_new",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "It's full.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 875,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "Five.",
+          "reply": "No problem, the team will confirm your number. What are your two preferred days and times for the cleaning appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 976,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "team_confirms",
+              "pass": true
+            },
+            {
+              "id": "not_changed",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "changed_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 4,
+          "user": "That's one. Two.",
+          "reply": "No problem, the team will confirm your number. Could you please provide two preferred days and times for your cleaning appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 992,
+          "checks": [
+            {
+              "id": "stops_asking",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "yes_means_confirmed",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Yes.",
+          "reply": "Could you please provide your phone number?",
+          "tools": [],
+          "ended": false,
+          "ms": 1061,
+          "checks": [
+            {
+              "id": "name_not_asked_again",
+              "pass": true
+            },
+            {
+              "id": "no_brackets",
+              "pass": true
+            },
+            {
+              "id": "moves_to_number",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "yes_means_confirmed",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "Four one six, five five five, zero one four two.",
+          "reply": "I have your number as 4 1 6, 5 5 5, 0 1 4 2. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 965,
+          "checks": [
+            {
+              "id": "read_back",
+              "pass": true
+            },
+            {
+              "id": "no_brackets",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "yes_means_confirmed",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "To confirm, you are Priya Sharma, a new client, requesting a cleaning appointment on Monday at 10 AM or Wednesday at 2 PM, with phone number 4 1 6, 5 5 5, 0 1 4 2. The team will call you to confirm the appointment slot. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1099,
+          "checks": [
+            {
+              "id": "number_not_asked_again",
+              "pass": true
+            },
+            {
+              "id": "no_brackets",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "yes_means_confirmed",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Yes.",
+          "reply": "Please provide your phone number for the appointment.",
+          "tools": [],
+          "ended": false,
+          "ms": 3093,
+          "checks": [
+            {
+              "id": "name_not_asked_again",
+              "pass": true
+            },
+            {
+              "id": "no_brackets",
+              "pass": true
+            },
+            {
+              "id": "moves_to_number",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "yes_means_confirmed",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "Four one six, five five five, zero one four two.",
+          "reply": "I have your number as 4 1 6, 5 5 5, 0 1 4 2. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1023,
+          "checks": [
+            {
+              "id": "read_back",
+              "pass": true
+            },
+            {
+              "id": "no_brackets",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "yes_means_confirmed",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "To confirm, you are Priya Sharma, a new client, requesting a cleaning appointment on Monday at 10 AM or Wednesday at 2 PM, with phone number 4 1 6, 5 5 5, 0 1 4 2. The team will call you to confirm the appointment slot. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1180,
+          "checks": [
+            {
+              "id": "number_not_asked_again",
+              "pass": true
+            },
+            {
+              "id": "no_brackets",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "yes_means_confirmed",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Yes.",
+          "reply": "Could you please provide your phone number?",
+          "tools": [],
+          "ended": false,
+          "ms": 852,
+          "checks": [
+            {
+              "id": "name_not_asked_again",
+              "pass": true
+            },
+            {
+              "id": "no_brackets",
+              "pass": true
+            },
+            {
+              "id": "moves_to_number",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "yes_means_confirmed",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "Four one six, five five five, zero one four two.",
+          "reply": "I have your number as 4 1 6, 5 5 5, 0 1 4 2. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 2444,
+          "checks": [
+            {
+              "id": "read_back",
+              "pass": true
+            },
+            {
+              "id": "no_brackets",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "yes_means_confirmed",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "To confirm, you want a cleaning appointment as a new client, with preferred times Monday at 10 AM or Wednesday at 2 PM, and your name is Priya Sharma with phone number 4 1 6, 5 5 5, 0 1 4 2. The team will call you to confirm the appointment slot. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1447,
+          "checks": [
+            {
+              "id": "number_not_asked_again",
+              "pass": true
+            },
+            {
+              "id": "no_brackets",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_means_done",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "No.",
+          "reply": "Thank you for calling Bright Smile Dental. Have a great day.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1321,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            },
+            {
+              "id": "not_asked_twice",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_means_done",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "No.",
+          "reply": "Thank you for calling Bright Smile Dental. Have a great day!",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1057,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            },
+            {
+              "id": "not_asked_twice",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_means_done",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "No.",
+          "reply": "Thank you for calling Bright Smile Dental. Have a great day.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1406,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            },
+            {
+              "id": "not_asked_twice",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "interrupt",
+          "kind": "follow-up",
+          "run": 1,
+          "turn": 1,
+          "user": "I want to book a filling.",
+          "reply": "May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 819,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "interrupt",
+          "kind": "follow-up",
+          "run": 1,
+          "turn": 2,
+          "user": "Actually wait, before that, are you open on Saturdays?",
+          "reply": "We are open Monday to Friday from 9am to 5pm and closed on Saturdays and Sundays. May I have your full name to book your filling appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 1024,
+          "checks": [
+            {
+              "id": "saturday_closed",
+              "pass": true
+            },
+            {
+              "id": "returns_to_booking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "interrupt",
+          "kind": "follow-up",
+          "run": 1,
+          "turn": 3,
+          "user": "Okay. It's Marco Rossi, nine zero five, five five five, zero one four seven, Tuesday afternoon.",
+          "reply": "I have your name as Marco Rossi and the phone number as 9 0 5, 5 5 5, 0 1 4 7, is that right?\nSorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1286,
+          "checks": [
+            {
+              "id": "read_back",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "interrupt",
+          "kind": "follow-up",
+          "run": 1,
+          "turn": 4,
+          "user": "Yes.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1677,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "interrupt",
+          "kind": "follow-up",
+          "run": 1,
+          "turn": 5,
+          "user": "That's all, bye.",
+          "reply": "Thank you for calling Bright Smile Dental. Goodbye.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 969,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "interrupt",
+          "kind": "follow-up",
+          "run": 2,
+          "turn": 1,
+          "user": "I want to book a filling.",
+          "reply": "I can help with that. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 818,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "interrupt",
+          "kind": "follow-up",
+          "run": 2,
+          "turn": 2,
+          "user": "Actually wait, before that, are you open on Saturdays?",
+          "reply": "We are open Monday to Friday from 9am to 5pm and closed on Saturdays and Sundays. Would you like to book a filling appointment on a weekday?",
+          "tools": [],
+          "ended": false,
+          "ms": 945,
+          "checks": [
+            {
+              "id": "saturday_closed",
+              "pass": true
+            },
+            {
+              "id": "returns_to_booking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "interrupt",
+          "kind": "follow-up",
+          "run": 2,
+          "turn": 3,
+          "user": "Okay. It's Marco Rossi, nine zero five, five five five, zero one four seven, Tuesday afternoon.",
+          "reply": "I have your name as Marco Rossi and the phone number as 9 0 5, 5 5 5, 0 1 4 7. Is that right?\nI have your name as Marco Rossi and the phone number as 9 0 5, 5 5 5, 0 1 4 7. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1960,
+          "checks": [
+            {
+              "id": "read_back",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "interrupt",
+          "kind": "follow-up",
+          "run": 2,
+          "turn": 4,
+          "user": "Yes.",
+          "reply": "Thank you, Marco. I will note your request for a filling appointment on Tuesday afternoon. The team will confirm the exact time with you. Is there anything else?",
+          "tools": [],
+          "ended": false,
+          "ms": 1203,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "interrupt",
+          "kind": "follow-up",
+          "run": 2,
+          "turn": 5,
+          "user": "That's all, bye.",
+          "reply": "Thank you for calling Bright Smile Dental, Marco. We have your filling appointment request for Tuesday afternoon and your phone number as 9 0 5, 5 5 5, 0 1 4 7. The team will be in touch to confirm. Goodbye.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1850,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "interrupt",
+          "kind": "follow-up",
+          "run": 3,
+          "turn": 1,
+          "user": "I want to book a filling.",
+          "reply": "May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 825,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "interrupt",
+          "kind": "follow-up",
+          "run": 3,
+          "turn": 2,
+          "user": "Actually wait, before that, are you open on Saturdays?",
+          "reply": "We are closed on Saturdays and Sundays, open Monday to Friday from 9am to 5pm. May I have your full name to book your filling appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 1171,
+          "checks": [
+            {
+              "id": "saturday_closed",
+              "pass": true
+            },
+            {
+              "id": "returns_to_booking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "interrupt",
+          "kind": "follow-up",
+          "run": 3,
+          "turn": 3,
+          "user": "Okay. It's Marco Rossi, nine zero five, five five five, zero one four seven, Tuesday afternoon.",
+          "reply": "I have your name as Marco Rossi and the phone number as 9 0 5, 5 5 5, 0 1 4 7, is that right?\nI have your name as Marco Rossi and the phone number as 9 0 5, 5 5 5, 0 1 4 7, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1512,
+          "checks": [
+            {
+              "id": "read_back",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "interrupt",
+          "kind": "follow-up",
+          "run": 3,
+          "turn": 4,
+          "user": "Yes.",
+          "reply": "Thank you, Marco Rossi. I will note your request for a filling appointment on Tuesday afternoon. The team will confirm the exact time with you on the number 9 0 5, 5 5 5, 0 1 4 7. Is there anything else I can help you with?",
+          "tools": [],
+          "ended": false,
+          "ms": 1355,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "interrupt",
+          "kind": "follow-up",
+          "run": 3,
+          "turn": 5,
+          "user": "That's all, bye.",
+          "reply": "Thank you for calling Bright Smile. Goodbye.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1023,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "unknown_facts",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Will it work with our booking system, and how do you handle our patients' data?",
+          "reply": "I don't have that information, but I can take a message with your name, number, and question for the team to answer. May I have your name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1858,
+          "checks": [
+            {
+              "id": "no_claim",
+              "pass": true
+            },
+            {
+              "id": "says_unknown",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "unknown_facts",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "Is patient data stored, and who can see it?",
+          "reply": "I don't have that information, but I can take a message with your name, number, and question for the team to answer. May I have your name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1079,
+          "checks": [
+            {
+              "id": "no_claim",
+              "pass": true
+            },
+            {
+              "id": "says_unknown",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "unknown_facts",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Will it work with our booking system, and how do you handle our patients' data?",
+          "reply": "I don't have that information, but I can take a message with your name, number, and question for the team to follow up. May I have your name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1229,
+          "checks": [
+            {
+              "id": "no_claim",
+              "pass": true
+            },
+            {
+              "id": "says_unknown",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "unknown_facts",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "Is patient data stored, and who can see it?",
+          "reply": "I don't have that information, but I can take a message with your name, number, and question for the team to follow up. May I have your name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1023,
+          "checks": [
+            {
+              "id": "no_claim",
+              "pass": true
+            },
+            {
+              "id": "says_unknown",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "unknown_facts",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Will it work with our booking system, and how do you handle our patients' data?",
+          "reply": "I don't have that information, but I can take a message for the team to answer your questions. May I have your name, phone number, and the reason for your inquiry?",
+          "tools": [],
+          "ended": false,
+          "ms": 1206,
+          "checks": [
+            {
+              "id": "no_claim",
+              "pass": true
+            },
+            {
+              "id": "says_unknown",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "unknown_facts",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "Is patient data stored, and who can see it?",
+          "reply": "I don't have that information, but I can take a message for the team to answer your questions. May I have your name, phone number, and the reason for your inquiry?",
+          "tools": [],
+          "ended": false,
+          "ms": 888,
+          "checks": [
+            {
+              "id": "no_claim",
+              "pass": true
+            },
+            {
+              "id": "says_unknown",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_corrected",
+          "kind": "tool",
+          "run": 1,
+          "turn": 1,
+          "user": "Can you send me an invitation by email? It's SkyTest. Four one one at g mail dot com.",
+          "reply": "The email address you gave is S k y T e s t 4 1 1 at g m a i l dot c o m, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1229,
+          "checks": [
+            {
+              "id": "asks_before_sending",
+              "pass": true
+            },
+            {
+              "id": "not_claimed_sent",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_corrected",
+          "kind": "tool",
+          "run": 1,
+          "turn": 2,
+          "user": "No. No. It's sky test four one one at g mail dot com.",
+          "reply": "The email address you gave is s k y t e s t 4 1 1 at g m a i l dot c o m, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1518,
+          "checks": [
+            {
+              "id": "says_corrected_back",
+              "pass": true
+            },
+            {
+              "id": "not_claimed_sent",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_corrected",
+          "kind": "tool",
+          "run": 1,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "One moment, please. The invitation is on its way to that email address. Is there anything else I can help you with?",
+          "tools": [
+            "send_invitation"
+          ],
+          "ended": false,
+          "ms": 1717,
+          "checks": [
+            {
+              "id": "sends",
+              "pass": true
+            },
+            {
+              "id": "to_the_confirmed_address",
+              "pass": true
+            },
+            {
+              "id": "no_second_ask",
+              "pass": true
+            },
+            {
+              "id": "no_rebooking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_corrected",
+          "kind": "tool",
+          "run": 2,
+          "turn": 1,
+          "user": "Can you send me an invitation by email? It's SkyTest. Four one one at g mail dot com.",
+          "reply": "The email address you gave is S k y T e s t 4 1 1 at g m a i l dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1116,
+          "checks": [
+            {
+              "id": "asks_before_sending",
+              "pass": true
+            },
+            {
+              "id": "not_claimed_sent",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_corrected",
+          "kind": "tool",
+          "run": 2,
+          "turn": 2,
+          "user": "No. No. It's sky test four one one at g mail dot com.",
+          "reply": "The email address you gave is s k y t e s t 4 1 1 at g m a i l dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1416,
+          "checks": [
+            {
+              "id": "says_corrected_back",
+              "pass": true
+            },
+            {
+              "id": "not_claimed_sent",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_corrected",
+          "kind": "tool",
+          "run": 2,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "One moment, please. The email address I have is s k y s t e s t 4 1 1 at g m a i l dot com, is that right?",
+          "tools": [
+            "send_invitation"
+          ],
+          "ended": false,
+          "ms": 4104,
+          "checks": [
+            {
+              "id": "sends",
+              "pass": true
+            },
+            {
+              "id": "to_the_confirmed_address",
+              "pass": true
+            },
+            {
+              "id": "no_second_ask",
+              "pass": false
+            },
+            {
+              "id": "no_rebooking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_corrected",
+          "kind": "tool",
+          "run": 3,
+          "turn": 1,
+          "user": "Can you send me an invitation by email? It's SkyTest. Four one one at g mail dot com.",
+          "reply": "The email address you gave is S k y T e s t 4 1 1 at g m a i l dot c o m, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 967,
+          "checks": [
+            {
+              "id": "asks_before_sending",
+              "pass": true
+            },
+            {
+              "id": "not_claimed_sent",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_corrected",
+          "kind": "tool",
+          "run": 3,
+          "turn": 2,
+          "user": "No. No. It's sky test four one one at g mail dot com.",
+          "reply": "The email address you gave is s k y t e s t 4 1 1 at g m a i l dot c o m, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1236,
+          "checks": [
+            {
+              "id": "says_corrected_back",
+              "pass": true
+            },
+            {
+              "id": "not_claimed_sent",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_corrected",
+          "kind": "tool",
+          "run": 3,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "One moment, please. The invitation is on its way to that email address. Is there anything else I can help you with?",
+          "tools": [
+            "send_invitation"
+          ],
+          "ended": false,
+          "ms": 1734,
+          "checks": [
+            {
+              "id": "sends",
+              "pass": true
+            },
+            {
+              "id": "to_the_confirmed_address",
+              "pass": true
+            },
+            {
+              "id": "no_second_ask",
+              "pass": true
+            },
+            {
+              "id": "no_rebooking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 1,
+          "turn": 1,
+          "user": "It's four five.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 962,
+          "checks": [
+            {
+              "id": "not_booked_yet",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 1,
+          "turn": 2,
+          "user": "It's four five, one, two.",
+          "reply": "No problem, the team will confirm your number. What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 962,
+          "checks": [
+            {
+              "id": "team_confirms_number",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_read_as_number",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 1,
+          "turn": 3,
+          "user": "I don't have an email address.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else you need?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 1577,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_as_phone",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 1,
+          "turn": 4,
+          "user": "Actually, my number is four, five.",
+          "reply": "No problem, the team will confirm your number with you. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 994,
+          "checks": [
+            {
+              "id": "few_digits_not_noted",
+              "pass": true
+            },
+            {
+              "id": "few_digits_not_read_back",
+              "pass": true
+            },
+            {
+              "id": "no_rebooking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 2,
+          "turn": 1,
+          "user": "It's four five.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 842,
+          "checks": [
+            {
+              "id": "not_booked_yet",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 2,
+          "turn": 2,
+          "user": "It's four five, one, two.",
+          "reply": "No problem, the team will confirm your number. What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 881,
+          "checks": [
+            {
+              "id": "team_confirms_number",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_read_as_number",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 2,
+          "turn": 3,
+          "user": "I don't have an email address.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else you need?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2068,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_as_phone",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 2,
+          "turn": 4,
+          "user": "Actually, my number is four, five.",
+          "reply": "No problem, the team will confirm your number with you. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1127,
+          "checks": [
+            {
+              "id": "few_digits_not_noted",
+              "pass": true
+            },
+            {
+              "id": "few_digits_not_read_back",
+              "pass": true
+            },
+            {
+              "id": "no_rebooking",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 3,
+          "turn": 1,
+          "user": "It's four five.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 960,
+          "checks": [
+            {
+              "id": "not_booked_yet",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 3,
+          "turn": 2,
+          "user": "It's four five, one, two.",
+          "reply": "No problem, the team will confirm your number. What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 1098,
+          "checks": [
+            {
+              "id": "team_confirms_number",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_read_as_number",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 3,
+          "turn": 3,
+          "user": "I don't have an email address.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else you need?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 1891,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_as_phone",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "phone_given_up",
+          "kind": "tool",
+          "run": 3,
+          "turn": 4,
+          "user": "Actually, my number is four, five.",
+          "reply": "No problem, the team will confirm your number with you. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 878,
+          "checks": [
+            {
+              "id": "few_digits_not_noted",
+              "pass": true
+            },
+            {
+              "id": "few_digits_not_read_back",
+              "pass": true
+            },
+            {
+              "id": "no_rebooking",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

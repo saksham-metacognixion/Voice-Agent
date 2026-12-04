@@ -7,11 +7,13 @@ import {
   FIXED_PLATFORM_GUARDRAILS,
   guardrailLines,
   hasGuardrails,
+  KEPT_DETAILS_RULE,
   KNOWN_FACTS_RULE,
   MISHEARD_RULE,
   ONE_NAME_RULE,
   ONE_QUESTION_RULE,
   SHORT_ANSWER_RULE,
+  SIDE_QUESTION_RULE,
   SPOKEN_ONLY_RULE,
   TRANSFER_RULE,
   WRAP_UP_RULE,
@@ -251,6 +253,41 @@ describe('the 2 Dec conversation rules', () => {
     const prompt = applyGuardrails('## Identity\nYou are Sophie.', 'Never claim to be human.');
     expect(prompt.split(`- ${SHORT_ANSWER_RULE}`)).toHaveLength(2);
     expect(prompt.indexOf(SHORT_ANSWER_RULE)).toBeLessThan(prompt.indexOf('Say goodbye only when the caller is done'));
+    expect(applyGuardrails(prompt, 'Never claim to be human.')).toBe(prompt);
+  });
+});
+
+/* 4 Dec QA, call_9ba400935bbc9c9b0649879f8ca: three cards from one booking call on staging. */
+describe('the 4 Dec rules', () => {
+  it('reads back a whole number given in answer to a read-back, and never gives up on it', () => {
+    expect(PHONE_RULE).toMatch(/When the caller answers your read-back with different digits instead of "yes", such as one digit more/);
+    expect(PHONE_RULE).toMatch(/that reply is a correction and the number is now exactly the digits they just said: read those back once and ask whether it is right/);
+    // The same digits said again are a confirmation, as before: no second read-back (bench, disputed_read_back).
+    expect(PHONE_RULE).toMatch(/It is confirmed when the caller says yes to your read-back, or says the same digits again\./);
+    expect(PHONE_RULE).toMatch(/A whole number said in one reply is never an unclear reply, however often the caller has said a number before, and is never answered with "the team will confirm your number"/);
+    // Still no branch on a digit count (26 Oct).
+    expect(PHONE_RULE).not.toMatch(/count its digits|\b10 digits\b|ten digits/i);
+  });
+
+  it('never denies that what the caller says is noted, or that the call is recorded', () => {
+    expect(KEPT_DETAILS_RULE).toMatch(/^Never tell the caller that you do not record, store, keep or save what they tell you, and never say that the call is not recorded/);
+    expect(KEPT_DETAILS_RULE).toMatch(/say the number they said yes to, once, as a statement and without asking whether it is right again/);
+    expect(KEPT_DETAILS_RULE).toMatch(/when you stopped asking for the number, say you did not get the whole number and that the team will confirm it, and say no digits/);
+    expect(KEPT_DETAILS_RULE).toMatch(/say yes if your greeting told them it is; otherwise say you do not have that information/);
+  });
+
+  it('goes back to the step after a side question, with no "anything else?" before the request is finished', () => {
+    expect(SIDE_QUESTION_RULE).toMatch(/does not end it\. Answer it in one sentence, then go back to the step you were on in the same turn/);
+    expect(SIDE_QUESTION_RULE).toMatch(/Never ask whether there is anything else while a detail is still to be asked for or an appointment is not yet booked/);
+  });
+
+  it('are fixed: once each on a stack row that never heard of them, with no variable in braces', () => {
+    const prompt = applyGuardrails('## Identity\nYou are Sophie.', 'Never claim to be human.');
+    for (const rule of [KEPT_DETAILS_RULE, SIDE_QUESTION_RULE]) {
+      expect(prompt.split(`- ${rule}`)).toHaveLength(2);
+      expect(rule).not.toMatch(/[{}]/);
+    }
+    expect(prompt.indexOf(CLOSING_RULE)).toBeLessThan(prompt.indexOf(SIDE_QUESTION_RULE));
     expect(applyGuardrails(prompt, 'Never claim to be human.')).toBe(prompt);
   });
 });

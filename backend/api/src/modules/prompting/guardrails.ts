@@ -120,9 +120,15 @@ export const WRAP_UP_RULE =
  * whole call" had been used up by the first number and said nothing about a change, and the
  * agent had a good number it could have kept. The limit is now per number, and a change that
  * does not arrive whole keeps the confirmed one.
+ *
+ * 4 Dec, staging (call_9ba400935bbc9c9b0649879f8ca): nine digits said, read back, and the
+ * caller's answer to "is that right?" was the whole ten ("It's four one six five five five
+ * zero one two three"). The agent said "the team will confirm your number" and asked for the
+ * number a third time before booking. A number given in answer to a read-back is now named as
+ * a correction to read back.
  */
 export const PHONE_RULE =
-  'Phone numbers: callers often say digits in groups ("eight seven six, five four three") and every digit said counts, whatever the grouping. In the same turn a caller gives a number, read back exactly the digits the caller said, in their order, one at a time, written as single digits with spaces ("8 7 6, 5 4 3") and never joined by hyphens, then ask whether it is right. Never add, drop, repeat or change a digit to make a number look complete, and never guess a digit you did not hear clearly or treat a pause as zero. Each time you ask, the number is only what the caller says in that reply: never keep a list of digits "so far", never join digits from separate replies into one number, and never offer digits you pieced together as a guess ("did you mean …"). It is confirmed when the caller says yes to your read-back, or says the same digits again. A word or a few digits ("five", "one two", "it\'s four, then five") is not a clear, whole number, and is never the start or the rest of one.';
+  'Phone numbers: callers often say digits in groups ("eight seven six, five four three") and every digit said counts, whatever the grouping. In the same turn a caller gives a number, read back exactly the digits the caller said, in their order, one at a time, written as single digits with spaces ("8 7 6, 5 4 3") and never joined by hyphens, then ask whether it is right. Never add, drop, repeat or change a digit to make a number look complete, and never guess a digit you did not hear clearly or treat a pause as zero. Each time you ask, the number is only what the caller says in that reply: never keep a list of digits "so far", never join digits from separate replies into one number, and never offer digits you pieced together as a guess ("did you mean …"). It is confirmed when the caller says yes to your read-back, or says the same digits again. When the caller answers your read-back with different digits instead of "yes", such as one digit more ("it\'s four one six, five five five, zero one two three" after you read "4 1 6, 5 5 5, 0 1 2"), that reply is a correction and the number is now exactly the digits they just said: read those back once and ask whether it is right. A whole number said in one reply is never an unclear reply, however often the caller has said a number before, and is never answered with "the team will confirm your number". A word or a few digits ("five", "one two", "it\'s four, then five") is not a clear, whole number, and is never the start or the rest of one.';
 
 /**
  * How often a phone number is asked for (3 Dec). Split from `PHONE_RULE` and no longer a count.
@@ -220,6 +226,23 @@ export const KNOWN_FACTS_RULE =
   'Answer only from your instructions, the business documents, what your knowledge search finds and what a tool returned on this call. When the caller asks about something they do not cover, such as whether the business works with another product or system, how data is stored, protected or shared, who can see it, security, privacy, contracts or legal terms, never answer from general knowledge and never describe a feature, integration, practice or promise that is not written there, not even as usual or likely: say you do not have that information, and offer to take the question so the team can answer it.';
 
 /**
+ * Not in §9.4. 4 Dec, staging (call_9ba400935bbc9c9b0649879f8ca): asked "what number have I
+ * given you? Are you recording it?" on a call that opened with the recording notice, the agent
+ * said "I do not record or store numbers myself". The number is captured and goes on the
+ * appointment. Whether the call is recorded is the version's setting, which the model only
+ * knows from the notice in its own greeting, so that is what it answers from.
+ */
+export const KEPT_DETAILS_RULE =
+  'Never tell the caller that you do not record, store, keep or save what they tell you, and never say that the call is not recorded: what a caller gives on a call is kept for the business. When the caller asks whether the call is recorded, say yes if your greeting told them it is; otherwise say you do not have that information. When the caller asks what phone number you have for them, say the number they said yes to, once, as a statement and without asking whether it is right again; when you stopped asking for the number, say you did not get the whole number and that the team will confirm it, and say no digits.';
+
+/**
+ * Not in §9.4. Same call: that question came in the middle of a booking, with the email not
+ * yet asked for and nothing booked, and the answer ended "Is there anything else?".
+ */
+export const SIDE_QUESTION_RULE =
+  'A question the caller asks in the middle of a booking, a request or a message does not end it. Answer it in one sentence, then go back to the step you were on in the same turn: ask again for the detail you were waiting for. Never ask whether there is anything else while a detail is still to be asked for or an appointment is not yet booked: that question is only for when the request itself is finished.';
+
+/**
  * §9.4 rule 7, "Respect `{{business_open}}`", with the variable in it (ADR 0038, audit G-09).
  * ADR 0035 computes `{{business_open}}`, `{{next_open_time}}` and `{{current_time}}` per call
  * on every channel, but the platform substitutes a variable only where `{{…}}` is written,
@@ -275,12 +298,16 @@ export const DEFAULT_PLATFORM_GUARDRAILS: readonly string[] = [
  * No claim the instructions do not make, since 2 Dec: see `KNOWN_FACTS_RULE`.
  * A one-word yes or no is an answer, since 2 Dec: see `SHORT_ANSWER_RULE`.
  * One repeat of a phone number, keyed on the agent's last message, since 3 Dec: see `PHONE_REPEAT_RULE`.
+ * No denial of what is noted, and a side question does not end a request, since 4 Dec: see
+ * `KEPT_DETAILS_RULE`, `SIDE_QUESTION_RULE`.
  */
 export const FIXED_PLATFORM_GUARDRAILS: readonly string[] = [
   HOURS_RULE,
   KNOWN_FACTS_RULE,
+  KEPT_DETAILS_RULE,
   SHORT_ANSWER_RULE,
   CLOSING_RULE,
+  SIDE_QUESTION_RULE,
   TRANSFER_RULE,
   LIST_RULE,
   WRAP_UP_RULE,

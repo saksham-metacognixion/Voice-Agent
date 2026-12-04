@@ -598,6 +598,14 @@ job settles.
   confirm your number" and on with the request; anything else → no ask. Never turn it back into
   a count, and judge any rewording with those three scenarios first. `PHONE_RULE` keeps the
   digit handling.
+  **4 Dec** (three cards, one call; `docs/evidence/2026-12-04-qa-call-9ba4/`, benched): different
+  digits in answer to a read-back are a correction and are read back (`PHONE_RULE`; the same digits
+  again stay a confirmation); `KEPT_DETAILS_RULE` (fixed) never denies recording or keeping what the
+  caller says and answers "is this recorded?" from the notice in its own greeting;
+  `SIDE_QUESTION_RULE` (fixed, after `CLOSING_RULE`) goes back to the step after a side question, with
+  no "anything else?" before the request is finished. **An example sentence in a fixed rule gets
+  copied elsewhere** ("I have your number as …" became the read-back and dropped one): keep examples
+  out of a rule unless that sentence is the one to say.
   `SHORT_ANSWER_RULE` takes "yes" / "okay" to an offer as "do it now", `TRANSFER_RULE` and the
   transfer tool forbid a reworded second ask (three asks for one transfer on staging),
   `CLOSING_RULE` makes "anything else?" end the turn, `WRAP_UP_RULE` adds nothing to a confirmed
@@ -1692,7 +1700,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   with `spoken_email`, the address to say, and nothing reaches Google. **A dictated phone is kept only when it is a whole number**
   (`toBookingPhone`, length for the workspace country, E.164; a fragment falls back to the caller's line, else none), and the
   block forbids passing or "noting" a few digits. The event's notes are `eventDescription()`: what it is for, the phone number,
-  "Booked by phone." — the guest reads them, so no email line and nothing for the business alone. Unmeasured on a real call. A live agent gains or loses it at its next publish. The switch is the "Appointments"
+  "Booked by phone." — the guest reads them, so no email line and nothing for the business alone. **Before a booking, `send_invitation` sends nothing and says so** (4 Dec, ADR 0050 addendum): the tool's spoken line is a neutral "One moment, please." (never "sending"), and `invite` checks `BookingService.hasConfirmed` first and answers `invitationBeforeBooking()` — say the address back, then `book_appointment` with what is already held, no detail asked for again. Unmeasured on a real call. A live agent gains or loses it at its next publish. The switch is the "Appointments"
   card on D3 Settings; switching it **on** needs `bookingReadiness()` (`@portal/schemas`) to say
   `ready`, on the screen and again in `PATCH /agents/:id/draft` (`CALENDAR_NOT_CONNECTED`,
   `CALENDAR_RECONNECT_REQUIRED`, `CALENDAR_NOT_SELECTED`, `BOOKING_NOT_CONFIGURED`); switching it

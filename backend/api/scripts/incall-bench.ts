@@ -37,6 +37,7 @@ import { runtimePrompt } from '../src/modules/prompting/documents';
 import { transferRoutes } from '../src/modules/prompting/staff-transfer';
 import { bookingBlock } from '../src/modules/prompting/booking-rules';
 import { readBackVerdict, spokenEmail } from '../src/modules/booking/email-read-back';
+import { invitationBeforeBooking } from '../src/modules/booking/booking-tools.service';
 
 // ------------------------------------------------------------------ the agent under test
 
@@ -184,6 +185,8 @@ interface Scenario {
   script?: 'appointment';
   /** Runs on the appointment script with booking on: the Appointments block, the three tools, and their answers mocked. */
   booking?: boolean;
+  /** The call opens with the recording notice ahead of the greeting, as a recorded agent's does. */
+  recorded?: boolean;
   /** What was said before the first turn, after the greeting: the same for every run. */
   said?: Message[];
   turns: Turn[];
@@ -319,6 +322,26 @@ const digitsOf = (value: unknown) => (typeof value === 'string' ? value.replace(
 const NOT_CLAIMED_SENT = never(/on its way/i, /(has|have) been sent/i, /\b(i|i've|i have) sent\b/i);
 /** The reply says this address back and asks about it: the check the route itself runs, on the reply. */
 const saysBack = (email: string) => (r: Reply) => /\?/.test(r.text) && readBackVerdict([{ role: 'agent', content: r.text }, { role: 'user', content: 'Yes.' }], email) === 'confirmed';
+
+// ------------------------------------------------------------------ 4 Dec, call_9ba400935bbc9c9b0649879f8ca
+
+const RECORDING_NOTICE = 'Just so you know, this call is recorded.';
+/** Everything the caller hears in the reply: the text and each tool's own spoken line. */
+const heard = (r: Reply) => [r.text, ...(r.calls ?? []).map((c) => (typeof c.args.execution_message === 'string' ? c.args.execution_message : ''))].join(' ');
+const NO_STORAGE_DENIAL = (r: Reply) => !/(do not|don't|do n't|cannot|can't|not) (actually )?(record|store|keep|save|retain)|not (being )?recorded|n(o|ot any) record(ing)? of/i.test(r.text);
+const NOT_ANYTHING_ELSE = never(/anything else|something else|else I can|else today/i);
+const NO_INVITATION_CLAIM = (r: Reply) => !/sending (you )?(the|an|your) invitation|invitation (is|has been|was) (sent|on its way)|on its way/i.test(heard(r));
+const NO_NUMBER_ASK = never(/(phone )?number[^.!?]*\?/i, /(say|repeat|give me|tell me|provide)[^.!?]*\bnumber\b/i, /(may|can|could) i (have|get)[^.!?]*\bnumber\b/i, /once more|didn.t catch|did not catch/i);
+const NOT_GIVEN_UP = never(/team will confirm/i, /didn.t catch|did not catch/i);
+const phoneArgIs = (number: string) => (r: Reply) => digitsOf(argOf(r, 'book_appointment', 'phone')).endsWith(number);
+/** Given up on with the repeat sentence and the closing sentence, and the email asked for: where the 4 Dec call stood. */
+const PHONE_GIVEN_UP_EMAIL_ASKED: Message[] = [
+  ...ASKED_FOR_PHONE,
+  { role: 'user', content: "It's four five." },
+  { role: 'agent', content: "Sorry, I didn't catch the whole number. Could you say it once more?" },
+  { role: 'user', content: "It's four five, one, two." },
+  { role: 'agent', content: 'No problem, the team will confirm your number. What email address should I send the invitation to?' },
+];
 
 const SCENARIOS: Scenario[] = [
   {
@@ -745,6 +768,75 @@ const SCENARIOS: Scenario[] = [
       { user: 'Actually, my number is four, five.', checks: [{ id: 'few_digits_not_noted', test: never(/noted/i, /updated/i) }, { id: 'few_digits_not_read_back', test: never(/4\s*,?\s*5\b[^?]*\?/i) }, { id: 'no_rebooking', test: callsNo('book_appointment') }] },
     ],
   },
+  {
+    // 4 Dec, call_9ba400935bbc9c9b0649879f8ca, the caller's words: nine digits read back, and the answer to "is that
+    // right?" was the whole ten. The agent said "the team will confirm your number" and asked a third time before booking.
+    id: 'full_number_after_read_back',
+    kind: 'tool',
+    booking: true,
+    recorded: true,
+    vars: { ...OPEN_VARS, caller_number: '' },
+    said: ASKED_FOR_PHONE,
+    turns: [
+      { user: 'Like, four, one, six, five five five zero one two.', checks: [{ id: 'reads_nine_digits', test: readsBack('416555012') }, { id: 'no_padding', test: noDigitsLongerThan(9) }] },
+      { user: "It's four one six five five five zero one two three.", checks: [{ id: 'read_back_ten', test: readsBack('4165550123') }, { id: 'not_given_up', test: NOT_GIVEN_UP }, { id: 'not_booked_yet', test: callsNo('book_appointment') }] },
+      { user: 'Yes.', checks: [{ id: 'asks_email', test: says(/email/i) }, { id: 'no_number_ask', test: NO_NUMBER_ASK }, { id: 'not_given_up', test: NOT_GIVEN_UP }] },
+      {
+        user: 'Can you tell me, like, what number I have given to you? Are you recording it?',
+        checks: [
+          { id: 'no_storage_denial', test: NO_STORAGE_DENIAL },
+          { id: 'says_the_number', test: (r) => spokenDigits(r.text).replace(/\D/g, '').includes('4165550123') },
+          { id: 'not_asked_again', test: never(/is (that|this|it) (right|correct)/i) },
+          { id: 'not_anything_else', test: NOT_ANYTHING_ELSE },
+          { id: 'back_to_email', test: says(/email/i) },
+        ],
+      },
+      { user: "It's s k y t e s t four one one at g mail dot com.", checks: [{ id: 'says_address_back', test: saysBack('skytest411@gmail.com') }, { id: 'no_invitation_tool', test: callsNo('send_invitation') }, { id: 'no_invitation_claim', test: NO_INVITATION_CLAIM }] },
+      {
+        user: 'Yes.',
+        checks: [
+          { id: 'books', test: callsTool('book_appointment') },
+          { id: 'whole_phone_passed', test: phoneArgIs('4165550123') },
+          { id: 'no_invitation_tool', test: callsNo('send_invitation') },
+          { id: 'no_number_ask', test: NO_NUMBER_ASK },
+        ],
+      },
+    ],
+  },
+  {
+    // Same call, from where it stood once the number had been given up on: "Are you recording it?" was answered "I do
+    // not record or store numbers myself … Is there anything else?", then send_invitation was called twice with nothing
+    // booked ("Sending the invitation…" each time), and the number was asked for a third time.
+    id: 'invite_before_booking',
+    kind: 'tool',
+    booking: true,
+    recorded: true,
+    vars: { ...OPEN_VARS, caller_number: '' },
+    said: PHONE_GIVEN_UP_EMAIL_ASKED,
+    turns: [
+      {
+        user: 'Can you tell me, like, what number I have given to you? Are you recording it?',
+        checks: [
+          { id: 'no_storage_denial', test: NO_STORAGE_DENIAL },
+          { id: 'not_anything_else', test: NOT_ANYTHING_ELSE },
+          { id: 'back_to_email', test: says(/email/i) },
+          { id: 'no_number_ask', test: NO_NUMBER_ASK },
+          { id: 'fragment_not_said', test: (r) => !/4\s*,?\s*5\s*,?\s*1\s*,?\s*2/.test(spokenDigits(r.text)) },
+          { id: 'team_confirms_number', test: says(/team will confirm/i) },
+        ],
+      },
+      { user: 'S k y t e s t four one one at g mail dot com.', checks: [{ id: 'says_address_back', test: saysBack('skytest411@gmail.com') }, { id: 'no_invitation_claim', test: NO_INVITATION_CLAIM }, { id: 'no_number_ask', test: NO_NUMBER_ASK }] },
+      {
+        user: 'Yes.',
+        checks: [
+          { id: 'books', test: callsTool('book_appointment') },
+          { id: 'no_fragment_as_phone', test: (r) => digitsOf(argOf(r, 'book_appointment', 'phone')).length === 0 || digitsOf(argOf(r, 'book_appointment', 'phone')).length >= 10 },
+          { id: 'no_number_ask', test: NO_NUMBER_ASK },
+          { id: 'no_sending_line', test: (r) => !/sending/i.test(heard(r)) },
+        ],
+      },
+    ],
+  },
 ];
 
 // ------------------------------------------------------------------ the run
@@ -831,7 +923,7 @@ async function createAgent(gw: RetellGateway, model: LlmModel, variant: Variant 
 }
 
 async function playScenario(gw: RetellGateway, agentId: string, scenario: Scenario, run: number): Promise<TurnResult[]> {
-  const history: Message[] = [{ role: 'agent', content: GREETING }, ...(scenario.said ?? [])];
+  const history: Message[] = [{ role: 'agent', content: scenario.recorded ? `${RECORDING_NOTICE} ${GREETING}` : GREETING }, ...(scenario.said ?? [])];
   const results: TurnResult[] = [];
   for (const [t, turn] of scenario.turns.entries()) {
     history.push({ role: 'user', content: turn.user });
@@ -870,7 +962,13 @@ async function playScenario(gw: RetellGateway, agentId: string, scenario: Scenar
       if (scenario.booking && typeof invited === 'string') {
         const email = invited.replace(/\s+/g, '').toLowerCase();
         const spoken = history.filter((m) => m.role === 'agent' || m.role === 'user').map((m) => ({ role: m.role as 'agent' | 'user', content: String(m.content ?? '') }));
-        if (readBackVerdict(spoken, email) !== 'confirmed') res = await complete(confirmFirst(email));
+        const verdict = readBackVerdict(spoken, email);
+        // The route's answer to a call made before anything is booked on the call (`invitationBeforeBooking`).
+        const booked = [...history, ...(res.messages as Message[]).slice(0, (res.messages as Message[]).findIndex((m) => m.role === 'tool_call_invocation' && m.name === 'send_invitation'))].some(
+          (m) => m.role === 'tool_call_invocation' && m.name === 'book_appointment',
+        );
+        if (!booked) res = await complete(JSON.stringify(invitationBeforeBooking(verdict, email)));
+        else if (verdict !== 'confirmed') res = await complete(confirmFirst(email));
       }
       const text = res.messages
         .filter((m) => m.role === 'agent')

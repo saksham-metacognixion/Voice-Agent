@@ -911,6 +911,20 @@ describe("the agent's booking tools", () => {
     const early = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId, turns: DANA }));
     expect(early).toMatchObject({ status: 200, body: { status: 'not_sent' } });
     expect(early.body.say).toMatch(/Book the appointment first/);
+    // 4 Dec QA: told only "book first", the agent asked again for a phone number it had given up on.
+    expect(early.body.say).toMatch(/Never tell the caller an invitation was sent or is being sent/);
+    expect(early.body.say).toMatch(/call book_appointment now, in this turn, with this email address/);
+    expect(early.body.say).toMatch(/do not ask again for anything you already asked for: a phone number you stopped asking for is passed empty/);
+    // Same call, one step earlier: nothing booked and the address not said back yet. The answer is the read-back, then the booking.
+    const unsaidEarly = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId, turns: [{ role: 'user', content: 'D a n a at example dot test.' }] }));
+    expect(unsaidEarly).toMatchObject({ status: 200, body: { status: 'confirm_first', spoken_email: 'd a n a at example dot test' } });
+    expect(unsaidEarly.body.say).toMatch(/no appointment is booked on this call yet/);
+    expect(unsaidEarly.body.say).toMatch(/call book_appointment with that address, not send_invitation/);
+    const refusedEarly = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana@example.test' }, { callId, turns: agreed('d a n a at example dot test', 'No.') }));
+    expect(refusedEarly.body.status).toBe('confirm_first');
+    expect(refusedEarly.body.say).toMatch(/said that address is not right/);
+    expect(refusedEarly.body.say).toMatch(/call book_appointment with that address, not send_invitation/);
+    expect(google.invites).toHaveLength(0);
 
     expect((await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '10:00', name: 'Dana Lee', email: '' }, { callId }))).body.status).toBe('confirmed');
     const incomplete = await post('send_invitation', envelope(ws, 'send_invitation', { email: 'dana at example' }, { callId }));

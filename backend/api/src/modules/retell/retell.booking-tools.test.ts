@@ -49,6 +49,13 @@ describe('bookingTools', () => {
     expect(invite.description).toMatch(/never in the same turn as book_appointment/);
   });
 
+  it('says nothing about an invitation while send_invitation runs (4 Dec QA: "Sending the invitation…" twice with nothing sent)', () => {
+    const spoken = tools[2]!.execution_message_description!;
+    expect(spoken).toMatch(/such as "One moment, please\."/);
+    expect(spoken).toMatch(/Never mention an invitation or an email here, and never say that anything is being sent or has been sent/);
+    expect(spoken).not.toMatch(/you are sending/i);
+  });
+
   it('names no provider in anything the model reads', () => {
     expect(JSON.stringify(tools.map((t) => [t.description, t.execution_message_description, t.parameters]))).not.toMatch(/google|retell/i);
   });

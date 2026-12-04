@@ -76,7 +76,7 @@ describe('the booking rules in the runtime prompt', () => {
   it('pass no phone number the agent gave up on, and never "note" a few digits (3 Dec QA: "Phone: 4512", "noted as 4 5")', () => {
     const block = bookingBlock();
     expect(block).toMatch(/Pass a phone number to book_appointment only when it is a whole number the caller confirmed/);
-    expect(block).toMatch(/said the team will confirm it, pass an empty phone: never pass the few digits you heard, and never say you have noted them/);
+    expect(block).toMatch(/said the team will confirm it, pass an empty phone: never pass the few digits you heard, never say you have noted them, and never ask for the number again before you book/);
     expect(block).toMatch(/only a few digits \("my number is four, five", "it's four five one two"\), that is not a phone number\. Your whole reply about it is: "No problem, the team will confirm your number with you\." Never say those digits back, never ask whether they are right, and never say you have noted them/);
   });
 
@@ -92,5 +92,12 @@ describe('the booking rules in the runtime prompt', () => {
     expect(block).toMatch(/confirmed only when book_appointment returned status "confirmed"/);
     expect(block).toMatch(/Offer only the times it returned/);
     expect(block).not.toMatch(/google|retell/i);
+  });
+
+  it('keep send_invitation for after the booking, and never ask again for a number given up on (4 Dec QA)', () => {
+    const block = bookingBlock();
+    expect(block).toMatch(/Before an appointment is confirmed the address goes to book_appointment and nowhere else: never call send_invitation then/);
+    expect(block).toMatch(/never tell the caller an invitation is being sent before the appointment is booked/);
+    expect(block).toMatch(/pass an empty phone: never pass the few digits you heard, never say you have noted them, and never ask for the number again before you book/);
   });
 });

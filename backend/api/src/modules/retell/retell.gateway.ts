@@ -786,7 +786,10 @@ export function bookingTools(urlOf: (tool: BookingToolName) => string): Retell.L
       url: urlOf('send_invitation'),
       description:
         'Sends the invitation for the appointment already confirmed on this call to an email address the caller gave or corrected after it was booked. Call it only once you have said the address back and the caller has said yes to it, and again for a corrected address after the caller has said yes to that one. Never use it before an appointment is confirmed, and never in the same turn as book_appointment: an address you have before booking goes to book_appointment, which sends the invitation itself.',
-      execution_message_description: 'One short sentence telling the caller you are sending the invitation. Never say it is sent here, and do not say the email address again.',
+      // 4 Dec: "Sending the invitation to the email address you provided" was spoken as the tool was called, twice,
+      // on calls the route then answered "nothing sent". What is said before the answer promises nothing.
+      execution_message_description:
+        'A few words asking the caller to hold on, such as "One moment, please." Never mention an invitation or an email here, and never say that anything is being sent or has been sent: you do not know yet whether it will be.',
       timeout_ms: BOOKING_TOOL_TIMEOUT_MS.send_invitation,
       max_retry: 1,
       parameters: {

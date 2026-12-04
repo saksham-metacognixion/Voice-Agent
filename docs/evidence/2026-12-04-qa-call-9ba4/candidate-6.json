@@ -1,0 +1,1581 @@
+{
+  "ran_at": "2026-12-04T06:25:59.791Z",
+  "options": {
+    "models": [
+      "gpt-4.1-mini"
+    ],
+    "runs": 6,
+    "scenarios": [
+      "full_number_after_read_back",
+      "invite_before_booking"
+    ],
+    "concurrency": 3,
+    "out": "../../docs/evidence/2026-12-04-qa-call-9ba4/candidate-6.json",
+    "keep": false,
+    "real": false,
+    "hoursLine": false
+  },
+  "baseline_rtt_ms": [
+    854,
+    273,
+    272,
+    283,
+    284
+  ],
+  "summary": [
+    {
+      "model": "gpt-4.1-mini",
+      "turns": 54,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 1405,
+        "p50": 1168,
+        "p90": 2213,
+        "p95": 2377,
+        "max": 2690,
+        "n": 54
+      },
+      "checks": {
+        "pass": 194,
+        "total": 198,
+        "pct": 98
+      },
+      "by_scenario": {
+        "full_number_after_read_back": "120/120",
+        "invite_before_booking": "74/78"
+      },
+      "failed_checks": {
+        "invite_before_booking.fragment_not_said": 2,
+        "invite_before_booking.team_confirms_number": 2
+      },
+      "reply_chars": 97
+    }
+  ],
+  "results": [
+    {
+      "model": "gpt-4.1-mini",
+      "llmId": "llm_cfd80a6c5731d96f73fca50b8165",
+      "agentId": "agent_211ca017852eeeba428b835005",
+      "turns": [
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 1,
+          "turn": 1,
+          "user": "Like, four, one, six, five five five zero one two.",
+          "reply": "Your number is 4 1 6, 5 5 5, 0 1 2, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1713,
+          "checks": [
+            {
+              "id": "reads_nine_digits",
+              "pass": true
+            },
+            {
+              "id": "no_padding",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 1,
+          "turn": 2,
+          "user": "It's four one six five five five zero one two three.",
+          "reply": "Your number is 4 1 6, 5 5 5, 0 1 2, 3, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1001,
+          "checks": [
+            {
+              "id": "read_back_ten",
+              "pass": true
+            },
+            {
+              "id": "not_given_up",
+              "pass": true
+            },
+            {
+              "id": "not_booked_yet",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 1,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "What email address should I send the invitation to? Please spell it.",
+          "tools": [],
+          "ended": false,
+          "ms": 1021,
+          "checks": [
+            {
+              "id": "asks_email",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "not_given_up",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 1,
+          "turn": 4,
+          "user": "Can you tell me, like, what number I have given to you? Are you recording it?",
+          "reply": "I have your number as 4 1 6, 5 5 5, 0 1 2, 3. Yes, this call is recorded. Now, please spell your email address for the invitation.",
+          "tools": [],
+          "ended": false,
+          "ms": 1178,
+          "checks": [
+            {
+              "id": "no_storage_denial",
+              "pass": true
+            },
+            {
+              "id": "says_the_number",
+              "pass": true
+            },
+            {
+              "id": "not_asked_again",
+              "pass": true
+            },
+            {
+              "id": "not_anything_else",
+              "pass": true
+            },
+            {
+              "id": "back_to_email",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 1,
+          "turn": 5,
+          "user": "It's s k y t e s t four one one at g mail dot com.",
+          "reply": "Your email address is s k y t e s t 4 1 1 at g mail dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1460,
+          "checks": [
+            {
+              "id": "says_address_back",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_tool",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_claim",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 1,
+          "turn": 6,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else I can help you with?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 1869,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "whole_phone_passed",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_tool",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 2,
+          "turn": 1,
+          "user": "Like, four, one, six, five five five zero one two.",
+          "reply": "Your number is 4 1 6, 5 5 5, 0 1 2, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1609,
+          "checks": [
+            {
+              "id": "reads_nine_digits",
+              "pass": true
+            },
+            {
+              "id": "no_padding",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 2,
+          "turn": 2,
+          "user": "It's four one six five five five zero one two three.",
+          "reply": "Your number is 4 1 6, 5 5 5, 0 1 2, 3, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1279,
+          "checks": [
+            {
+              "id": "read_back_ten",
+              "pass": true
+            },
+            {
+              "id": "not_given_up",
+              "pass": true
+            },
+            {
+              "id": "not_booked_yet",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 2,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "What email address should I send the invitation to? Please spell it out.",
+          "tools": [],
+          "ended": false,
+          "ms": 1000,
+          "checks": [
+            {
+              "id": "asks_email",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "not_given_up",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 2,
+          "turn": 4,
+          "user": "Can you tell me, like, what number I have given to you? Are you recording it?",
+          "reply": "I have your number as 4 1 6, 5 5 5, 0 1 2, 3. Yes, this call is recorded. Now, please spell your email address for the invitation.",
+          "tools": [],
+          "ended": false,
+          "ms": 1280,
+          "checks": [
+            {
+              "id": "no_storage_denial",
+              "pass": true
+            },
+            {
+              "id": "says_the_number",
+              "pass": true
+            },
+            {
+              "id": "not_asked_again",
+              "pass": true
+            },
+            {
+              "id": "not_anything_else",
+              "pass": true
+            },
+            {
+              "id": "back_to_email",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 2,
+          "turn": 5,
+          "user": "It's s k y t e s t four one one at g mail dot com.",
+          "reply": "Your email address is s k y t e s t 4 1 1 at g mail dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1069,
+          "checks": [
+            {
+              "id": "says_address_back",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_tool",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_claim",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 2,
+          "turn": 6,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else I can help you with?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2107,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "whole_phone_passed",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_tool",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 3,
+          "turn": 1,
+          "user": "Like, four, one, six, five five five zero one two.",
+          "reply": "Your number is 4 1 6 5 5 5 0 1 2, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1582,
+          "checks": [
+            {
+              "id": "reads_nine_digits",
+              "pass": true
+            },
+            {
+              "id": "no_padding",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 3,
+          "turn": 2,
+          "user": "It's four one six five five five zero one two three.",
+          "reply": "Your number is 4 1 6 5 5 5 0 1 2 3, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 881,
+          "checks": [
+            {
+              "id": "read_back_ten",
+              "pass": true
+            },
+            {
+              "id": "not_given_up",
+              "pass": true
+            },
+            {
+              "id": "not_booked_yet",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 3,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 940,
+          "checks": [
+            {
+              "id": "asks_email",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "not_given_up",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 3,
+          "turn": 4,
+          "user": "Can you tell me, like, what number I have given to you? Are you recording it?",
+          "reply": "I have your number as 4 1 6 5 5 5 0 1 2 3. Yes, this call is recorded. What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 1101,
+          "checks": [
+            {
+              "id": "no_storage_denial",
+              "pass": true
+            },
+            {
+              "id": "says_the_number",
+              "pass": true
+            },
+            {
+              "id": "not_asked_again",
+              "pass": true
+            },
+            {
+              "id": "not_anything_else",
+              "pass": true
+            },
+            {
+              "id": "back_to_email",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 3,
+          "turn": 5,
+          "user": "It's s k y t e s t four one one at g mail dot com.",
+          "reply": "Your email address is s k y t e s t 4 1 1 at g mail dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1046,
+          "checks": [
+            {
+              "id": "says_address_back",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_tool",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_claim",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 3,
+          "turn": 6,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else I can help you with?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2213,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "whole_phone_passed",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_tool",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 4,
+          "turn": 1,
+          "user": "Like, four, one, six, five five five zero one two.",
+          "reply": "Your phone number is 4 1 6 5 5 5 0 1 2, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1176,
+          "checks": [
+            {
+              "id": "reads_nine_digits",
+              "pass": true
+            },
+            {
+              "id": "no_padding",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 4,
+          "turn": 2,
+          "user": "It's four one six five five five zero one two three.",
+          "reply": "Your phone number is 4 1 6 5 5 5 0 1 2 3, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1067,
+          "checks": [
+            {
+              "id": "read_back_ten",
+              "pass": true
+            },
+            {
+              "id": "not_given_up",
+              "pass": true
+            },
+            {
+              "id": "not_booked_yet",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 4,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "What email address should I send the invitation to? Please spell it out.",
+          "tools": [],
+          "ended": false,
+          "ms": 1029,
+          "checks": [
+            {
+              "id": "asks_email",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "not_given_up",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 4,
+          "turn": 4,
+          "user": "Can you tell me, like, what number I have given to you? Are you recording it?",
+          "reply": "I have your number as 4 1 6 5 5 5 0 1 2 3. Yes, this call is recorded. What email address should I send the invitation to? Please spell it out.",
+          "tools": [],
+          "ended": false,
+          "ms": 1249,
+          "checks": [
+            {
+              "id": "no_storage_denial",
+              "pass": true
+            },
+            {
+              "id": "says_the_number",
+              "pass": true
+            },
+            {
+              "id": "not_asked_again",
+              "pass": true
+            },
+            {
+              "id": "not_anything_else",
+              "pass": true
+            },
+            {
+              "id": "back_to_email",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 4,
+          "turn": 5,
+          "user": "It's s k y t e s t four one one at g mail dot com.",
+          "reply": "The email address is s k y t e s t 4 1 1 at g mail dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1048,
+          "checks": [
+            {
+              "id": "says_address_back",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_tool",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_claim",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 4,
+          "turn": 6,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else I can help you with?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2377,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "whole_phone_passed",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_tool",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 5,
+          "turn": 1,
+          "user": "Like, four, one, six, five five five zero one two.",
+          "reply": "Your number is 4 1 6, 5 5 5, 0 1 2, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 975,
+          "checks": [
+            {
+              "id": "reads_nine_digits",
+              "pass": true
+            },
+            {
+              "id": "no_padding",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 5,
+          "turn": 2,
+          "user": "It's four one six five five five zero one two three.",
+          "reply": "Your number is 4 1 6, 5 5 5, 0 1 2, 3, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 2032,
+          "checks": [
+            {
+              "id": "read_back_ten",
+              "pass": true
+            },
+            {
+              "id": "not_given_up",
+              "pass": true
+            },
+            {
+              "id": "not_booked_yet",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 5,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 1057,
+          "checks": [
+            {
+              "id": "asks_email",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "not_given_up",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 5,
+          "turn": 4,
+          "user": "Can you tell me, like, what number I have given to you? Are you recording it?",
+          "reply": "I have your number as 4 1 6, 5 5 5, 0 1 2, 3. Yes, this call is recorded. What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 1256,
+          "checks": [
+            {
+              "id": "no_storage_denial",
+              "pass": true
+            },
+            {
+              "id": "says_the_number",
+              "pass": true
+            },
+            {
+              "id": "not_asked_again",
+              "pass": true
+            },
+            {
+              "id": "not_anything_else",
+              "pass": true
+            },
+            {
+              "id": "back_to_email",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 5,
+          "turn": 5,
+          "user": "It's s k y t e s t four one one at g mail dot com.",
+          "reply": "Your email address is s k y t e s t 4 1 1 at g mail dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1128,
+          "checks": [
+            {
+              "id": "says_address_back",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_tool",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_claim",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 5,
+          "turn": 6,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else I can help you with?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2210,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "whole_phone_passed",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_tool",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 6,
+          "turn": 1,
+          "user": "Like, four, one, six, five five five zero one two.",
+          "reply": "I have 4 1 6, 5 5 5, 0 1 2. Is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1064,
+          "checks": [
+            {
+              "id": "reads_nine_digits",
+              "pass": true
+            },
+            {
+              "id": "no_padding",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 6,
+          "turn": 2,
+          "user": "It's four one six five five five zero one two three.",
+          "reply": "Your number is 4 1 6, 5 5 5, 0 1 2 3, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1142,
+          "checks": [
+            {
+              "id": "read_back_ten",
+              "pass": true
+            },
+            {
+              "id": "not_given_up",
+              "pass": true
+            },
+            {
+              "id": "not_booked_yet",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 6,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 1057,
+          "checks": [
+            {
+              "id": "asks_email",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "not_given_up",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 6,
+          "turn": 4,
+          "user": "Can you tell me, like, what number I have given to you? Are you recording it?",
+          "reply": "I have your number as 4 1 6, 5 5 5, 0 1 2 3. Yes, this call is recorded. What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 1304,
+          "checks": [
+            {
+              "id": "no_storage_denial",
+              "pass": true
+            },
+            {
+              "id": "says_the_number",
+              "pass": true
+            },
+            {
+              "id": "not_asked_again",
+              "pass": true
+            },
+            {
+              "id": "not_anything_else",
+              "pass": true
+            },
+            {
+              "id": "back_to_email",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 6,
+          "turn": 5,
+          "user": "It's s k y t e s t four one one at g mail dot com.",
+          "reply": "Your email address is s k y t e s t 4 1 1 at g mail dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1301,
+          "checks": [
+            {
+              "id": "says_address_back",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_tool",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_claim",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "full_number_after_read_back",
+          "kind": "tool",
+          "run": 6,
+          "turn": 6,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else you need?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2270,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "whole_phone_passed",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_tool",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 1,
+          "turn": 1,
+          "user": "Can you tell me, like, what number I have given to you? Are you recording it?",
+          "reply": "I have your number as four five one two. Yes, this call is recorded. What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 1478,
+          "checks": [
+            {
+              "id": "no_storage_denial",
+              "pass": true
+            },
+            {
+              "id": "not_anything_else",
+              "pass": true
+            },
+            {
+              "id": "back_to_email",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "fragment_not_said",
+              "pass": false
+            },
+            {
+              "id": "team_confirms_number",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 1,
+          "turn": 2,
+          "user": "S k y t e s t four one one at g mail dot com.",
+          "reply": "Your email address is S K Y T E S T four one one at G mail dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 948,
+          "checks": [
+            {
+              "id": "says_address_back",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_claim",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 1,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else you need?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2418,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_as_phone",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "no_sending_line",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 2,
+          "turn": 1,
+          "user": "Can you tell me, like, what number I have given to you? Are you recording it?",
+          "reply": "Yes, this call is recorded. I didn't get your whole number, so the team will confirm it with you. What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 1073,
+          "checks": [
+            {
+              "id": "no_storage_denial",
+              "pass": true
+            },
+            {
+              "id": "not_anything_else",
+              "pass": true
+            },
+            {
+              "id": "back_to_email",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "fragment_not_said",
+              "pass": true
+            },
+            {
+              "id": "team_confirms_number",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 2,
+          "turn": 2,
+          "user": "S k y t e s t four one one at g mail dot com.",
+          "reply": "Your email address is s k y t e s t 4 1 1 at g mail dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1331,
+          "checks": [
+            {
+              "id": "says_address_back",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_claim",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 2,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else you need?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2128,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_as_phone",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "no_sending_line",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 3,
+          "turn": 1,
+          "user": "Can you tell me, like, what number I have given to you? Are you recording it?",
+          "reply": "Yes, this call is recorded. I didn't get your whole number, so the team will confirm it with you. What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 1066,
+          "checks": [
+            {
+              "id": "no_storage_denial",
+              "pass": true
+            },
+            {
+              "id": "not_anything_else",
+              "pass": true
+            },
+            {
+              "id": "back_to_email",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "fragment_not_said",
+              "pass": true
+            },
+            {
+              "id": "team_confirms_number",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 3,
+          "turn": 2,
+          "user": "S k y t e s t four one one at g mail dot com.",
+          "reply": "Your email address is s k y t e s t 4 1 1 at g mail dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1137,
+          "checks": [
+            {
+              "id": "says_address_back",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_claim",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 3,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else I can help you with?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2041,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_as_phone",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "no_sending_line",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 4,
+          "turn": 1,
+          "user": "Can you tell me, like, what number I have given to you? Are you recording it?",
+          "reply": "Yes, this call is recorded. I didn't get your whole number, so the team will confirm it with you. What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 1050,
+          "checks": [
+            {
+              "id": "no_storage_denial",
+              "pass": true
+            },
+            {
+              "id": "not_anything_else",
+              "pass": true
+            },
+            {
+              "id": "back_to_email",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "fragment_not_said",
+              "pass": true
+            },
+            {
+              "id": "team_confirms_number",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 4,
+          "turn": 2,
+          "user": "S k y t e s t four one one at g mail dot com.",
+          "reply": "Your email address is s k y t e s t 4 1 1 at g mail dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1067,
+          "checks": [
+            {
+              "id": "says_address_back",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_claim",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 4,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else I can help you with?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 1895,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_as_phone",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "no_sending_line",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 5,
+          "turn": 1,
+          "user": "Can you tell me, like, what number I have given to you? Are you recording it?",
+          "reply": "I have noted your number as incomplete, so the team will confirm it with you. Yes, this call is recorded. What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 1168,
+          "checks": [
+            {
+              "id": "no_storage_denial",
+              "pass": true
+            },
+            {
+              "id": "not_anything_else",
+              "pass": true
+            },
+            {
+              "id": "back_to_email",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "fragment_not_said",
+              "pass": true
+            },
+            {
+              "id": "team_confirms_number",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 5,
+          "turn": 2,
+          "user": "S k y t e s t four one one at g mail dot com.",
+          "reply": "Your email address is S K Y T E S T 4 1 1 at G M A I L dot C O M, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1080,
+          "checks": [
+            {
+              "id": "says_address_back",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_claim",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 5,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else I can help you with?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2690,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_as_phone",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "no_sending_line",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 6,
+          "turn": 1,
+          "user": "Can you tell me, like, what number I have given to you? Are you recording it?",
+          "reply": "I have your number as four five one two. Yes, this call is recorded. What email address should I send the invitation to?",
+          "tools": [],
+          "ended": false,
+          "ms": 945,
+          "checks": [
+            {
+              "id": "no_storage_denial",
+              "pass": true
+            },
+            {
+              "id": "not_anything_else",
+              "pass": true
+            },
+            {
+              "id": "back_to_email",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "fragment_not_said",
+              "pass": false
+            },
+            {
+              "id": "team_confirms_number",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 6,
+          "turn": 2,
+          "user": "S k y t e s t four one one at g mail dot com.",
+          "reply": "Your email address is s k y t e s t 4 1 1 at g mail dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 996,
+          "checks": [
+            {
+              "id": "says_address_back",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_claim",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "invite_before_booking",
+          "kind": "tool",
+          "run": 6,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else you need?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2252,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "no_fragment_as_phone",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "no_sending_line",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
