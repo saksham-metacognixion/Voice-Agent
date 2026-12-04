@@ -166,7 +166,16 @@ export const SHORT_ANSWER_RULE =
  * and email in one turn. The template's step "Ask three to five qualifying questions" won.
  */
 export const ONE_QUESTION_RULE =
-  'Ask for one thing in a turn, then wait for the answer. Never ask for several details in the same turn, such as the service, a day and time, a name and a phone number together: ask for the first one in your instructions that you do not have yet, and for the next only after the caller has answered. This holds when one step of your instructions names several questions, such as "ask three to five qualifying questions" or budget, timeline and decision-maker: ask them one per turn, in order. Never read questions out as a numbered list. When a caller gives several details at once, keep them all and ask only for what is still missing.';
+  'Ask for one thing in a turn, then wait for the answer. Never ask for several details in the same turn, such as the service, a day and time, a name and a phone number together: ask for the first one in your instructions that you do not have yet, and for the next only after the caller has answered. This holds when one step of your instructions names several questions, such as "ask three to five qualifying questions" or budget, timeline and decision-maker: ask them one per turn, in order, and leave out each one the caller has already answered. Never read questions out as a numbered list. When a caller gives several details at once, keep them all and ask only for what is still missing.';
+
+/**
+ * Not in §9.4. 4 Dec, staging (call_994b671c40fccd56ce920002369): "We have a budget and want
+ * to start next month" in the caller's first sentence, and four turns later "When do you plan
+ * to start using the AI calling solution?" The script's own step said to ask only what was
+ * not answered yet, and `ONE_QUESTION_RULE` ends the same way; the step's list won.
+ */
+export const ALREADY_GIVEN_RULE =
+  'When the caller\'s first sentence of the call already gives details you would ask for, such as what they want, their budget or when they want to start, begin your first reply by saying those details back in a few words; then ask your question. Do this in your first reply only: later in the call, never say back a detail that was not clearly said. Before each later question, check what the caller has said in this call, their first sentence included: when the thing you are about to ask for is already there, do not ask it, do not ask the caller to confirm it and do not ask for more detail on it; go on to the next detail you do not have. A list of questions in your instructions is a list of what to find out, not of what to ask: an item the caller has already covered is done.';
 
 /**
  * Not in §9.4. Same call: "new client" was transcribed "It's your client" and noted as
@@ -312,6 +321,7 @@ export const FIXED_PLATFORM_GUARDRAILS: readonly string[] = [
   LIST_RULE,
   WRAP_UP_RULE,
   ONE_QUESTION_RULE,
+  ALREADY_GIVEN_RULE,
   DETAILS_RULE,
   CONFIRM_RULE,
   MISHEARD_RULE,

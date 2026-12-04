@@ -613,6 +613,15 @@ job settles.
   numbered list (`lead_qual` v5 says so too). Captured phone numbers are not
   trusted either: a text field named like a phone (`isPhoneFieldName`) gets
   `PHONE_FIELD_RULE` in its analysis description, and `GET|PATCH /calls/:id` answers
+  **4 Dec, later** (three cards, two Lead Qualification calls; `docs/evidence/2026-12-04-lead-call-994b/`, benched):
+  `ALREADY_GIVEN_RULE` (fixed, after `ONE_QUESTION_RULE`) says back in the first reply what the caller's
+  first sentence gave and never asks for it again; fixed on a cleanly heard call, **not** when the caller
+  corrects a misheard word later, and an unclear reply the agent already guessed at is now said aloud.
+  **The version's Closing field is the goodbye**: `closingBlock()` (`prompting/closing-line.ts`,
+  `## Goodbye line (fixed)`) is appended by `runtimePrompt` from `agent_versions.closing`, never stored,
+  and outranks the script's own line; `saveManualPrompt` also swaps an exact copy of the old line in the
+  script (`scriptWithClosing`). `RetellSyncInput.closing` is required. Every captured yes/no field gets
+  `CALLER_SAID_RULE` (the agent's own offer is not the caller's wish; unmeasured).
   `captured_checks` — each number checked against the caller's own transcript turns and
   `libphonenumber-js` for the workspace country + the agent's locale regions
   (`modules/calls/captured-phones.ts`, `mismatch` / `invalid` / `ok`, with the digits the

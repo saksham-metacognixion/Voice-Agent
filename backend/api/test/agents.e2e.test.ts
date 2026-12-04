@@ -459,6 +459,22 @@ describe('PUT /agents/:id/versions/:v/prompt — the Advanced editor', () => {
     expect(blank.json().closing).toBeNull();
   });
 
+  it('a changed Closing field replaces the script\'s own copy of the old line (4 Dec)', async () => {
+    const agentId = await agentWithPrompt();
+    const prompt = 'You are Sophie, the receptionist for Maple Dental.\n\n## Ending\nSay: "Thanks for calling, goodbye." and end the call.';
+
+    const saved = await req('PUT', `/agents/${agentId}/versions/1/prompt`, { prompt, closing: 'Thanks for calling Maple Dental. Take care!' });
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json().closing).toBe('Thanks for calling Maple Dental. Take care!');
+    expect(saved.json().editable_prompt).toContain('Say: "Thanks for calling Maple Dental. Take care!" and end the call.');
+    expect(saved.json().editable_prompt).not.toContain('Thanks for calling, goodbye.');
+
+    // The same closing again changes nothing in a script that words its own goodbye.
+    const own = 'You are Sophie, the receptionist for Maple Dental.\n\n## Ending\nSay goodbye warmly and end the call.';
+    const kept = await req('PUT', `/agents/${agentId}/versions/${saved.json().version_no}/prompt`, { prompt: own, closing: 'See you soon at Maple Dental.' });
+    expect(kept.json().editable_prompt).toContain('Say goodbye warmly and end the call.');
+  });
+
   it('refuses a blank greeting — it is mandatory (begin_message, lint `no_greeting` is an error)', async () => {
     const agentId = await agentWithPrompt();
     const res = await req('PUT', `/agents/${agentId}/versions/1/prompt`, {

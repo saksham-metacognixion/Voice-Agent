@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { denoisingModeFor, piiConfigFor, type RetellGateway, type TierStack } from '../retell';
-import { AgentRetellService, isPersonNameField, NAME_FIELD_RULE, SAID_FIELD_RULE, PHONE_FIELD_RULE, toRetellAnalysisFields, type RetellSyncInput } from './agent-retell.service';
+import { AgentRetellService, CALLER_SAID_RULE, isPersonNameField, NAME_FIELD_RULE, SAID_FIELD_RULE, PHONE_FIELD_RULE, toRetellAnalysisFields, type RetellSyncInput } from './agent-retell.service';
 
 /*
  * D5 review finding 8: no compiled-in model, voice or plan ceiling. The tier stack is
@@ -51,6 +51,7 @@ function input(over: Partial<RetellSyncInput> = {}): RetellSyncInput {
     promptText:
       'You are Sophie, the receptionist. Greet the caller and take a message for the team.',
     greeting: 'Hello',
+    closing: null,
     brief: { services: [], faqs: [], never_do_presets: [], handoff_rules: [], ai_disclosure: 'if_asked', documents: [] },
     analysisFields: [],
     voiceId: null,
@@ -139,6 +140,19 @@ describe('booking on a version (ADR 0050)', () => {
 });
 
 describe('toRetellAnalysisFields', () => {
+  it('tells a yes/no field to count only what the caller said, never the agent\'s own offer (4 Dec)', () => {
+    const [demo, score, mood] = toRetellAnalysisFields([
+      { name: 'wants_demo', type: 'boolean', description: 'True if the caller expressed interest in a demo.' },
+      { name: 'score', type: 'number', description: 'Lead quality from 1 to 5.' },
+      { name: 'mood', type: 'enum', description: 'How the caller sounded.', enum: ['calm', 'upset'] },
+    ]);
+    expect(demo).toEqual({ type: 'boolean', name: 'wants_demo', description: `True if the caller expressed interest in a demo. ${CALLER_SAID_RULE}` });
+    expect(CALLER_SAID_RULE).toMatch(/only when the caller's own words in this call say so/);
+    expect(CALLER_SAID_RULE).toMatch(/Something only the agent said, offered or promised does not count/);
+    expect(score?.description).toBe('Lead quality from 1 to 5.');
+    expect(mood?.description).toBe('How the caller sounded.');
+  });
+
   it('maps our types onto Retell’s, including enum choices', () => {
     expect(
       toRetellAnalysisFields([
@@ -151,7 +165,7 @@ describe('toRetellAnalysisFields', () => {
       { type: 'string', name: 'reason', description: `Why they rang. ${SAID_FIELD_RULE}` },
       { type: 'enum', name: 'urgency', description: 'How urgent.', choices: ['low', 'high'] },
       { type: 'number', name: 'party_size', description: 'How many.' },
-      { type: 'boolean', name: 'callback', description: 'Wants a call back.' },
+      { type: 'boolean', name: 'callback', description: `Wants a call back. ${CALLER_SAID_RULE}` },
     ]);
   });
 
@@ -195,7 +209,7 @@ describe('toRetellAnalysisFields', () => {
     expect(name?.description).toBe(`The name the caller gave. ${NAME_FIELD_RULE} ${SAID_FIELD_RULE}`);
     expect(name?.description).toMatch(/first name and the last name/);
     expect(business?.description).toBe(`The company they called about. ${SAID_FIELD_RULE}`);
-    expect(flag?.description).toBe('Whether a name was given.');
+    expect(flag?.description).toBe(`Whether a name was given. ${CALLER_SAID_RULE}`);
   });
 
   it('tells the analysis to leave a text field empty rather than work it out (1 Dec: Region "Canada" from a 416 number)', () => {

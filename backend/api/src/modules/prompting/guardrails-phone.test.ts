@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ALREADY_GIVEN_RULE,
   applyGuardrails,
   CLOSING_RULE,
   CONFIRM_RULE,
@@ -246,7 +247,7 @@ describe('the 2 Dec conversation rules', () => {
 
   it('asks a step\'s several questions one per turn, never as a numbered list (2 Dec, lead qualification)', () => {
     expect(ONE_QUESTION_RULE).toMatch(/This holds when one step of your instructions names several questions, such as "ask three to five qualifying questions"/);
-    expect(ONE_QUESTION_RULE).toMatch(/ask them one per turn, in order\. Never read questions out as a numbered list/);
+    expect(ONE_QUESTION_RULE).toMatch(/ask them one per turn, in order, and leave out each one the caller has already answered\. Never read questions out as a numbered list/);
   });
 
   it('is fixed: in a prompt on a stack row that never heard of it, once, ahead of the closing rule', () => {
@@ -259,6 +260,18 @@ describe('the 2 Dec conversation rules', () => {
 
 /* 4 Dec QA, call_9ba400935bbc9c9b0649879f8ca: three cards from one booking call on staging. */
 describe('the 4 Dec rules', () => {
+  it('never asks again for a detail the caller already gave, and sits right after the one-question rule', () => {
+    expect(ALREADY_GIVEN_RULE).toMatch(/^When the caller's first sentence of the call already gives details you would ask for/);
+    expect(ALREADY_GIVEN_RULE).toMatch(/begin your first reply by saying those details back in a few words/);
+    // The say-back is the first reply's alone: said later, it voiced a guess (bench, unclear_answer).
+    expect(ALREADY_GIVEN_RULE).toMatch(/Do this in your first reply only: later in the call, never say back a detail that was not clearly said/);
+    expect(ALREADY_GIVEN_RULE).toMatch(/when the thing you are about to ask for is already there, do not ask it, do not ask the caller to confirm it and do not ask for more detail on it/);
+    // No example sentence: an example in a fixed rule gets said elsewhere (4 Dec).
+    expect(ALREADY_GIVEN_RULE).not.toMatch(/"/);
+    expect(ONE_QUESTION_RULE).toMatch(/ask them one per turn, in order, and leave out each one the caller has already answered\./);
+    expect(FIXED_PLATFORM_GUARDRAILS.indexOf(ALREADY_GIVEN_RULE)).toBe(FIXED_PLATFORM_GUARDRAILS.indexOf(ONE_QUESTION_RULE) + 1);
+  });
+
   it('reads back a whole number given in answer to a read-back, and never gives up on it', () => {
     expect(PHONE_RULE).toMatch(/When the caller answers your read-back with different digits instead of "yes", such as one digit more/);
     expect(PHONE_RULE).toMatch(/that reply is a correction and the number is now exactly the digits they just said: read those back once and ask whether it is right/);

@@ -1,5 +1,6 @@
 import type { Brief, BriefDocument } from '@portal/schemas';
 import { stripBookingBlock } from './booking-rules';
+import { closingBlock, stripClosingBlock } from './closing-line';
 import { stripLanguageBlock } from './dialects';
 import { applyGuardrails } from './guardrails';
 import { redactTransferNumbers, transferRoutes } from './staff-transfer';
@@ -40,7 +41,8 @@ export function documentsBlock(documents: readonly BriefDocument[]): string {
 /**
  * The prompt exactly as the platform runs it: script, documents, the language block
  * (Arabic agents, `dialects.ts`), the booking rules for a version with booking on
- * (`booking-rules.ts`), then the fixed rules. The script never carries a staff
+ * (`booking-rules.ts`), the version's saved goodbye (`closing-line.ts`), then the fixed
+ * rules. The script never carries a staff
  * transfer number to the platform, whatever the stored text says (BUG-005,
  * `staff-transfer.ts`); the documents are the business's own words and are left as
  * written.
@@ -51,11 +53,12 @@ export function runtimePrompt(
   guardrails?: string | readonly string[] | null,
   language?: string | null,
   booking?: string | null,
+  closing?: string | null,
 ): string {
   const script = redactTransferNumbers(promptText, transferRoutes({ handoff_rules: brief.handoff_rules ?? [] }).map((route) => route.number));
-  const blocks = [documentsBlock(brief.documents ?? []), language ?? null, booking ?? null].filter((block): block is string => Boolean(block));
+  const blocks = [documentsBlock(brief.documents ?? []), language ?? null, booking ?? null, closingBlock(closing)].filter((block): block is string => Boolean(block));
   return blocks.length
-    ? applyGuardrails(`${stripBookingBlock(stripLanguageBlock(stripDocuments(script)))}\n\n${blocks.join('\n\n')}`, guardrails)
+    ? applyGuardrails(`${stripClosingBlock(stripBookingBlock(stripLanguageBlock(stripDocuments(script))))}\n\n${blocks.join('\n\n')}`, guardrails)
     : applyGuardrails(script, guardrails);
 }
 

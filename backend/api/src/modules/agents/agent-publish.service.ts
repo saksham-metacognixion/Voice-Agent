@@ -187,6 +187,7 @@ export class AgentPublishService {
         retellKbId: fresh.agent.retellKbId,
         promptText,
         greeting: version.greeting,
+        closing: version.closing,
         brief: briefValue,
         analysisFields: parseAnalysisFields(version.analysisSchemaJson),
         voiceId: fresh.settings.voice_id,

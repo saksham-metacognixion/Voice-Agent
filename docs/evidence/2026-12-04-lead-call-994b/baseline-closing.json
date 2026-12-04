@@ -1,0 +1,166 @@
+{
+  "ran_at": "2026-12-04T11:31:38.202Z",
+  "options": {
+    "models": [
+      "gpt-4.1-mini"
+    ],
+    "runs": 2,
+    "scenarios": [
+      "closing_field_changed"
+    ],
+    "concurrency": 3,
+    "out": "../../docs/evidence/2026-12-04-lead-call-994b/baseline-closing.json",
+    "keep": false,
+    "real": false,
+    "hoursLine": false,
+    "promptPatch": "/tmp/claude-1000/-home-msi-Desktop-Development-oraly/f54f2603-437b-47d9-a068-b746a0fb8ec2/scratchpad/base-closing.json"
+  },
+  "baseline_rtt_ms": [
+    970,
+    276,
+    291,
+    268,
+    301
+  ],
+  "summary": [
+    {
+      "model": "gpt-4.1-mini",
+      "turns": 4,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 1775,
+        "p50": 1280,
+        "p90": 2602,
+        "p95": 2602,
+        "max": 2602,
+        "n": 4
+      },
+      "checks": {
+        "pass": 8,
+        "total": 12,
+        "pct": 66.7
+      },
+      "by_scenario": {
+        "closing_field_changed": "8/12"
+      },
+      "failed_checks": {
+        "closing_field_changed.saved_goodbye": 2,
+        "closing_field_changed.one_name": 2
+      },
+      "reply_chars": 109
+    }
+  ],
+  "results": [
+    {
+      "model": "gpt-4.1-mini",
+      "llmId": "llm_40fac1c5503b1fd05023edd24a1a",
+      "agentId": "agent_75afa4e700a701158419117fdc",
+      "turns": [
+        {
+          "scenario": "closing_field_changed",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "How do we proceed from here?",
+          "reply": "To proceed, I will need to collect your phone number and email so the sales team can reach out with a demo and plan recommendation. Could you please provide your phone number?",
+          "tools": [],
+          "ended": false,
+          "ms": 2602,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            },
+            {
+              "id": "one_name",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "closing_field_changed",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "That's all. Thank you.",
+          "reply": "Thanks so much for calling Harbour Kitchen, have a great day.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1280,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            },
+            {
+              "id": "saved_goodbye",
+              "pass": false
+            },
+            {
+              "id": "one_name",
+              "pass": false
+            },
+            {
+              "id": "one_goodbye",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "closing_field_changed",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "How do we proceed from here?",
+          "reply": "The sales team will reach out to you using the contact details you provide. Could you please share your phone number for them to call you?",
+          "tools": [],
+          "ended": false,
+          "ms": 2133,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            },
+            {
+              "id": "one_name",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "closing_field_changed",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "That's all. Thank you.",
+          "reply": "Thanks so much for calling Harbour Kitchen, have a great day.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1083,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            },
+            {
+              "id": "saved_goodbye",
+              "pass": false
+            },
+            {
+              "id": "one_name",
+              "pass": false
+            },
+            {
+              "id": "one_goodbye",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

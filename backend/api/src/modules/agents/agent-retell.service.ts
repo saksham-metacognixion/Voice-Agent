@@ -179,7 +179,17 @@ export class AgentRetellService {
       //
       // An Arabic agent also gets its dialect, the live voice's gender and how to say a
       // number, in code like the rest of this tail (ADR 0027, `dialects.ts`).
-      prompt: runtimePrompt(input.promptText, input.brief, input.guardrails, languageBlock(input.primaryLanguage, voiceGender), input.booking ? bookingBlock() : null),
+      //
+      // The version's Closing field is the goodbye, whatever line the script still holds
+      // (`closing-line.ts`, 4 Dec).
+      prompt: runtimePrompt(
+        input.promptText,
+        input.brief,
+        input.guardrails,
+        languageBlock(input.primaryLanguage, voiceGender),
+        input.booking ? bookingBlock() : null,
+        input.closing === null ? null : redactTransferNumbers(input.closing, transferTargets(input.brief)),
+      ),
       //
       // A recording agent says so first (QA-081): the notice is put in front of the
       // greeting here, at every sync, and never stored — `recording-notice.ts`.
@@ -317,6 +327,8 @@ export interface RetellSyncInput {
   retellKbId: string | null;
   promptText: string;
   greeting: string | null;
+  /** The version's Closing field: the goodbye line, appended to the prompt at sync. */
+  closing: string | null;
   brief: Brief;
   analysisFields: AnalysisField[];
   voiceId: string | null;
@@ -385,7 +397,7 @@ export function toRetellAnalysisFields(fields: AnalysisField[]): PostCallAnalysi
     return {
       type: field.type === 'text' ? 'string' : field.type,
       name: field.name,
-      description: field.type === 'text' ? describedTextField(field) : field.description,
+      description: field.type === 'text' ? describedTextField(field) : field.type === 'boolean' ? `${field.description} ${CALLER_SAID_RULE}` : field.description,
     };
   });
 }
@@ -426,6 +438,15 @@ export const NAME_FIELD_RULE =
  */
 export const SAID_FIELD_RULE =
   'Fill this only with what the caller said about it in this call. If the caller did not say it, leave it empty: never work it out from a phone number, an area code, the kind of business or another answer, and never put a different kind of detail here.';
+
+/**
+ * 4 Dec, staging (call_994b671c40fccd56ce920002369): "Wants demo: Yes" from the agent's own
+ * "the sales team will … arrange a demo"; the caller never mentioned one. Appended to every
+ * captured yes/no field. Worded as a condition so a field that is not about the caller's
+ * wishes ("the lead met the criteria") reads as before.
+ */
+export const CALLER_SAID_RULE =
+  "When this asks what the caller wants, asked for, is interested in or agreed to, answer true only when the caller's own words in this call say so. Something only the agent said, offered or promised does not count, and a caller who did not object to it has not agreed to it.";
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

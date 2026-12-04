@@ -38,6 +38,7 @@ import { cursorArgs, toPage } from '../../common/pagination';
 import type { WorkspaceContext } from '../auth';
 import { PlatformConfigService } from '../config';
 import { EventsService } from '../events';
+import { scriptWithClosing } from '../prompting/closing-line';
 import { applyGuardrails, stripGuardrails } from '../prompting/guardrails';
 import { lintPrompt } from '../prompting/lint';
 import { agentNumberTransferTargets } from '../prompting/staff-transfer';
@@ -579,7 +580,12 @@ export class AgentsService {
 
       const briefValue = parseBrief(base.briefJson);
       const settings = settingsOf(base, agent);
-      const promptText = applyGuardrails(update.prompt, stack.guardrails);
+      // Omitted keeps the base version's closing; null or blank clears it (QA-023). The
+      // greeting has no such case: it is mandatory, and `promptUpdate` refuses a blank one.
+      const closing = update.closing === undefined ? base.closing : update.closing || null;
+      // A changed Closing field also replaces the script's own copy of the old line, so the
+      // editor and the call agree (4 Dec, `closing-line.ts`).
+      const promptText = applyGuardrails(scriptWithClosing(update.prompt, base.closing, closing), stack.guardrails);
       const greeting = update.greeting ?? base.greeting;
 
       const lint = lintPrompt(
@@ -599,9 +605,7 @@ export class AgentsService {
         brief: briefValue,
         promptText,
         greeting,
-        // Omitted keeps the base version's closing; null or blank clears it (QA-023). The
-        // greeting has no such case: it is mandatory, and `promptUpdate` refuses a blank one.
-        closing: update.closing === undefined ? base.closing : update.closing || null,
+        closing,
         analysisFields: parseAnalysisFields(base.analysisSchemaJson),
         settings,
         briefCard: base.briefCardJson,

@@ -65,6 +65,7 @@ export class AgentDraftSyncService {
       retellKbId: snapshot.agent.retellKbId,
       promptText: snapshot.version.promptText,
       greeting: snapshot.version.greeting,
+      closing: snapshot.version.closing,
       brief: parseBrief(snapshot.version.briefJson),
       analysisFields: parseAnalysisFields(snapshot.version.analysisSchemaJson),
       voiceId: settings.voice_id,

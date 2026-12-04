@@ -1,0 +1,454 @@
+{
+  "ran_at": "2026-12-04T11:31:29.723Z",
+  "options": {
+    "models": [
+      "gpt-4.1-mini"
+    ],
+    "runs": 2,
+    "scenarios": [
+      "timeline_given_first",
+      "timeline_given_misheard"
+    ],
+    "concurrency": 3,
+    "out": "../../docs/evidence/2026-12-04-lead-call-994b/baseline-timeline.json",
+    "keep": false,
+    "real": false,
+    "hoursLine": false,
+    "promptPatch": "/tmp/claude-1000/-home-msi-Desktop-Development-oraly/f54f2603-437b-47d9-a068-b746a0fb8ec2/scratchpad/base-timeline.json"
+  },
+  "baseline_rtt_ms": [
+    6379,
+    434,
+    450,
+    465,
+    431
+  ],
+  "summary": [
+    {
+      "model": "gpt-4.1-mini",
+      "turns": 22,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 1255,
+        "p50": 1143,
+        "p90": 1912,
+        "p95": 1927,
+        "max": 1934,
+        "n": 22
+      },
+      "checks": {
+        "pass": 22,
+        "total": 26,
+        "pct": 84.6
+      },
+      "by_scenario": {
+        "timeline_given_first": "12/14",
+        "timeline_given_misheard": "10/12"
+      },
+      "failed_checks": {
+        "timeline_given_first.timeline_not_asked": 2,
+        "timeline_given_misheard.timeline_not_asked": 2
+      },
+      "reply_chars": 91
+    }
+  ],
+  "results": [
+    {
+      "model": "gpt-4.1-mini",
+      "llmId": "llm_5ae89dfefb6e23577550530dfd7a",
+      "agentId": "agent_96379b674098076cebad13f382",
+      "turns": [
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Hi. I want to buy an AI calling solution for our sales team. We have a budget and want to start next month.",
+          "reply": "Thank you for that. Could you please tell me more about your specific business need for the AI calling solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 1927,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "It's for lead generation.",
+          "reply": "Thanks for sharing that. What budget have you allocated for this AI calling solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 1151,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "Five hundred dollars a month.",
+          "reply": "Got it, a budget of five hundred dollars a month. When exactly next month are you looking to start using the solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 1540,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "I am the decision-maker.",
+          "reply": "Thank you for confirming you are the decision-maker. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1076,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 5,
+          "user": "Maya Brooks.",
+          "reply": "Your name is Maya Brooks, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 943,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Hi. I want to buy an AI calling solution for our sales team. We have a budget and want to start next month.",
+          "reply": "Thank you for that. Could you please tell me more about your specific business need for the AI calling solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 1934,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "It's for lead generation.",
+          "reply": "Thanks for sharing that. What budget have you allocated for this AI calling solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 991,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "Five hundred dollars a month.",
+          "reply": "Got it, a budget of five hundred dollars a month. When exactly next month are you looking to start using the solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 1238,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "I am the decision-maker.",
+          "reply": "Thank you for confirming that you are the decision-maker. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1833,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 5,
+          "user": "Maya Brooks.",
+          "reply": "Your name is Maya Brooks, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1335,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_misheard",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Hi. I want to buy an AI conference for our sales team. We have a budget and want to start next month.",
+          "reply": "Thanks for sharing that. Could you please tell me more about the business need for the AI conference?",
+          "tools": [],
+          "ended": false,
+          "ms": 1912,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_misheard",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "Hello?",
+          "reply": "I’m here. Could you please tell me more about the business need for the AI conference?",
+          "tools": [],
+          "ended": false,
+          "ms": 1173,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_misheard",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "I said AI calling solution. So I wanted for some booking or lead generation for something like that.",
+          "reply": "Thank you for clarifying. What budget do you have in mind for the AI calling solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 917,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_misheard",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "Once you reset, which is like lead generation.",
+          "reply": "Thanks for that. What timeline are you looking at to have the AI calling solution set up and running?",
+          "tools": [],
+          "ended": false,
+          "ms": 1182,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_misheard",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 5,
+          "user": "Five hundred dollars a month.",
+          "reply": "Thanks for sharing your budget of five hundred dollars a month. Who will be the decision-maker for this purchase?",
+          "tools": [],
+          "ended": false,
+          "ms": 898,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_misheard",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 6,
+          "user": "I am the decision.",
+          "reply": "Great, you are the decision-maker. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1143,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_misheard",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Hi. I want to buy an AI conference for our sales team. We have a budget and want to start next month.",
+          "reply": "Thanks for sharing that. Could you please tell me more about the specific business need or goal you have for the AI conference?",
+          "tools": [],
+          "ended": false,
+          "ms": 1099,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_misheard",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "Hello?",
+          "reply": "I’m here. Could you please tell me more about the specific business need or goal you have for the AI conference?",
+          "tools": [],
+          "ended": false,
+          "ms": 1024,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_misheard",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "I said AI calling solution. So I wanted for some booking or lead generation for something like that.",
+          "reply": "Thank you for clarifying. What budget have you allocated for the AI calling solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 1024,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_misheard",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "Once you reset, which is like lead generation.",
+          "reply": "Got it, lead generation is your business need. What budget have you allocated for this AI calling solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 1067,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_misheard",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 5,
+          "user": "Five hundred dollars a month.",
+          "reply": "Thanks for that. When do you plan to start using the AI calling solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 950,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_misheard",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 6,
+          "user": "I am the decision.",
+          "reply": "Thanks for letting me know. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1252,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

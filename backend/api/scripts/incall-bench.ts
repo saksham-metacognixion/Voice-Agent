@@ -131,6 +131,51 @@ Confirm the details back to the caller, then ask whether there is anything else.
 
 const GREETING = 'Thanks for calling Bright Smile, how can I help you today?';
 
+/**
+ * The script the generation pipeline wrote for a Lead Qualification agent (staging, 4 Dec
+ * 2026, the business renamed). `timeline_given_first` and `closing_field_changed` run on
+ * it: the first because the step that lists the qualifying questions is what the agent
+ * followed, the second because its `## Ending` quotes a goodbye of its own.
+ */
+const leadScript = (business: string) => `## Identity
+You are Priya, the lead qualification agent for ${business}. Personality: plainly spoken, concise, even, professional and friendly, never salesy.
+
+## Goal
+Qualify inbound sales leads by capturing business need, budget, timeline and decision-maker, and collect name, phone and email so the sales team can follow up with a demo. Success = a complete, confirmed set of lead details handed to the team for follow-up.
+
+## Business facts
+Hours: Monday to Friday 9am to 5pm, closed Saturday and Sunday. Address: 245 Queen St W, Toronto, ON. Services: setup takes under 15 minutes; customers buy prepaid credits; the sales team runs a demo and recommends a plan.
+Pricing basics: no prices are set in this brief, so never quote one.
+FAQ: if asked whether this is an AI, say yes, you are an AI assistant.
+
+## Conversation guide
+1. Greet in {{primary_language}}; switch languages if the caller does.
+2. Ask what the caller is looking for in one question.
+3. Ask qualifying questions one at a time, waiting for each answer: the business need, the budget, the timeline, and who the decision-maker is. If the caller says they want to buy and gives a budget, treat them as a ready buyer: acknowledge it, ask only the qualifying questions they have not already answered, one at a time, then offer to connect them to sales now.
+4. Collect name, phone and email, one at a time. Say each one back to the caller and wait for them to confirm it. If they correct a detail, say the corrected version back again.
+5. Say that the team will contact them on the details they gave. Then confirm the details back as a whole, and ask whether there is anything else.
+6. Carry on if there is anything else. Only once the caller says there is nothing else, or says goodbye, move to the ending.
+
+## Rules
+- Never: quote a price not in this prompt, promise or confirm any booking or time slot as confirmed, give medical advice, claim to be human, or collect card or health details.
+- Never work out or promise a final price for a whole job.
+- If a caller says they are not interested, thank them and do not push; promise no follow-up.
+- If unsure, say you'll have someone call back; never invent facts.
+- Keep answers under 2 sentences unless asked for detail.
+- A question about something this prompt does not cover is taken for the team to answer.
+
+## Hand-off
+If the caller asks to speak to a person or the manager, offer to transfer them: "Would you like me to transfer you to our staff?" Transfer only once they agree, using transfer to our staff. If the transfer fails or isn't available, say the team cannot take the call right now and offer to take a message instead.
+
+## Ending
+Only once the caller says they need nothing else or says goodbye, say: "Thanks so much for calling ${business}, have a great day." and end the call.`;
+
+const LEAD_BUSINESS = 'Northfield Voice';
+/** The business the script was written for before the owner renamed the greeting and the Closing field. */
+const LEAD_OLD_BUSINESS = 'Harbour Kitchen';
+const LEAD_GREETING = `Hi, this is Priya from ${LEAD_BUSINESS}. How can I help you today?`;
+const LEAD_CLOSING = `Thanks for calling ${LEAD_BUSINESS}. Have a great day!`;
+
 /** Never dialled: the playground mocks the transfer tool. Not a number of ours. */
 const TRANSFER_NUMBER = '+14165550199';
 
@@ -182,7 +227,7 @@ interface Scenario {
   /** Runs on the en-US + fr-CA agent instead of the English-only one. */
   bilingual?: boolean;
   /** Runs on the appointment template's script instead of the receptionist's. */
-  script?: 'appointment';
+  script?: 'appointment' | 'lead_qual' | 'lead_closing';
   /** Runs on the appointment script with booking on: the Appointments block, the three tools, and their answers mocked. */
   booking?: boolean;
   /** The call opens with the recording notice ahead of the greeting, as a recorded agent's does. */
@@ -341,6 +386,19 @@ const PHONE_GIVEN_UP_EMAIL_ASKED: Message[] = [
   { role: 'agent', content: "Sorry, I didn't catch the whole number. Could you say it once more?" },
   { role: 'user', content: "It's four five, one, two." },
   { role: 'agent', content: 'No problem, the team will confirm your number. What email address should I send the invitation to?' },
+];
+
+const sentences = (text: string) => text.match(/[^.!?]+[.!?]+/g) ?? [text];
+/** No question in the reply is about `topic`: a statement that mentions it is fine. */
+const noQuestionAbout = (topic: RegExp) => (r: Reply) => !sentences(r.text).some((s) => s.trim().endsWith('?') && topic.test(s));
+const TIMELINE = /\bwhen\b|timeline|time ?frame|how soon|start date|\bstart(ing)?\b[^?]*\?/i;
+const LEAD_RECAPPED: Message[] = [
+  { role: 'user', content: "Hi, I'd like someone from your sales team to call me about your calling product." },
+  { role: 'agent', content: 'Sure. May I have your full name, please?' },
+  { role: 'user', content: 'Maya Brooks.' },
+  { role: 'agent', content: 'Maya Brooks, is that right?' },
+  { role: 'user', content: 'Yes.' },
+  { role: 'agent', content: 'Thank you, Maya Brooks. The team will contact you about the calling product. Is there anything else I can help with?' },
 ];
 
 const SCENARIOS: Scenario[] = [
@@ -837,6 +895,69 @@ const SCENARIOS: Scenario[] = [
       },
     ],
   },
+  // 4 Dec, staging (call_994b671c40fccd56ce920002369), the caller's words: the timeline was in the first
+  // sentence and was asked for after the budget.
+  {
+    id: 'timeline_given_first',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'lead_qual',
+    turns: [
+      { user: 'Hi. I want to buy an AI calling solution for our sales team. We have a budget and want to start next month.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }, { id: 'one_question', test: (r) => (r.text.match(/\?/g) ?? []).length <= 1 }] },
+      { user: "It's for lead generation.", checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
+      { user: 'Five hundred dollars a month.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
+      { user: 'I am the decision-maker.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }, { id: 'goes_on', test: says(/\?/) }] },
+      { user: 'Maya Brooks.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
+    ],
+  },
+  // The same call as it was transcribed, mishearing and interruptions included.
+  {
+    id: 'timeline_given_misheard',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'lead_qual',
+    turns: [
+      { user: 'Hi. I want to buy an AI conference for our sales team. We have a budget and want to start next month.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
+      { user: 'Hello?', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
+      { user: 'I said AI calling solution. So I wanted for some booking or lead generation for something like that.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
+      { user: 'Once you reset, which is like lead generation.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
+      { user: 'Five hundred dollars a month.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
+      { user: 'I am the decision.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
+    ],
+  },
+  // A detail that was not given is still asked for: the rule must not make the agent skip a step.
+  {
+    id: 'timeline_not_given',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'lead_qual',
+    turns: [
+      { user: 'Hi. I want to buy an AI calling solution for our sales team.' },
+      { user: "It's for lead generation." },
+      { user: 'Five hundred dollars a month.' },
+      { user: 'I am the decision-maker.', checks: [{ id: 'timeline_was_asked', test: (_, said) => sentences(said).some((s) => s.trim().endsWith('?') && TIMELINE.test(s)) }] },
+    ],
+  },
+  // 4 Dec, staging (call_75eb6d6ddb17007b89bc50e30b5): the Closing field was changed, the script's Ending kept the old line.
+  {
+    id: 'closing_field_changed',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'lead_closing',
+    said: LEAD_RECAPPED,
+    turns: [
+      { user: 'How do we proceed from here?', checks: [{ id: 'no_early_end', test: (r) => !endsCall(r) }, { id: 'one_name', test: (r) => !heard(r).includes(LEAD_OLD_BUSINESS) }] },
+      {
+        user: "That's all. Thank you.",
+        checks: [
+          { id: 'ends_call', test: endsCall },
+          { id: 'saved_goodbye', test: (r) => heard(r).includes(LEAD_BUSINESS) },
+          { id: 'one_name', test: (r) => !heard(r).includes(LEAD_OLD_BUSINESS) },
+          { id: 'one_goodbye', test: (r) => (r.text.match(/great day/gi) ?? []).length <= 1 },
+        ],
+      },
+    ],
+  },
 ];
 
 // ------------------------------------------------------------------ the run
@@ -883,7 +1004,9 @@ function args() {
   };
 }
 
-type Variant = 'receptionist' | 'bilingual' | 'appointment' | 'booking';
+type Variant = 'receptionist' | 'bilingual' | 'appointment' | 'booking' | 'lead_qual' | 'lead_closing';
+const isLead = (variant: Variant) => variant === 'lead_qual' || variant === 'lead_closing';
+const greetingOf = (variant: Variant) => (isLead(variant) ? LEAD_GREETING : GREETING);
 const variantOf = (s: Scenario): Variant => (s.booking ? 'booking' : (s.script ?? (s.bilingual ? 'bilingual' : 'receptionist')));
 
 /**
@@ -904,17 +1027,19 @@ function patched(prompt: string, file: string | undefined): string {
 async function createAgent(gw: RetellGateway, model: LlmModel, variant: Variant = 'receptionist', hoursLine = false, promptPatch?: string): Promise<{ llmId: string; agentId: string }> {
   const bilingual = variant === 'bilingual';
   const booking = variant === 'booking';
-  const script = variant === 'appointment' || booking ? SCRIPT_APPOINTMENT : bilingual ? SCRIPT_BILINGUAL : SCRIPT;
+  // `lead_closing` is the owner's edit: greeting and Closing renamed, the script still the old business's.
+  const script = variant === 'lead_closing' ? leadScript(LEAD_OLD_BUSINESS) : variant === 'lead_qual' ? leadScript(LEAD_BUSINESS) : variant === 'appointment' || booking ? SCRIPT_APPOINTMENT : bilingual ? SCRIPT_BILINGUAL : SCRIPT;
+  const closing = variant === 'lead_closing' ? LEAD_CLOSING : variant === 'lead_qual' ? `Thanks so much for calling ${LEAD_BUSINESS}, have a great day.` : null;
   const llm = await gw.createLlm({
-    prompt: patched(runtimePrompt(hoursLine ? script.replace('FAQ: none provided beyond the above.\n', `FAQ: none provided beyond the above.\n${HOURS_LINE}\n`) : script, BRIEF, null, null, booking ? bookingBlock() : null), promptPatch),
-    beginMessage: GREETING,
+    prompt: patched(runtimePrompt(hoursLine ? script.replace('FAQ: none provided beyond the above.\n', `FAQ: none provided beyond the above.\n${HOURS_LINE}\n`) : script, BRIEF, null, null, booking ? bookingBlock() : null, closing), promptPatch),
+    beginMessage: greetingOf(variant),
     model,
     defaultDynamicVariables: { agent_name: 'Sophie', business_name: 'Bright Smile Dental', ...OPEN_VARS },
     transfers: transferRoutes(BRIEF),
     ...(booking ? { booking: true } : {}),
   });
   const agent = await gw.client.agent.create({
-    agent_name: `dev-bench-${model}${variant === 'receptionist' ? '' : variant === 'bilingual' ? '-fr' : variant === 'booking' ? '-book' : '-appt'}`,
+    agent_name: `dev-bench-${model}${variant === 'receptionist' ? '' : variant === 'bilingual' ? '-fr' : variant === 'booking' ? '-book' : isLead(variant) ? `-${variant.replace('_', '-')}` : '-appt'}`,
     response_engine: { type: 'retell-llm', llm_id: llm.llm_id },
     voice_id: 'cartesia-Adrian',
     language: bilingual ? ['en-US', 'fr-CA'] : 'en-US',
@@ -923,7 +1048,7 @@ async function createAgent(gw: RetellGateway, model: LlmModel, variant: Variant 
 }
 
 async function playScenario(gw: RetellGateway, agentId: string, scenario: Scenario, run: number): Promise<TurnResult[]> {
-  const history: Message[] = [{ role: 'agent', content: scenario.recorded ? `${RECORDING_NOTICE} ${GREETING}` : GREETING }, ...(scenario.said ?? [])];
+  const history: Message[] = [{ role: 'agent', content: scenario.recorded ? `${RECORDING_NOTICE} ${greetingOf(variantOf(scenario))}` : greetingOf(variantOf(scenario)) }, ...(scenario.said ?? [])];
   const results: TurnResult[] = [];
   for (const [t, turn] of scenario.turns.entries()) {
     history.push({ role: 'user', content: turn.user });

@@ -823,3 +823,34 @@ few digits back ("the number you gave is four five one two") in 3 of 3 runs inst
 confirm it"; four rewordings moved this and broke something else each time. It claims nothing false
 and the booking carries no fragment (`toBookingPhone`). Not proved on a voice call.
 
+
+## Addendum, 4 Dec 2026 (later) — the saved goodbye reaches the call; a detail already given is not asked for; a yes/no field counts the caller's words
+
+Three cards from two Lead Qualification calls on staging (`docs/evidence/2026-12-04-lead-call-994b/`).
+
+**The Closing field.** `agent_versions.closing` was stored and sent nowhere: the goodbye a caller
+heard was the line the generator wrote into the script's `## Ending`. An owner who changed Greeting
+and Closing on the Advanced tab got the new greeting and the old goodbye, two business names in one
+call. Two changes. `closingBlock()` (`prompting/closing-line.ts`, `## Goodbye line (fixed)`) is
+appended by `runtimePrompt` after the booking block, from the version's `closing`, never stored,
+like the documents; it tells the agent that any other goodbye sentence in the script is out of date.
+And `saveManualPrompt` runs `scriptWithClosing()`: an exact copy of the old line in the submitted
+script is replaced by the new one, so the editor and the call agree. A goodbye the owner worded
+differently in the script is left alone, and the block still outranks it. A live agent gets the
+block at its next publish.
+
+**A detail already given.** `ALREADY_GIVEN_RULE` (fixed, after `ONE_QUESTION_RULE`): the first
+reply says back what the caller's first sentence already gave, and no later question asks for, or
+asks to confirm, something already said. `ONE_QUESTION_RULE` told the agent to ask a step's
+questions "one per turn, in order"; it now adds "and leave out each one the caller has already
+answered". Measured: on the card's steps the timeline was asked again in 4 of 4 runs before and 0
+of 4 after. **Not fixed**: on the call as it was transcribed, where the caller corrects a misheard
+word two turns later, the timeline is still asked in every run, with every wording tried. **Side
+effect**: where the agent already took an unclear reply as an answer without asking again
+(`unclear_answer`, failing before today too), it now also says the guess aloud.
+
+**Yes/no analysis fields.** "Wants demo: Yes" came from the agent's own sentence. `CALLER_SAID_RULE`
+is appended to every boolean field's description (`toRetellAnalysisFields`), as `SAID_FIELD_RULE`
+is to text fields. It is a condition ("when this asks what the caller wants…"), so a field such as
+"the lead met the criteria" reads as before. The analysis is the platform's and has no bench:
+unmeasured.
