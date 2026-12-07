@@ -174,17 +174,17 @@ const CALLER_COPY = {
   en: {
     locale: 'en-CA',
     subject: (b: string) => `Your appointment with ${b} is not confirmed yet`,
-    body: (n: string, b: string, w: string) => [`Hello ${n},`, '', `You asked for an appointment with ${b} on ${w}. It is not confirmed yet.`, `${b} will contact you to confirm a time.`, '', 'You do not need to reply to this email.'],
+    body: (n: string, b: string, w: string) => [n ? `Hello ${n},` : 'Hello,', '', `You asked for an appointment with ${b} on ${w}. It is not confirmed yet.`, `${b} will contact you to confirm a time.`, '', 'You do not need to reply to this email.'],
   },
   fr: {
     locale: 'fr-CA',
     subject: (b: string) => `Votre rendez-vous avec ${b} n’est pas encore confirmé`,
-    body: (n: string, b: string, w: string) => [`Bonjour ${n},`, '', `Vous avez demandé un rendez-vous avec ${b} le ${w}. Il n’est pas encore confirmé.`, `${b} communiquera avec vous pour confirmer une plage.`, '', 'Vous n’avez pas à répondre à ce courriel.'],
+    body: (n: string, b: string, w: string) => [n ? `Bonjour ${n},` : 'Bonjour,', '', `Vous avez demandé un rendez-vous avec ${b} le ${w}. Il n’est pas encore confirmé.`, `${b} communiquera avec vous pour confirmer une plage.`, '', 'Vous n’avez pas à répondre à ce courriel.'],
   },
   ar: {
     locale: 'ar-u-nu-latn',
     subject: (b: string) => `موعدك مع ${b} لم يُؤكَّد بعد`,
-    body: (n: string, b: string, w: string) => [`مرحبًا ${n}،`, '', `طلبت موعدًا مع ${b} في ${w}. لم يُؤكَّد الموعد بعد.`, `سيتواصل معك ${b} لتأكيد الوقت.`, '', 'لا حاجة للرد على هذه الرسالة.'],
+    body: (n: string, b: string, w: string) => [n ? `مرحبًا ${n}،` : 'مرحبًا،', '', `طلبت موعدًا مع ${b} في ${w}. لم يُؤكَّد الموعد بعد.`, `سيتواصل معك ${b} لتأكيد الوقت.`, '', 'لا حاجة للرد على هذه الرسالة.'],
   },
 } as const;
 

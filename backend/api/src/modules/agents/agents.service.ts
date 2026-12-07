@@ -38,7 +38,7 @@ import { cursorArgs, toPage } from '../../common/pagination';
 import type { WorkspaceContext } from '../auth';
 import { PlatformConfigService } from '../config';
 import { EventsService } from '../events';
-import { scriptWithClosing } from '../prompting/closing-line';
+import { endingWithClosing, scriptWithClosing } from '../prompting/closing-line';
 import { applyGuardrails, stripGuardrails } from '../prompting/guardrails';
 import { lintPrompt } from '../prompting/lint';
 import { agentNumberTransferTargets } from '../prompting/staff-transfer';
@@ -583,9 +583,9 @@ export class AgentsService {
       // Omitted keeps the base version's closing; null or blank clears it (QA-023). The
       // greeting has no such case: it is mandatory, and `promptUpdate` refuses a blank one.
       const closing = update.closing === undefined ? base.closing : update.closing || null;
-      // A changed Closing field also replaces the script's own copy of the old line, so the
-      // editor and the call agree (4 Dec, `closing-line.ts`).
-      const promptText = applyGuardrails(scriptWithClosing(update.prompt, base.closing, closing), stack.guardrails);
+      // The Closing field is the goodbye: the script's own copy of the old line and the line
+      // its Ending section quotes are replaced, so the editor and the call agree (4 Dec, 7 Dec, `closing-line.ts`).
+      const promptText = applyGuardrails(endingWithClosing(scriptWithClosing(update.prompt, base.closing, closing), closing), stack.guardrails);
       const greeting = update.greeting ?? base.greeting;
 
       const lint = lintPrompt(

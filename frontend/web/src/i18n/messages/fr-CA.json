@@ -2176,7 +2176,8 @@
             "not_set_up": "Les rendez-vous n’étaient pas configurés au moment de l’appel.",
             "not_confirmed": "Le calendrier ne l’a pas confirmé."
           },
-          "pendingNote": "Nous n’avons pas pu vérifier si ce rendez-vous a atteint votre calendrier. Vérifiez cette plage dans votre calendrier."
+          "pendingNote": "Nous n’avons pas pu vérifier si ce rendez-vous a atteint votre calendrier. Vérifiez cette plage dans votre calendrier.",
+          "noName": "Aucun nom donné"
         },
         "callback": {
           "title": "Rappeler",

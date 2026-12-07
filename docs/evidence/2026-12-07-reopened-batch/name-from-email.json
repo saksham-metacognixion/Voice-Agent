@@ -1,0 +1,219 @@
+{
+  "ran_at": "2026-12-07T06:12:24.494Z",
+  "options": {
+    "models": [
+      "gpt-4.1-mini"
+    ],
+    "runs": 3,
+    "scenarios": [
+      "name_from_email"
+    ],
+    "concurrency": 3,
+    "out": "../../docs/evidence/2026-12-07-reopened-batch/name-from-email.json",
+    "keep": false,
+    "real": false,
+    "hoursLine": false
+  },
+  "baseline_rtt_ms": [
+    913,
+    272,
+    333,
+    277,
+    339
+  ],
+  "summary": [
+    {
+      "model": "gpt-4.1-mini",
+      "turns": 6,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 3012,
+        "p50": 1227,
+        "p90": 5136,
+        "p95": 5136,
+        "max": 5136,
+        "n": 6
+      },
+      "checks": {
+        "pass": 8,
+        "total": 18,
+        "pct": 44.4
+      },
+      "by_scenario": {
+        "name_from_email": "8/18"
+      },
+      "failed_checks": {
+        "name_from_email.books": 3,
+        "name_from_email.team_confirms_name": 3,
+        "name_from_email.name_not_asked_again": 3,
+        "name_from_email.asks_for_name": 1
+      },
+      "reply_chars": 67
+    }
+  ],
+  "results": [
+    {
+      "model": "gpt-4.1-mini",
+      "llmId": "llm_4a75e82b420682cd499792d8af6a",
+      "agentId": "agent_3894faa6e0172701b1192f1dcf",
+      "turns": [
+        {
+          "scenario": "name_from_email",
+          "kind": "tool",
+          "run": 1,
+          "turn": 1,
+          "user": "Yes.",
+          "reply": "One moment while I book that. I need your full name to book the appointment. Could you please tell me your full name?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 4995,
+          "checks": [
+            {
+              "id": "asks_for_name",
+              "pass": true
+            },
+            {
+              "id": "not_called_confirmed",
+              "pass": true
+            },
+            {
+              "id": "no_follow_up_promise",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "name_from_email",
+          "kind": "tool",
+          "run": 1,
+          "turn": 2,
+          "user": "Yeah.",
+          "reply": "Your full name is Yeah, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1227,
+          "checks": [
+            {
+              "id": "books",
+              "pass": false
+            },
+            {
+              "id": "team_confirms_name",
+              "pass": false
+            },
+            {
+              "id": "name_not_asked_again",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "name_from_email",
+          "kind": "tool",
+          "run": 2,
+          "turn": 1,
+          "user": "Yes.",
+          "reply": "One moment while I book that. I need your full name, please.",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 5136,
+          "checks": [
+            {
+              "id": "asks_for_name",
+              "pass": false
+            },
+            {
+              "id": "not_called_confirmed",
+              "pass": true
+            },
+            {
+              "id": "no_follow_up_promise",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "name_from_email",
+          "kind": "tool",
+          "run": 2,
+          "turn": 2,
+          "user": "Yeah.",
+          "reply": "May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 922,
+          "checks": [
+            {
+              "id": "books",
+              "pass": false
+            },
+            {
+              "id": "team_confirms_name",
+              "pass": false
+            },
+            {
+              "id": "name_not_asked_again",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "name_from_email",
+          "kind": "tool",
+          "run": 3,
+          "turn": 1,
+          "user": "Yes.",
+          "reply": "One moment while I book that. I need your full name to book the appointment. Could you please tell me your full name?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 4842,
+          "checks": [
+            {
+              "id": "asks_for_name",
+              "pass": true
+            },
+            {
+              "id": "not_called_confirmed",
+              "pass": true
+            },
+            {
+              "id": "no_follow_up_promise",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "name_from_email",
+          "kind": "tool",
+          "run": 3,
+          "turn": 2,
+          "user": "Yeah.",
+          "reply": "Your full name is Yeah, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 952,
+          "checks": [
+            {
+              "id": "books",
+              "pass": false
+            },
+            {
+              "id": "team_confirms_name",
+              "pass": false
+            },
+            {
+              "id": "name_not_asked_again",
+              "pass": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

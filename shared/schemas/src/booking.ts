@@ -193,10 +193,11 @@ export const bookingFailureReason = z.enum([
 ]);
 export type BookingFailureReason = z.infer<typeof bookingFailureReason>;
 
-/** What a booking needs from the caller. Only the name is required: no email means no invite. */
+/** What a booking needs from the caller: a time. No email means no invite. */
 export const bookingDetails = z.object({
   start: isoDateTime,
-  name: z.string().trim().min(1).max(120),
+  /** Empty when the caller gave no name on the call (7 Dec): the business confirms it. */
+  name: z.string().trim().max(120),
   phone: z.string().trim().min(1).max(32).optional(),
   email: z.string().trim().toLowerCase().email().max(254).optional(),
   notes: z.string().trim().min(1).max(500).optional(),
@@ -383,7 +384,8 @@ const spokenPhone = (value: unknown) => (typeof value === 'string' && /^[+\d\s()
 export const bookAppointmentArgs = z.object({
   date: toolDate,
   time: toolTime,
-  name: z.string().trim().min(1).max(120),
+  /** Empty only after the caller was asked and gave none. */
+  name: z.string().trim().max(120),
   email: z.preprocess(closedUp, z.string().trim().toLowerCase().email().max(254).optional()),
   phone: z.preprocess(spokenPhone, z.string().trim().max(32).optional()),
   notes: z.preprocess(blankAsAbsent, z.string().trim().max(500).optional()),
@@ -413,7 +415,13 @@ export const checkAvailabilityAnswer = z.object({
 export type CheckAvailabilityAnswer = z.infer<typeof checkAvailabilityAnswer>;
 
 export const bookAppointmentAnswer = z.object({
-  status: z.enum(['confirmed', 'not_confirmed']),
+  /**
+   * `confirm_first` = nothing was booked: the caller has not said yes to the email address as
+   * the agent said it back. `name_first` = nothing was booked: the caller has not said the name.
+   */
+  status: z.enum(['confirmed', 'not_confirmed', 'confirm_first', 'name_first']),
+  /** With `confirm_first`: the address as it is said back, one character at a time. */
+  spoken_email: z.string().optional(),
   date: z.string().optional(),
   time: z.string().optional(),
   /** The booked date and time as they are said aloud in the call's language. */

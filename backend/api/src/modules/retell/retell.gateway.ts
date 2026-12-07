@@ -768,7 +768,11 @@ export function bookingTools(urlOf: (tool: BookingToolName) => string): Retell.L
         properties: {
           date: { type: 'string', description: 'The date of the appointment, as YYYY-MM-DD.' },
           time: { type: 'string', description: 'The start time exactly as check_availability returned it: HH:MM, 24-hour.' },
-          name: { type: 'string', description: "The caller's full name." },
+          name: {
+            type: 'string',
+            description:
+              "The caller's full name, exactly as the caller said it when you asked for it. Never a name taken from an email address or from anything else. An empty string only when you asked for the name and the caller gave none.",
+          },
           email: {
             type: 'string',
             description:

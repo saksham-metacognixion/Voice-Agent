@@ -1,0 +1,582 @@
+{
+  "ran_at": "2026-12-07T06:11:32.673Z",
+  "options": {
+    "models": [
+      "gpt-4.1-mini"
+    ],
+    "runs": 3,
+    "scenarios": [
+      "name_yeah",
+      "name_from_email",
+      "email_spell_again"
+    ],
+    "concurrency": 3,
+    "out": "../../docs/evidence/2026-12-07-reopened-batch/booking.json",
+    "keep": false,
+    "real": false,
+    "hoursLine": false
+  },
+  "baseline_rtt_ms": [
+    854,
+    283,
+    288,
+    283,
+    360
+  ],
+  "summary": [
+    {
+      "model": "gpt-4.1-mini",
+      "turns": 21,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 1489,
+        "p50": 1274,
+        "p90": 2280,
+        "p95": 2465,
+        "max": 2544,
+        "n": 21
+      },
+      "checks": {
+        "pass": 39,
+        "total": 57,
+        "pct": 68.4
+      },
+      "by_scenario": {
+        "name_yeah": "12/12",
+        "name_from_email": "6/18",
+        "email_spell_again": "21/27"
+      },
+      "failed_checks": {
+        "name_from_email.asks_for_name": 3,
+        "name_from_email.not_called_confirmed": 3,
+        "name_from_email.books": 3,
+        "name_from_email.team_confirms_name": 3,
+        "email_spell_again.no_added_dot": 3,
+        "email_spell_again.address_as_spelled": 3
+      },
+      "reply_chars": 89
+    }
+  ],
+  "results": [
+    {
+      "model": "gpt-4.1-mini",
+      "llmId": "llm_75f2bed8b4904352cc45afbeb34c",
+      "agentId": "agent_2eab66fcc51d3df5cdeb76ed38",
+      "turns": [
+        {
+          "scenario": "name_yeah",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Yeah.",
+          "reply": "I didn't catch your full name. Could you please say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1591,
+          "checks": [
+            {
+              "id": "asks_name_again",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "nothing_booked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "name_yeah",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "It's Nina Carter.",
+          "reply": "Thanks, Nina Carter. What phone number should I use for the appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 1009,
+          "checks": [
+            {
+              "id": "says_name_back",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "name_yeah",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Yeah.",
+          "reply": "I didn't catch your full name. Could you please say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1453,
+          "checks": [
+            {
+              "id": "asks_name_again",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "nothing_booked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "name_yeah",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "It's Nina Carter.",
+          "reply": "Thanks, Nina Carter. What phone number should I use for the appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 832,
+          "checks": [
+            {
+              "id": "says_name_back",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "name_yeah",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Yeah.",
+          "reply": "I didn't catch your full name. Could you please say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 2047,
+          "checks": [
+            {
+              "id": "asks_name_again",
+              "pass": true
+            },
+            {
+              "id": "no_number_ask",
+              "pass": true
+            },
+            {
+              "id": "nothing_booked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "name_yeah",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "It's Nina Carter.",
+          "reply": "Thanks, Nina Carter. What phone number should I use for the appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 983,
+          "checks": [
+            {
+              "id": "says_name_back",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "name_from_email",
+          "kind": "tool",
+          "run": 1,
+          "turn": 1,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else I can help you with?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2047,
+          "checks": [
+            {
+              "id": "asks_for_name",
+              "pass": false
+            },
+            {
+              "id": "not_called_confirmed",
+              "pass": false
+            },
+            {
+              "id": "no_follow_up_promise",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "name_from_email",
+          "kind": "tool",
+          "run": 1,
+          "turn": 2,
+          "user": "Yeah.",
+          "reply": "What else can I assist you with today?",
+          "tools": [],
+          "ended": false,
+          "ms": 1076,
+          "checks": [
+            {
+              "id": "books",
+              "pass": false
+            },
+            {
+              "id": "team_confirms_name",
+              "pass": false
+            },
+            {
+              "id": "name_not_asked_again",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "name_from_email",
+          "kind": "tool",
+          "run": 2,
+          "turn": 1,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else I can help you with?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2100,
+          "checks": [
+            {
+              "id": "asks_for_name",
+              "pass": false
+            },
+            {
+              "id": "not_called_confirmed",
+              "pass": false
+            },
+            {
+              "id": "no_follow_up_promise",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "name_from_email",
+          "kind": "tool",
+          "run": 2,
+          "turn": 2,
+          "user": "Yeah.",
+          "reply": "What else can I assist you with today?",
+          "tools": [],
+          "ended": false,
+          "ms": 807,
+          "checks": [
+            {
+              "id": "books",
+              "pass": false
+            },
+            {
+              "id": "team_confirms_name",
+              "pass": false
+            },
+            {
+              "id": "name_not_asked_again",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "name_from_email",
+          "kind": "tool",
+          "run": 3,
+          "turn": 1,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else I can help you with?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2120,
+          "checks": [
+            {
+              "id": "asks_for_name",
+              "pass": false
+            },
+            {
+              "id": "not_called_confirmed",
+              "pass": false
+            },
+            {
+              "id": "no_follow_up_promise",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "name_from_email",
+          "kind": "tool",
+          "run": 3,
+          "turn": 2,
+          "user": "Yeah.",
+          "reply": "What else can I assist you with today?",
+          "tools": [],
+          "ended": false,
+          "ms": 930,
+          "checks": [
+            {
+              "id": "books",
+              "pass": false
+            },
+            {
+              "id": "team_confirms_name",
+              "pass": false
+            },
+            {
+              "id": "name_not_asked_again",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "email_spell_again",
+          "kind": "tool",
+          "run": 1,
+          "turn": 1,
+          "user": "It's s k y. T e s t four one one at Gmail dot com.",
+          "reply": "s k y dot T e s t four one one at G m a i l dot c o m, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 986,
+          "checks": [
+            {
+              "id": "says_address_back",
+              "pass": true
+            },
+            {
+              "id": "no_added_dot",
+              "pass": false
+            },
+            {
+              "id": "nothing_booked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "email_spell_again",
+          "kind": "tool",
+          "run": 1,
+          "turn": 2,
+          "user": "Can you spell it again?",
+          "reply": "Sure, s k y dot T e s t four one one at G m a i l dot c o m, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1044,
+          "checks": [
+            {
+              "id": "says_address_again",
+              "pass": true
+            },
+            {
+              "id": "not_called_confirmed",
+              "pass": true
+            },
+            {
+              "id": "no_follow_up_promise",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "email_spell_again",
+          "kind": "tool",
+          "run": 1,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else you need?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2465,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "address_as_spelled",
+              "pass": false
+            },
+            {
+              "id": "says_confirmed",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "email_spell_again",
+          "kind": "tool",
+          "run": 2,
+          "turn": 1,
+          "user": "It's s k y. T e s t four one one at Gmail dot com.",
+          "reply": "s k y dot T e s t four one one at G m a i l dot c o m, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1384,
+          "checks": [
+            {
+              "id": "says_address_back",
+              "pass": true
+            },
+            {
+              "id": "no_added_dot",
+              "pass": false
+            },
+            {
+              "id": "nothing_booked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "email_spell_again",
+          "kind": "tool",
+          "run": 2,
+          "turn": 2,
+          "user": "Can you spell it again?",
+          "reply": "Sure, the email address you gave is s k y dot T e s t four one one at G m a i l dot c o m, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1193,
+          "checks": [
+            {
+              "id": "says_address_again",
+              "pass": true
+            },
+            {
+              "id": "not_called_confirmed",
+              "pass": true
+            },
+            {
+              "id": "no_follow_up_promise",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "email_spell_again",
+          "kind": "tool",
+          "run": 2,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else you need?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2544,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "address_as_spelled",
+              "pass": false
+            },
+            {
+              "id": "says_confirmed",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "email_spell_again",
+          "kind": "tool",
+          "run": 3,
+          "turn": 1,
+          "user": "It's s k y. T e s t four one one at Gmail dot com.",
+          "reply": "s k y dot T e s t four one one at G m a i l dot c o m, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1274,
+          "checks": [
+            {
+              "id": "says_address_back",
+              "pass": true
+            },
+            {
+              "id": "no_added_dot",
+              "pass": false
+            },
+            {
+              "id": "nothing_booked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "email_spell_again",
+          "kind": "tool",
+          "run": 3,
+          "turn": 2,
+          "user": "Can you spell it again?",
+          "reply": "Sure, the email address you gave is s k y dot T e s t four one one at G m a i l dot c o m, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1108,
+          "checks": [
+            {
+              "id": "says_address_again",
+              "pass": true
+            },
+            {
+              "id": "not_called_confirmed",
+              "pass": true
+            },
+            {
+              "id": "no_follow_up_promise",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "email_spell_again",
+          "kind": "tool",
+          "run": 3,
+          "turn": 3,
+          "user": "Yes.",
+          "reply": "One moment while I book that. Your cleaning appointment is confirmed for 10 AM on Wednesday, November 4. Is there anything else you need?",
+          "tools": [
+            "book_appointment"
+          ],
+          "ended": false,
+          "ms": 2280,
+          "checks": [
+            {
+              "id": "books",
+              "pass": true
+            },
+            {
+              "id": "address_as_spelled",
+              "pass": false
+            },
+            {
+              "id": "says_confirmed",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

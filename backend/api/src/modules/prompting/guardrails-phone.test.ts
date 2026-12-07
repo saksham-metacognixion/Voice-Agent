@@ -222,6 +222,8 @@ describe('the 2 Dec conversation rules', () => {
 
   it('takes a one-word no to "anything else?" as the caller being done', () => {
     expect(SHORT_ANSWER_RULE).toMatch(/"No" after "is there anything else\?" means the caller is done/);
+    // 7 Dec: "May I have your full name, please?" / "Yeah." taken as the answer.
+    expect(SHORT_ANSWER_RULE).toMatch(/"Yes", "yeah" or "okay" answers a yes-or-no question only: after a question that asks for a detail, such as "May I have your full name\?", it is not the detail, so ask for the detail once more/);
     expect(SHORT_ANSWER_RULE).toMatch(/Never ask the same question twice in a row after a clear answer/);
   });
 
@@ -266,8 +268,12 @@ describe('the 4 Dec rules', () => {
     // The say-back is the first reply's alone: said later, it voiced a guess (bench, unclear_answer).
     expect(ALREADY_GIVEN_RULE).toMatch(/Do this in your first reply only: later in the call, never say back a detail that was not clearly said/);
     expect(ALREADY_GIVEN_RULE).toMatch(/when the thing you are about to ask for is already there, do not ask it, do not ask the caller to confirm it and do not ask for more detail on it/);
-    // No example sentence: an example in a fixed rule gets said elsewhere (4 Dec).
-    expect(ALREADY_GIVEN_RULE).not.toMatch(/"/);
+    // 7 Dec: the first reply names the questions still open, and the agent keeps to its own sentence.
+    // The one quoted phrase is the one to say; no other example (an example in a fixed rule gets said elsewhere, 4 Dec).
+    expect(ALREADY_GIVEN_RULE).toMatch(/also say in that reply which of those questions it leaves \("so I only need to ask about … and …"\) before you ask the first of them: for the rest of the call, the questions you named there are the only ones of that list you ask/);
+    // The first wording of it made a booking agent skip reading back a number given in the first sentence (bench, short_number 0 of 2).
+    expect(ALREADY_GIVEN_RULE).toMatch(/This is for qualifying questions only: a name, a phone number or an email address in the first sentence is still said back and asked about as your other rules say/);
+    expect(ALREADY_GIVEN_RULE.match(/"/g)).toHaveLength(2);
     expect(ONE_QUESTION_RULE).toMatch(/ask them one per turn, in order, and leave out each one the caller has already answered\./);
     expect(FIXED_PLATFORM_GUARDRAILS.indexOf(ALREADY_GIVEN_RULE)).toBe(FIXED_PLATFORM_GUARDRAILS.indexOf(ONE_QUESTION_RULE) + 1);
   });

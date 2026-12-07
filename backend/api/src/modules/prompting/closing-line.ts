@@ -48,6 +48,44 @@ export function scriptWithClosing(script: string, previous: string | null | unde
   return script.split(from).join(to);
 }
 
+const ENDING_HEADING = /^#{1,6}\s*(ending|end of (the )?call|closing|goodbye|wrap[- ]?up)\b/i;
+const QUOTED = /"([^"\n]{2,})"|“([^”\n]{2,})”/g;
+/** A quoted sentence that is a goodbye, for an Ending section that quotes more than one thing. */
+const GOODBYE_WORDS = /thank|calling|bye|take care|have a |good (day|night|evening)|merci|au revoir|bonne (journée|soirée)|gracias|adiós|hasta luego|شكر|مع السلامة/i;
+
+/**
+ * The script with the goodbye its Ending section quotes replaced by the Closing field's line.
+ *
+ * 7 Dec, staging (call_4f113663665db23215e0708b33d): the prompt carried the goodbye block
+ * above, naming the saved line and calling any other one out of date, and GPT-4.1 mini still
+ * said the sentence quoted under `## Ending`. Telling the model which of two lines to say did
+ * not hold on a voice call, so the old line is taken out of what it reads: one quoted sentence
+ * in the Ending section is the goodbye; of several, those that read as a goodbye.
+ */
+export function endingWithClosing(script: string, closing: string | null | undefined): string {
+  const line = oneLine(closing);
+  if (!line) return script;
+  const lines = script.split('\n');
+  let from = -1;
+  let to = lines.length;
+  for (let i = 0; i < lines.length; i++) {
+    if (from < 0) {
+      if (ENDING_HEADING.test(lines[i]!.trim())) from = i + 1;
+    } else if (/^#{1,6}\s+\S/.test(lines[i]!)) {
+      to = i;
+      break;
+    }
+  }
+  if (from < 0) return script;
+  const section = lines.slice(from, to).join('\n');
+  const quoted = [...section.matchAll(QUOTED)].map((match) => match[1] ?? match[2] ?? '');
+  if (quoted.length === 0) return script;
+  const goodbyes = quoted.length === 1 ? quoted : quoted.filter((text) => GOODBYE_WORDS.test(text));
+  if (goodbyes.length === 0) return script;
+  const replaced = section.replace(QUOTED, (whole, straight?: string, curly?: string) => (goodbyes.includes(straight ?? curly ?? '') ? `"${line}"` : whole));
+  return [...lines.slice(0, from), replaced, ...lines.slice(to)].join('\n');
+}
+
 function oneLine(text: string | null | undefined): string {
   return (text ?? '').replace(/\s+/g, ' ').replace(/"/g, "'").trim();
 }

@@ -431,7 +431,7 @@ function BookingSection({ booking }: { booking: NonNullable<CallDetail['booking'
                   </Badge>
                 </div>
                 <span className="text-muted-foreground" dir="auto">
-                  {attempt.caller_name}
+                  {attempt.caller_name || t('noName')}
                 </span>
                 {attempt.status === 'failed' ? <span className="text-muted-foreground">{t(`reasons.${callBookingReason(attempt.failure_reason)}`)}</span> : null}
                 {attempt.status === 'pending' ? <span className="text-warning-emphasis">{t('pendingNote')}</span> : null}

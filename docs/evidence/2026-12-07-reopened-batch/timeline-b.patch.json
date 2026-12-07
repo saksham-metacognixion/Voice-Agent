@@ -1,0 +1,10 @@
+[
+ {
+  "from": "Before each later question, check what the caller has said in this call, their first sentence included: when the thing you are about to ask for is already there, do not ask it, do not ask the caller to confirm it and do not ask for more detail on it; go on to the next detail you do not have.",
+  "to": "What you said back in your first reply is answered for the rest of the call. Before each later question, read your own first reply and what the caller has said since: when the thing you are about to ask for is there, such as a budget that is approved or a start next month, never ask it, never ask the caller to confirm it and never ask for more detail on it, such as the amount or the date; ask for the next detail that is in neither."
+ },
+ {
+  "from": "ask them one per turn, in order, and leave out each one the caller has already answered.",
+  "to": "ask one per turn, and only those the caller has not answered at any point in the call, in their first sentence included."
+ }
+]

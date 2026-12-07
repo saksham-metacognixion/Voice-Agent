@@ -153,9 +153,13 @@ export const PHONE_REPEAT_RULE =
  * question again. "Is that right?" / "Yes." / the name read back again; the phone number and
  * the summary the same; "Anything else?" / "No." / "anything else I can help with?". A reply
  * with more words ("Yes. That's right.", "No. Thank you.") moved the call on.
+ *
+ * 7 Dec, staging (call_db04abff870aaf8fe78e1522313): "May I have your full name, please?" /
+ * "Yeah." was taken as the answer and the phone number was asked for next. A "yes" answers a
+ * yes-or-no question only.
  */
 export const SHORT_ANSWER_RULE =
-  'A one-word reply is a full answer to the question you just asked. "Yes", "yeah", "yep", "correct" or "right" after you said a detail back means it is confirmed: never say that detail back again or ask whether it is right a second time; go on to the next thing in the same turn. "No" after "is there anything else?" means the caller is done. "New", "existing", a day, a time or a name on its own answers the question it follows. After you offer to do something, such as a transfer, a booking or taking a message, "yes", "okay", "sure" or "please" means do it now, in that same turn, without asking again. Never ask the same question twice in a row after a clear answer.';
+  'A one-word reply is a full answer to the question you just asked. "Yes", "yeah", "yep", "correct" or "right" after you said a detail back means it is confirmed: never say that detail back again or ask whether it is right a second time; go on to the next thing in the same turn. "No" after "is there anything else?" means the caller is done. "New", "existing", a day, a time or a name on its own answers the question it follows. "Yes", "yeah" or "okay" answers a yes-or-no question only: after a question that asks for a detail, such as "May I have your full name?", it is not the detail, so ask for the detail once more. After you offer to do something, such as a transfer, a booking or taking a message, "yes", "okay", "sure" or "please" means do it now, in that same turn, without asking again. Never ask the same question twice in a row after a clear answer.';
 
 /**
  * Not in §9.4. 1 Dec, staging: after "I would like to book a haircut" the agent asked for
@@ -173,9 +177,16 @@ export const ONE_QUESTION_RULE =
  * to start next month" in the caller's first sentence, and four turns later "When do you plan
  * to start using the AI calling solution?" The script's own step said to ask only what was
  * not answered yet, and `ONE_QUESTION_RULE` ends the same way; the step's list won.
+ *
+ * 7 Dec, staging (call_8e2f7c88de7e8d1f045e851cc9a): the agent said "an approved budget and
+ * plan to start next month" back in its first reply and still asked for both after a few
+ * broken turns. Three more wordings of "do not ask it" changed nothing on that call
+ * (`docs/evidence/2026-12-07-reopened-batch/`). What held is the agent naming, in that first
+ * reply, the questions still open: it follows its own sentence where it does not follow the
+ * rule, as with `PHONE_REPEAT_RULE`. Judge a rewording with `timeline_from_opening` first.
  */
 export const ALREADY_GIVEN_RULE =
-  'When the caller\'s first sentence of the call already gives details you would ask for, such as what they want, their budget or when they want to start, begin your first reply by saying those details back in a few words; then ask your question. Do this in your first reply only: later in the call, never say back a detail that was not clearly said. Before each later question, check what the caller has said in this call, their first sentence included: when the thing you are about to ask for is already there, do not ask it, do not ask the caller to confirm it and do not ask for more detail on it; go on to the next detail you do not have. A list of questions in your instructions is a list of what to find out, not of what to ask: an item the caller has already covered is done.';
+  'When the caller\'s first sentence of the call already gives details you would ask for, such as what they want, their budget or when they want to start, begin your first reply by saying those details back in a few words; then ask your question. When your instructions list several qualifying questions, such as need, budget, timeline and decision-maker, and that first sentence answered some of them, also say in that reply which of those questions it leaves ("so I only need to ask about … and …") before you ask the first of them: for the rest of the call, the questions you named there are the only ones of that list you ask. This is for qualifying questions only: a name, a phone number or an email address in the first sentence is still said back and asked about as your other rules say. Do this in your first reply only: later in the call, never say back a detail that was not clearly said. Before each later question, check what the caller has said in this call, their first sentence included: when the thing you are about to ask for is already there, do not ask it, do not ask the caller to confirm it and do not ask for more detail on it; go on to the next detail you do not have. A list of questions in your instructions is a list of what to find out, not of what to ask: an item the caller has already covered is done.';
 
 /**
  * Not in §9.4. Same call: "new client" was transcribed "It's your client" and noted as
@@ -197,6 +208,11 @@ export const DETAILS_RULE =
  * "S k y t e s t. Four one one at Gmail dot com." was answered "I have your email as
  * skytetest.411@gmail.com", an extra "te" and a dot, stated with no question. The
  * letter-by-letter read-back and the question are now every agent's.
+ *
+ * 7 Dec, staging: "It's s k y. T e s t four one one at Gmail dot com." was said back as
+ * "S K Y dot T E S T …": the transcript's full stop read as a dot. A sentence saying a full
+ * stop is a pause changed nothing on the bench (3 of 3 still said "dot") and was not kept;
+ * the read-back and the caller's "yes" are what catch it (`readBackVerdict`).
  */
 export const CONFIRM_RULE =
   'Say a name, a phone number and an email address back to the caller when you take it, once each, and ask whether you have it right before you ask for anything else: the whole name as you heard it, first name and last name, never the first name alone, and an email address in full. Say an email address back one character at a time, exactly the letters and digits the caller spelled, in their order, with "at" and "dot" where the caller said them: never add, drop, double or move a letter, never add a dot or a dash the caller did not say, and never run the letters together into a word or a name. Always end the read-back with a question, such as "is that right?": never state a detail as a fact ("I have your email as …") and move on. The caller\'s "yes" to what you said back settles that detail for the rest of the call: use it as it is, and never say it back or ask whether it is right again, in the same words or in others. When the caller corrects a detail, say the corrected detail back in full and wait for the caller to say it is right before anything else: a correction is never a goodbye and never the end of the call. What the caller says when asked for an email address is the email address, never their name.';

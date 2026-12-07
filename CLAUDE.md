@@ -622,6 +622,16 @@ job settles.
   and outranks the script's own line; `saveManualPrompt` also swaps an exact copy of the old line in the
   script (`scriptWithClosing`). `RetellSyncInput.closing` is required. Every captured yes/no field gets
   `CALLER_SAID_RULE` (the agent's own offer is not the caller's wish; unmeasured).
+  **7 Dec** (three reopened cards and one new; `docs/evidence/2026-12-07-reopened-batch/`, benched): **telling
+  the model which of two lines to say does not hold**: with the goodbye block in the prompt the agent still
+  said the line quoted under `## Ending`, so `endingWithClosing()` (`closing-line.ts`) replaces that quoted
+  goodbye with the Closing field's line, in `runtimePrompt` and in the script `saveManualPrompt` stores.
+  `ALREADY_GIVEN_RULE`'s first reply also names the qualifying questions still open ("so I only need to ask
+  about … and …"), and those are the only ones asked: three more "never ask it" wordings changed nothing, the
+  agent keeps to its own sentence. That sentence is limited to qualifying questions, because unlimited it
+  dropped the read-back of a phone number given in the first sentence (`short_number`); judge a rewording
+  with `timeline_from_opening` and `short_number`. `SHORT_ANSWER_RULE`: "yeah" to a question that asks for a
+  detail is not the detail.
   `SHORT_ANSWER_RULE` takes "yes" / "okay" to an offer as "do it now", `TRANSFER_RULE` and the
   transfer tool forbid a reworded second ask (three asks for one transfer on staging),
   `CLOSING_RULE` makes "anything else?" end the turn, `WRAP_UP_RULE` adds nothing to a confirmed
@@ -1785,7 +1795,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   with `spoken_email`, the address to say, and nothing reaches Google. **A dictated phone is kept only when it is a whole number**
   (`toBookingPhone`, length for the workspace country, E.164; a fragment falls back to the caller's line, else none), and the
   block forbids passing or "noting" a few digits. The event's notes are `eventDescription()`: what it is for, the phone number,
-  "Booked by phone." — the guest reads them, so no email line and nothing for the business alone. **Before a booking, `send_invitation` sends nothing and says so** (4 Dec, ADR 0050 addendum): the tool's spoken line is a neutral "One moment, please." (never "sending"), and `invite` checks `BookingService.hasConfirmed` first and answers `invitationBeforeBooking()` — say the address back, then `book_appointment` with what is already held, no detail asked for again. Unmeasured on a real call. A live agent gains or loses it at its next publish. The switch is the "Appointments"
+  "Booked by phone." — the guest reads them, so no email line and nothing for the business alone. **`book_appointment` books nothing on an unconfirmed address or a name the caller never said** (7 Dec, ADR 0050 addendum): an email is used only after a "yes" to it as the agent said it back (`readBackVerdict`: a question or a new spelling in reply is `unanswered`, no longer agreement; status `confirm_first`), and a name must be among the caller's own words outside the reply that dictated the address (`nameVerdict` in `modules/booking/caller-name.ts`; status `name_first`, once: the same name passed again books with an empty name, which `bookingDetails` now allows, and the agent says the team will confirm it). `ToolCallFacts.earlier` holds the tool's earlier arguments on the call. **Before a booking, `send_invitation` sends nothing and says so** (4 Dec, ADR 0050 addendum): the tool's spoken line is a neutral "One moment, please." (never "sending"), and `invite` checks `BookingService.hasConfirmed` first and answers `invitationBeforeBooking()` — say the address back, then `book_appointment` with what is already held, no detail asked for again. Unmeasured on a real call. A live agent gains or loses it at its next publish. The switch is the "Appointments"
   card on D3 Settings; switching it **on** needs `bookingReadiness()` (`@portal/schemas`) to say
   `ready`, on the screen and again in `PATCH /agents/:id/draft` (`CALENDAR_NOT_CONNECTED`,
   `CALENDAR_RECONNECT_REQUIRED`, `CALENDAR_NOT_SELECTED`, `BOOKING_NOT_CONFIGURED`); switching it

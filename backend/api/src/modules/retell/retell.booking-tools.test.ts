@@ -88,6 +88,8 @@ describe('toolCallFacts', () => {
       toolCallId: 'newest',
       // What was said, in order, without the tool entries: send_invitation reads it for the read-back.
       turns: [{ role: 'agent', content: 'Booking.' }],
+      // What this tool was asked before on the call: the request's own invocation is not among them.
+      earlier: [{}],
     });
   });
 

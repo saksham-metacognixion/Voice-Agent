@@ -40,6 +40,8 @@ export interface ToolCallFacts {
   toolCallId: string | null;
   /** What the agent and the caller have said so far. Read for a decision and never logged or stored. */
   turns: ToolCallTurn[];
+  /** The arguments of this tool's earlier invocations on the call, oldest first: what the model already tried. */
+  earlier: Array<Record<string, unknown>>;
 }
 
 const spokenEntry = z.object({ role: z.enum(['agent', 'user']), content: z.string() }).passthrough();
@@ -85,6 +87,13 @@ export function toolCallFacts(body: unknown, tool: string): ToolCallFacts | null
     if (made && sameArgs(made, args)) toolCallId = entry.data.tool_call_id;
   }
   toolCallId ??= newest;
+  const earlier: Array<Record<string, unknown>> = [];
+  for (const raw of entries) {
+    const entry = toolCallEntry.safeParse(raw);
+    if (!entry.success || entry.data.role !== 'tool_call_invocation' || entry.data.name !== tool || entry.data.tool_call_id === toolCallId) continue;
+    const made = argsOf(entry.data.arguments);
+    if (made) earlier.push(made);
+  }
   const turns: ToolCallTurn[] = [];
   for (const raw of entries) {
     const spoken = spokenEntry.safeParse(raw);
@@ -98,5 +107,6 @@ export function toolCallFacts(body: unknown, tool: string): ToolCallFacts | null
     args,
     toolCallId,
     turns,
+    earlier,
   };
 }

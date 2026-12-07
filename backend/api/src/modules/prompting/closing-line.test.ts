@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { closingBlock, CLOSING_BLOCK_HEADING, scriptWithClosing, stripClosingBlock } from './closing-line';
+import { closingBlock, CLOSING_BLOCK_HEADING, endingWithClosing, scriptWithClosing, stripClosingBlock } from './closing-line';
 import { runtimePrompt } from './documents';
 import { GUARDRAIL_HEADING } from './guardrails';
 
@@ -50,5 +50,29 @@ describe('a save that changes the Closing field', () => {
     expect(scriptWithClosing(SCRIPT, OLD, null)).toBe(SCRIPT);
     expect(scriptWithClosing(SCRIPT, null, NEW)).toBe(SCRIPT);
     expect(scriptWithClosing(SCRIPT, 'Goodbye from Harbour Kitchen.', NEW)).toBe(SCRIPT);
+  });
+});
+
+describe('the goodbye the script quotes', () => {
+  it('is replaced by the saved line in what the platform runs', () => {
+    const out = runtimePrompt(SCRIPT, brief, null, null, null, NEW);
+    expect(out).not.toContain('Harbour Kitchen');
+    expect(out).toContain(`Say: "${NEW}" and end the call.`);
+  });
+
+  it('is left alone without a saved closing, outside the Ending section, and when it is already the saved line', () => {
+    expect(endingWithClosing(SCRIPT, null)).toBe(SCRIPT);
+    const elsewhere = '## Hand-off\nSay: "Thanks for calling, one moment."\n\n## Rules\n- Be brief.';
+    expect(endingWithClosing(elsewhere, NEW)).toBe(elsewhere);
+    const once = endingWithClosing(SCRIPT, NEW);
+    expect(endingWithClosing(once, NEW)).toBe(once);
+  });
+
+  it('replaces only the goodbye when the Ending section quotes several things, and stops at the next heading', () => {
+    const script = '## Ending\nIf they ask for a card, say "We do not take cards by phone."\nThen say “Thanks for calling Harbour Kitchen!” and end the call.\n\n## Notes\nSay "Thank you for waiting." after a hold.';
+    const out = endingWithClosing(script, NEW);
+    expect(out).toContain('"We do not take cards by phone."');
+    expect(out).toContain(`Then say "${NEW}" and end the call.`);
+    expect(out).toContain('"Thank you for waiting."');
   });
 });

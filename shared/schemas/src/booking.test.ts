@@ -255,9 +255,11 @@ describe('defaultBookingSettings', () => {
 });
 
 describe('bookingDetails', () => {
-  it('needs a start and a name, and lowercases the email', () => {
+  it('needs a start, takes a blank name for a caller who gave none, and lowercases the email', () => {
     expect(bookingDetails.parse({ start: '2026-12-07T14:30:00Z', name: ' Dana Lee ', email: 'Dana@Example.COM' })).toEqual({ start: '2026-12-07T14:30:00Z', name: 'Dana Lee', email: 'dana@example.com' });
-    expect(bookingDetails.safeParse({ start: '2026-12-07T14:30:00Z', name: '  ' }).success).toBe(false);
+    // 7 Dec: a caller who never said a name is booked without one, never under a made-up one.
+    expect(bookingDetails.parse({ start: '2026-12-07T14:30:00Z', name: '  ' })).toEqual({ start: '2026-12-07T14:30:00Z', name: '' });
+    expect(bookingDetails.safeParse({ start: '2026-12-07T14:30:00Z' }).success).toBe(false);
     expect(bookingDetails.safeParse({ start: 'tomorrow at ten', name: 'Dana' }).success).toBe(false);
     expect(bookingDetails.safeParse({ start: '2026-12-07T14:30:00Z', name: 'Dana', email: 'dana at example' }).success).toBe(false);
   });

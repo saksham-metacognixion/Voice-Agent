@@ -2176,7 +2176,8 @@
             "not_set_up": "Appointments were not set up when the call came in.",
             "not_confirmed": "The calendar did not confirm it."
           },
-          "pendingNote": "We could not check whether this reached your calendar. Look at that time in your calendar."
+          "pendingNote": "We could not check whether this reached your calendar. Look at that time in your calendar.",
+          "noName": "No name given"
         },
         "callback": {
           "title": "Call back",

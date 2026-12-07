@@ -15048,13 +15048,18 @@
           "say": {
             "type": "string"
           },
+          "spoken_email": {
+            "type": "string"
+          },
           "spoken_time": {
             "type": "string"
           },
           "status": {
             "enum": [
               "confirmed",
-              "not_confirmed"
+              "not_confirmed",
+              "confirm_first",
+              "name_first"
             ],
             "type": "string"
           },

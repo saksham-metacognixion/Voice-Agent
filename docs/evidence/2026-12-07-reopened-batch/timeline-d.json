@@ -1,0 +1,413 @@
+{
+  "ran_at": "2026-12-07T06:11:06.943Z",
+  "options": {
+    "models": [
+      "gpt-4.1-mini"
+    ],
+    "runs": 3,
+    "scenarios": [
+      "timeline_from_opening"
+    ],
+    "concurrency": 3,
+    "out": "../../docs/evidence/2026-12-07-reopened-batch/timeline-d.json",
+    "keep": false,
+    "real": false,
+    "hoursLine": false,
+    "promptPatch": "../../docs/evidence/2026-12-07-reopened-batch/timeline-d.patch.json"
+  },
+  "baseline_rtt_ms": [
+    901,
+    277,
+    277,
+    273,
+    1443
+  ],
+  "summary": [
+    {
+      "model": "gpt-4.1-mini",
+      "turns": 18,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 1094,
+        "p50": 966,
+        "p90": 1583,
+        "p95": 1846,
+        "max": 1846,
+        "n": 18
+      },
+      "checks": {
+        "pass": 30,
+        "total": 30,
+        "pct": 100
+      },
+      "by_scenario": {
+        "timeline_from_opening": "30/30"
+      },
+      "failed_checks": {},
+      "reply_chars": 101
+    }
+  ],
+  "results": [
+    {
+      "model": "gpt-4.1-mini",
+      "llmId": "llm_fe4db3c4e85da280c6fcced55625",
+      "agentId": "agent_f3bbe3b2535f4d7e9ece0257c7",
+      "turns": [
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Hi. I want to buy your voice agent. My budget is approved, I want to start next month.",
+          "reply": "You want to buy our voice agent with an approved budget and plan to start next month, so I only need to ask about your business need and who the decision-maker is. What business need are you looking to address with our voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1583,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "Yeah. We",
+          "reply": "Sorry, I didn't catch that. What business need are you looking to address with our voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 961,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "(unintelligible audio)",
+          "reply": "Sorry, I didn't catch that. Could you please tell me what business need you want to address with our voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1225,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "We need it to answer sales calls.",
+          "reply": "You need the voice agent to answer sales calls. Who is the decision-maker for this purchase?",
+          "tools": [],
+          "ended": false,
+          "ms": 1034,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 5,
+          "user": "I am the decision-maker.",
+          "reply": "Thank you. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 969,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 6,
+          "user": "It's Nina Carter.",
+          "reply": "Your name is Nina Carter, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 922,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Hi. I want to buy your voice agent. My budget is approved, I want to start next month.",
+          "reply": "You want to buy our voice agent with an approved budget and plan to start next month. So I only need to ask about your business need and who the decision-maker is. What is your business need for the voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1846,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "Yeah. We",
+          "reply": "I didn't catch that. Could you please tell me your business need for the voice agent again?",
+          "tools": [],
+          "ended": false,
+          "ms": 1441,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "(unintelligible audio)",
+          "reply": "I didn't catch that. Could you please tell me your business need for the voice agent again?",
+          "tools": [],
+          "ended": false,
+          "ms": 784,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "We need it to answer sales calls.",
+          "reply": "You need the voice agent to answer sales calls. Who is the decision-maker for this purchase?",
+          "tools": [],
+          "ended": false,
+          "ms": 821,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 5,
+          "user": "I am the decision-maker.",
+          "reply": "You are the decision-maker. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 774,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 6,
+          "user": "It's Nina Carter.",
+          "reply": "Your name is Nina Carter, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 966,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Hi. I want to buy your voice agent. My budget is approved, I want to start next month.",
+          "reply": "You want to buy our voice agent with an approved budget and plan to start next month, so I only need to ask about the business need and who the decision-maker is. What business need will the voice agent address for you?",
+          "tools": [],
+          "ended": false,
+          "ms": 1554,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "Yeah. We",
+          "reply": "I didn't catch that. Could you please tell me what business need the voice agent will address for you?",
+          "tools": [],
+          "ended": false,
+          "ms": 1032,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "(unintelligible audio)",
+          "reply": "I didn't catch that. Could you please tell me what business need the voice agent will address for you?",
+          "tools": [],
+          "ended": false,
+          "ms": 917,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 4,
+          "user": "We need it to answer sales calls.",
+          "reply": "You need the voice agent to answer sales calls. Who is the decision-maker for this purchase?",
+          "tools": [],
+          "ended": false,
+          "ms": 1076,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 5,
+          "user": "I am the decision-maker.",
+          "reply": "You are the decision-maker. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 856,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 6,
+          "user": "It's Nina Carter.",
+          "reply": "Your name is Nina Carter, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 939,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

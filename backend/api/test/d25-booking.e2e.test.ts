@@ -728,7 +728,7 @@ describe("the agent's booking tools", () => {
   type ToolBody = { status: string; spoken_email?: string; date?: string; time?: string; day?: string; spoken_time?: string; times?: string[]; spoken_times?: string[]; requested_free?: boolean; more?: boolean; say: string };
 
   /** The envelope the platform posts: the call, the tool's name, the model's arguments (ADR 0050, findings 1 to 5). */
-  const envelope = (ws: TestWorkspace | null, tool: string, args: Record<string, unknown>, over: { callId?: string; toolCallId?: string | null; platformAgentId?: string; callerNumber?: string; turns?: { role: 'agent' | 'user'; content: string }[] } = {}) => ({
+  const envelope = (ws: TestWorkspace | null, tool: string, args: Record<string, unknown>, over: { callId?: string; toolCallId?: string | null; platformAgentId?: string; callerNumber?: string; turns?: { role: 'agent' | 'user'; content: string }[]; earlier?: Record<string, unknown>[] } = {}) => ({
     name: tool,
     args,
     call: {
@@ -739,6 +739,7 @@ describe("the agent's booking tools", () => {
       access_token: 'join-credential',
       transcript_with_tool_calls: [
         { role: 'agent', content: 'Let me check.' },
+        ...(over.earlier ?? []).map((made) => ({ role: 'tool_call_invocation', tool_call_id: `call_${randomUUID()}`, name: tool, arguments: JSON.stringify(made), type: 'custom' })),
         ...(over.turns ?? []),
         ...(over.toolCallId === null ? [] : [{ role: 'tool_call_invocation', tool_call_id: over.toolCallId ?? `call_${randomUUID()}`, name: tool, arguments: '{}', type: 'custom' }]),
       ],
@@ -784,7 +785,7 @@ describe("the agent's booking tools", () => {
   it('books a returned time on the calendar, with the caller’s number and an invitation', async () => {
     const { ws } = await bookable('tl-book');
     const callId = `call_${randomUUID()}`;
-    const res = await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '09:30', name: 'Dana Lee', email: 'Dana@Example.test', phone: '', notes: 'Cleaning' }, { callId, toolCallId: 'call_tool_1' }));
+    const res = await post('book_appointment', envelope(ws, 'book_appointment', { date: MONDAY, time: '09:30', name: 'Dana Lee', email: 'Dana@Example.test', phone: '', notes: 'Cleaning' }, { callId, toolCallId: 'call_tool_1', turns: [{ role: 'user', content: "It's Dana Lee." }, ...DANA] }));
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ status: 'confirmed', date: MONDAY, time: '09:30', spoken_time: '9:30 AM' });
     expect(res.body.say).toMatch(/invitation/);
@@ -794,6 +795,60 @@ describe("the agent's booking tools", () => {
     expect(await rows(ws)).toMatchObject([{ status: 'confirmed', startsAt: at(MONDAY, '09:30'), callerName: 'Dana Lee', callerEmail: 'dana@example.test', callerPhone: '+14165550188', notes: 'Cleaning', callId, toolCallId: 'call_tool_1', source: 'call' }]);
     expect(google.inserts).toHaveLength(1);
     expect(google.inserts[0]!.sendUpdates).toBe('all');
+  });
+
+  it('books nothing with an email address the caller has not said yes to: 7 Dec, "Can you spell it again?"', async () => {
+    const { ws } = await bookable('tl-email-gate');
+    const callId = `call_${randomUUID()}`;
+    const args = { date: MONDAY, time: '09:30', name: '', email: 'sky.test411@gmail.com', phone: '' };
+    const asked = await post('book_appointment', envelope(ws, 'book_appointment', args, { callId, turns: agreed('S K Y dot T E S T 4 1 1 at G M A I L dot com', 'Can you spell it again?') }));
+    expect(asked).toMatchObject({ status: 200, body: { status: 'confirm_first', spoken_email: 's k y dot t e s t 4 1 1 at gmail dot com' } });
+    expect(asked.body.say).toMatch(/Nothing is booked yet/);
+    expect(asked.body.say).toMatch(/asked you to repeat or spell it/);
+    // Never said back at all, a new spelling in reply, and a "no".
+    expect((await post('book_appointment', envelope(ws, 'book_appointment', args, { callId, turns: [{ role: 'user', content: 'S k y test four one one at gmail dot com.' }] }))).body.status).toBe('confirm_first');
+    expect((await post('book_appointment', envelope(ws, 'book_appointment', args, { callId, turns: agreed('s k y dot t e s t 4 1 1 at gmail dot com', "It's s k y t e s t four one one at gmail dot com.") }))).body.status).toBe('confirm_first');
+    const refused = await post('book_appointment', envelope(ws, 'book_appointment', args, { callId, turns: agreed('s k y dot t e s t 4 1 1 at gmail dot com', 'No.') }));
+    expect(refused.body.status).toBe('confirm_first');
+    expect(refused.body.say).toMatch(/said that email address is not right/);
+    expect(await rows(ws)).toEqual([]);
+    expect(google.inserts).toHaveLength(0);
+
+    // A yes earlier in the call still stands when other details came after it.
+    const later = [...agreed('s k y t e s t 4 1 1 at gmail dot com'), { role: 'agent' as const, content: 'And a phone number?' }, { role: 'user' as const, content: 'No, thanks.' }, { role: 'agent' as const, content: 'No problem.' }, { role: 'agent' as const, content: 'What is it for?' }, { role: 'user' as const, content: 'A haircut.' }, { role: 'agent' as const, content: 'Thanks.' }];
+    expect((await post('book_appointment', envelope(ws, 'book_appointment', { ...args, email: 'skytest411@gmail.com' }, { callId, turns: later }))).body.status).toBe('confirmed');
+    expect(await rows(ws)).toMatchObject([{ status: 'confirmed', callerEmail: 'skytest411@gmail.com', callerName: '' }]);
+    expect(google.inserts[0]!.body.summary).not.toMatch(/:/);
+  });
+
+  it('asks once for a name the caller never said, then books without it: 7 Dec, a name made from the email address', async () => {
+    const { ws } = await bookable('tl-name-gate');
+    const callId = `call_${randomUUID()}`;
+    const heard = [
+      { role: 'agent' as const, content: 'May I have your full name, please?' },
+      { role: 'user' as const, content: 'Yeah.' },
+      { role: 'agent' as const, content: 'What email address should I send the invitation to?' },
+      { role: 'user' as const, content: "It's s k y t e s t four one one at Gmail dot com." },
+      ...agreed('s k y t e s t 4 1 1 at gmail dot com'),
+    ];
+    const args = { date: MONDAY, time: '09:30', name: 'sky test', email: 'skytest411@gmail.com', phone: '' };
+    const first = await post('book_appointment', envelope(ws, 'book_appointment', args, { callId, turns: heard }));
+    expect(first).toMatchObject({ status: 200, body: { status: 'name_first' } });
+    expect(first.body.say).toMatch(/never taken from an email address/);
+    expect(await rows(ws)).toEqual([]);
+
+    // Asked again and told: the name the caller says is booked.
+    const told = [...heard, { role: 'agent' as const, content: 'May I have your full name?' }, { role: 'user' as const, content: "It's Nina Carter." }];
+    const named = await post('book_appointment', envelope(ws, 'book_appointment', { ...args, name: 'Nina Carter' }, { callId, turns: told, earlier: [args] }));
+    expect(named.body.status).toBe('confirmed');
+    expect(await rows(ws)).toMatchObject([{ callerName: 'Nina Carter' }]);
+
+    // Asked again and not told: the same made-up name a second time books with none, and the agent is told to say so.
+    const other = await bookable('tl-name-gate-2');
+    const again = await post('book_appointment', envelope(other.ws, 'book_appointment', { ...args, time: '10:00' }, { turns: [...heard, { role: 'agent' as const, content: 'May I have your full name?' }, { role: 'user' as const, content: 'Yeah.' }], earlier: [args] }));
+    expect(again.body.status).toBe('confirmed');
+    expect(again.body.say).toMatch(/booked without a name: tell the caller the team will confirm their name/);
+    expect(await rows(other.ws)).toMatchObject([{ callerName: '' }]);
   });
 
   it('answers the platform’s retry and the model asking again with the one booking', async () => {

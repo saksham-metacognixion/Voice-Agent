@@ -575,3 +575,21 @@ question, nothing about an invitation said before the booking. Tests: `d25-booki
 (the three before-booking answers), `retell.booking-tools.test.ts`, `booking-rules.test.ts`. A live
 agent takes the tool description and the rules at its next publish (`agents:republish --apply`).
 
+## Addendum, 7 Dec 2026: the route checks the name and the address before it books
+
+Staging, `call_db04abff870aaf8fe78e1522313`: the caller answered "Yeah." to the name question and the
+appointment was booked as "sky test", from the email address; the address itself was said back with a dot
+the caller had not said, and "Can you spell it again?" was answered by booking with it.
+
+- `book_appointment` uses an email address only when the agent said it back and the caller's reply was a
+  yes (`readBackVerdict`, any turn of the call). A question, a new spelling or silence is `unanswered`;
+  until 7 Dec anything that was not a "no" counted as agreement. The same verdict serves `send_invitation`.
+  Refused, it answers status `confirm_first` with `spoken_email`, and nothing is booked.
+- `book_appointment` uses a name only when some part of it is among the caller's own words, outside the
+  reply that dictated an email address (`nameVerdict`, `modules/booking/caller-name.ts`). A name in another
+  script than the call's transcript is not judged. Refused, it answers status `name_first` once; the same
+  name passed again (`ToolCallFacts.earlier`) books with an empty name and tells the agent to say the team
+  will confirm it. `bookAppointmentArgs.name` and `bookingDetails.name` accept an empty name; the event's
+  title, the caller's follow-up email and the two screens that list appointments handle it.
+- Measured on `bench:incall` (`docs/evidence/2026-12-07-reopened-batch/`), not on a voice call.
+

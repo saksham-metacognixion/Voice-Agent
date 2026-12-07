@@ -107,7 +107,10 @@ function isOverlapViolation(error: unknown): boolean {
  */
 export function eventSummary(callerName: string, businessName: string): string {
   const business = businessName.trim();
-  return business ? `Appointment at ${business}: ${callerName}` : `Appointment: ${callerName}`;
+  const caller = callerName.trim();
+  // A caller who gave no name (7 Dec): the title names the business alone, never an empty ": ".
+  if (!caller) return business ? `Appointment at ${business}` : 'Appointment';
+  return business ? `Appointment at ${business}: ${caller}` : `Appointment: ${caller}`;
 }
 
 /**

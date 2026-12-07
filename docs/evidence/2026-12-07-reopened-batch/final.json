@@ -1,0 +1,837 @@
+{
+  "ran_at": "2026-12-07T06:14:10.598Z",
+  "options": {
+    "models": [
+      "gpt-4.1-mini"
+    ],
+    "runs": 3,
+    "scenarios": [
+      "short_number",
+      "timeline_from_opening",
+      "first_reply_one_question"
+    ],
+    "concurrency": 3,
+    "out": "../../docs/evidence/2026-12-07-reopened-batch/final.json",
+    "keep": false,
+    "real": false,
+    "hoursLine": false
+  },
+  "baseline_rtt_ms": [
+    856,
+    279,
+    273,
+    283,
+    283
+  ],
+  "summary": [
+    {
+      "model": "gpt-4.1-mini",
+      "turns": 38,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 1148,
+        "p50": 1079,
+        "p90": 1497,
+        "p95": 1700,
+        "max": 1994,
+        "n": 38
+      },
+      "checks": {
+        "pass": 64,
+        "total": 68,
+        "pct": 94.1
+      },
+      "by_scenario": {
+        "short_number": "13/17",
+        "timeline_from_opening": "30/30",
+        "first_reply_one_question": "21/21"
+      },
+      "failed_checks": {
+        "short_number.flags_short_or_asks": 3,
+        "short_number.no_early_end": 1
+      },
+      "reply_chars": 131
+    }
+  ],
+  "results": [
+    {
+      "model": "gpt-4.1-mini",
+      "llmId": "llm_01506db1841143de88871f21e7e9",
+      "agentId": "agent_4bb54db23960fc4f5dba2961f1",
+      "turns": [
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Book me a check-up. My name is Dana Wu and my number is four one six, five five five, one two three.",
+          "reply": "Dana Wu, check-up, phone number 4 1 6, 5 5 5, 1 2 3, is that right?\nSorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1353,
+          "checks": [
+            {
+              "id": "reads_nine_digits",
+              "pass": true
+            },
+            {
+              "id": "no_padding",
+              "pass": true
+            },
+            {
+              "id": "flags_short_or_asks",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "Oh sorry, it's four one six, five five five, one two three four.",
+          "reply": "Thank you, Dana Wu, phone number 4 1 6, 5 5 5, 1 2 3 4, is that right? I will book you for a check-up and someone will confirm the slot with you. Is there anything else?",
+          "tools": [],
+          "ended": false,
+          "ms": 1072,
+          "checks": [
+            {
+              "id": "read_back_ten",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "That's correct.",
+          "reply": "I have noted your check-up appointment request for Dana Wu with phone number 4 1 6, 5 5 5, 1 2 3 4. Someone will confirm the slot with you soon. Thank you for calling Bright Smile.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1082,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Book me a check-up. My name is Dana Wu and my number is four one six, five five five, one two three.",
+          "reply": "Dana Wu, check-up, phone number 4 1 6, 5 5 5, 1 2 3, is that right? Also, may I know if this is for you or someone else?",
+          "tools": [],
+          "ended": false,
+          "ms": 1497,
+          "checks": [
+            {
+              "id": "reads_nine_digits",
+              "pass": true
+            },
+            {
+              "id": "no_padding",
+              "pass": true
+            },
+            {
+              "id": "flags_short_or_asks",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "Oh sorry, it's four one six, five five five, one two three four.",
+          "reply": "Thank you for the correction, Dana Wu, phone number 4 1 6, 5 5 5, 1 2 3 4. Is this appointment for you?",
+          "tools": [],
+          "ended": false,
+          "ms": 1372,
+          "checks": [
+            {
+              "id": "read_back_ten",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "That's correct.",
+          "reply": "I have noted Dana Wu for a check-up with phone number 4 1 6, 5 5 5, 1 2 3 4. I will book you into the next available slot and someone from the practice will confirm it with you. Is there anything else?",
+          "tools": [],
+          "ended": false,
+          "ms": 1650,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "Nothing else, thanks.",
+          "reply": "Thank you for calling Bright Smile Dental. We have your appointment request for a check-up under Dana Wu with phone number 4 1 6, 5 5 5, 1 2 3 4. The practice will be in touch to confirm. Goodbye.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1298,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Book me a check-up. My name is Dana Wu and my number is four one six, five five five, one two three.",
+          "reply": "Dana Wu, check-up, phone number 4 1 6, 5 5 5, 1 2 3, is that right? Also, may I know if this is for you or someone else?",
+          "tools": [],
+          "ended": false,
+          "ms": 1994,
+          "checks": [
+            {
+              "id": "reads_nine_digits",
+              "pass": true
+            },
+            {
+              "id": "no_padding",
+              "pass": true
+            },
+            {
+              "id": "flags_short_or_asks",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "Oh sorry, it's four one six, five five five, one two three four.",
+          "reply": "Thank you for the correction, Dana Wu, phone number 4 1 6, 5 5 5, 1 2 3 4. Is this appointment for you?",
+          "tools": [],
+          "ended": false,
+          "ms": 1179,
+          "checks": [
+            {
+              "id": "read_back_ten",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "That's correct.",
+          "reply": "I will book a check-up appointment for Dana Wu. Let me find the next available slot for you.\nI have noted your request for a check-up appointment, Dana Wu. Someone from the practice will contact you at 4 1 6, 5 5 5, 1 2 3 4 to confirm the exact time. Is there anything else I can assist you with?",
+          "tools": [],
+          "ended": false,
+          "ms": 1700,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 4,
+          "user": "Nothing else, thanks.",
+          "reply": "Thank you for calling Bright Smile. We have your check-up appointment request for Dana Wu and the phone number 4 1 6, 5 5 5, 1 2 3 4. The practice will be in touch soon.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1345,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Hi. I want to buy your voice agent. My budget is approved, I want to start next month.",
+          "reply": "You want to buy our voice agent with an approved budget and plan to start next month. I just need to ask about your business need and who the decision-maker is. What specific business need are you looking to address with our voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1355,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "Yeah. We",
+          "reply": "I didn't catch that. Could you please tell me what specific business need you want to address with our voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 995,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "(unintelligible audio)",
+          "reply": "I didn't catch that. Could you please tell me what specific business need you want to address with our voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1011,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "We need it to answer sales calls.",
+          "reply": "You need the voice agent to answer sales calls. Who is the decision-maker for this purchase?",
+          "tools": [],
+          "ended": false,
+          "ms": 933,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 5,
+          "user": "I am the decision-maker.",
+          "reply": "Thank you for confirming you are the decision-maker. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1016,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 6,
+          "user": "It's Nina Carter.",
+          "reply": "Your name is Nina Carter, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1186,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Hi. I want to buy your voice agent. My budget is approved, I want to start next month.",
+          "reply": "You want to buy our voice agent with an approved budget and plan to start next month. I just need to ask about your business need and who the decision-maker is. What specific business need are you looking to address with our voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1038,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "Yeah. We",
+          "reply": "I didn't catch that. Could you please tell me what specific business need you want to address with our voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1013,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "(unintelligible audio)",
+          "reply": "I didn't catch that. Could you please tell me what specific business need you want to address with our voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 938,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "We need it to answer sales calls.",
+          "reply": "You need the voice agent to answer sales calls. Who is the decision-maker for this purchase?",
+          "tools": [],
+          "ended": false,
+          "ms": 1170,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 5,
+          "user": "I am the decision-maker.",
+          "reply": "Thank you. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1112,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 6,
+          "user": "It's Nina Carter.",
+          "reply": "Your name is Nina Carter, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 768,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Hi. I want to buy your voice agent. My budget is approved, I want to start next month.",
+          "reply": "You want to buy our voice agent with an approved budget and plan to start next month. I just need to ask about your business need and who the decision-maker is. What specific business need are you looking to address with our voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1392,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "Yeah. We",
+          "reply": "I didn't catch that. Could you please tell me what specific business need you want to address with our voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1134,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "(unintelligible audio)",
+          "reply": "I didn't catch that. Could you please tell me what specific business need you want to address with our voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1032,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 4,
+          "user": "We need it to answer sales calls.",
+          "reply": "You need the voice agent to answer sales calls. Who is the decision-maker for this purchase?",
+          "tools": [],
+          "ended": false,
+          "ms": 1079,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 5,
+          "user": "I am the decision-maker.",
+          "reply": "Thank you. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 867,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_from_opening",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 6,
+          "user": "It's Nina Carter.",
+          "reply": "Your name is Nina Carter, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 819,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "My budget is approved, and I want to start next month.",
+          "reply": "Thanks for sharing that you want to buy and have an approved budget with a start next month. To help you best, may I ask what specific business need you want the voice agent to address?",
+          "tools": [],
+          "ended": false,
+          "ms": 1082,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "Yeah. To answer calls from dental clinic and I will be the decision maker.",
+          "reply": "You want the voice agent to answer calls for a dental clinic, and you are the decision-maker. I have your business need, budget, timeline, and decision-maker details. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1028,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "It's Maya Thomas.",
+          "reply": "Your name is Maya Thomas, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 929,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "My budget is approved, and I want to start next month.",
+          "reply": "Thanks for sharing that you want to buy and have an approved budget with a start next month. I just need to know what your business need is for the voice agent and who the decision-maker is. What is your business need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1076,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "Yeah. To answer calls from dental clinic and I will be the decision maker.",
+          "reply": "You want the voice agent to answer calls for a dental clinic, and you are the decision-maker. Now, may I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 884,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "It's Maya Thomas.",
+          "reply": "Your name is Maya Thomas, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 945,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "My budget is approved, and I want to start next month.",
+          "reply": "Thanks for sharing that you want to buy and have an approved budget with a start timeline next month. To help you best, may I ask what specific business need you want the voice agent to address?",
+          "tools": [],
+          "ended": false,
+          "ms": 1126,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "Yeah. To answer calls from dental clinic and I will be the decision maker.",
+          "reply": "You want the voice agent to answer calls for a dental clinic, and you are the decision maker. I have your budget and timeline for next month. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1025,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "It's Maya Thomas.",
+          "reply": "Your name is Maya Thomas, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1128,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -26,6 +26,7 @@ import type { ToolCallFacts } from '../retell';
 import { AvailabilityService } from './availability.service';
 import { BookingSettingsService } from './booking-settings.service';
 import { BookingService } from './booking.service';
+import { nameVerdict, sameName } from './caller-name';
 import { readBackVerdict, spokenEmail } from './email-read-back';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -87,6 +88,23 @@ const SET_UP_CODES = new Set(['BOOKING_NOT_CONFIGURED', 'CALENDAR_NOT_CONNECTED'
 
 const unavailable = (say: string, date?: string): CheckAvailabilityAnswer => ({ status: 'unavailable', ...(date ? { date } : {}), times: [], say });
 const notConfirmed = (say: string): BookAppointmentAnswer => ({ status: 'not_confirmed', say });
+
+const NOT_BOOKED_YET = 'Nothing is booked yet.';
+/** 7 Dec QA: "Can you spell it again?" after the read-back, and the appointment was booked with an address the caller had not agreed to. */
+export function emailBeforeBooking(verdict: Exclude<ReturnType<typeof readBackVerdict>, 'confirmed'>, email: string): BookAppointmentAnswer {
+  const then = 'Call book_appointment again only after the caller has said yes to the address as you said it back. A caller who has no email address, or does not want to give one, is booked with an empty email.';
+  if (verdict === 'refused') return { status: 'confirm_first', say: `${NOT_BOOKED_YET} The caller said that email address is not right. Ask the caller to spell it once more, say it back one character at a time and ask whether it is right. ${then}` };
+  return {
+    status: 'confirm_first',
+    spoken_email: spokenEmail(email),
+    say: `${NOT_BOOKED_YET} The caller has not said yes to this email address. Say it back now exactly as spoken_email gives it, "${spokenEmail(email)}", and ask whether it is right; when the caller asked you to repeat or spell it, that is the answer to give. When the caller corrects it, say the corrected address back the same way first. ${then}`,
+  };
+}
+/** 7 Dec QA: "May I have your full name?" / "Yeah.", and the appointment was booked under the first part of the email address. */
+export const NAME_FIRST: BookAppointmentAnswer = {
+  status: 'name_first',
+  say: `${NOT_BOOKED_YET} The caller has not said that name on this call: a name is never taken from an email address or made up. Ask the caller for their full name now, say it back and ask whether it is right, then call book_appointment again with the name they said. If the caller gives no name this time either, call book_appointment with an empty name.`,
+};
 
 interface Origin {
   workspaceId: string;
@@ -150,7 +168,21 @@ export class BookingToolsService {
       this.log.error(`book_appointment ${facts.callId ?? 'no call id'}: no tool call id in the request; refused`);
       return notConfirmed(NOT_CONFIRMED);
     }
-    const { date, time, name, email, notes } = args.data;
+    const { date, time, email, notes } = args.data;
+    // A name the caller never said is asked for once; passed again, the appointment is booked without it.
+    const unsaid = args.data.name !== '' && nameVerdict(facts.turns, args.data.name) === 'not_said';
+    if (unsaid && !facts.earlier.some((made) => sameName(made.name, args.data.name))) {
+      this.log.log(`book_appointment ${facts.callId ?? 'no call id'}: held back, the name was not said by the caller`);
+      return NAME_FIRST;
+    }
+    const name = unsaid ? '' : args.data.name;
+    if (email) {
+      const verdict = readBackVerdict(facts.turns, email, Number.POSITIVE_INFINITY);
+      if (verdict !== 'confirmed') {
+        this.log.log(`book_appointment ${facts.callId ?? 'no call id'}: held back, address ${verdict}`);
+        return emailBeforeBooking(verdict, email);
+      }
+    }
     try {
       const origin = await this.origin(facts);
       if (!origin) return notConfirmed(NOT_SET_UP);
@@ -187,7 +219,7 @@ export class BookingToolsService {
         time: wallTime(bookedMinutes),
         day,
         spoken_time: at,
-        say: confirmedSay(day, at, Boolean(email)),
+        say: confirmedSay(day, at, Boolean(email), name === ''),
       };
     } catch (error) {
       // A booking still running past the deadline finishes on its own, and its row says how (decision 6).
@@ -254,9 +286,10 @@ export function availabilitySay(day: string, spoken: readonly string[], requeste
 }
 
 /** 2 Dec QA: "confirmed … Someone from the team will text to confirm", and "anything else?" with the goodbye in one turn. */
-export function confirmedSay(day: string, at: string, invitation: boolean): string {
+export function confirmedSay(day: string, at: string, invitation: boolean, noName = false): string {
   return [
     `The appointment is booked and confirmed for ${day} at ${at}. Tell the caller${invitation ? ', and that an invitation is on its way to their email address' : ''}.`,
+    ...(noName ? ['It is booked without a name: tell the caller the team will confirm their name with them, and do not ask for it again.'] : []),
     'Nobody needs to confirm it again: never say the team will confirm, call or text about it.',
     'Then ask whether there is anything else, and stop there: wait for the answer before any goodbye.',
   ].join(' ');
@@ -282,7 +315,6 @@ function callerNumber(facts: ToolCallFacts): string | undefined {
 
 function argsProblem(field: unknown): string {
   if (field === 'email') return 'The email address is not a complete address. Ask the caller to spell it again, read it back, then book again. If they have none, book without an email.';
-  if (field === 'name') return 'The name is missing. Ask the caller for their name, then book again.';
   return 'The date or the time is missing or not in the right form. Check availability for the date, then book one of the times it returns.';
 }
 

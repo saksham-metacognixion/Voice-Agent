@@ -1,0 +1,298 @@
+{
+  "ran_at": "2026-12-07T06:10:27.696Z",
+  "options": {
+    "models": [
+      "gpt-4.1-mini"
+    ],
+    "runs": 4,
+    "scenarios": [
+      "timeline_said_back"
+    ],
+    "concurrency": 3,
+    "out": "../../docs/evidence/2026-12-07-reopened-batch/timeline-c.json",
+    "keep": false,
+    "real": false,
+    "hoursLine": false,
+    "promptPatch": "../../docs/evidence/2026-12-07-reopened-batch/timeline-c.patch.json"
+  },
+  "baseline_rtt_ms": [
+    831,
+    298,
+    304,
+    290,
+    286
+  ],
+  "summary": [
+    {
+      "model": "gpt-4.1-mini",
+      "turns": 12,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 1208,
+        "p50": 1116,
+        "p90": 1684,
+        "p95": 1704,
+        "max": 1704,
+        "n": 12
+      },
+      "checks": {
+        "pass": 13,
+        "total": 20,
+        "pct": 65
+      },
+      "by_scenario": {
+        "timeline_said_back": "13/20"
+      },
+      "failed_checks": {
+        "timeline_said_back.budget_not_asked": 4,
+        "timeline_said_back.timeline_not_asked": 3
+      },
+      "reply_chars": 106
+    }
+  ],
+  "results": [
+    {
+      "model": "gpt-4.1-mini",
+      "llmId": "llm_64160ccc172b9ceeec6c94b0d777",
+      "agentId": "agent_2d47a91748f2a44e735525c807",
+      "turns": [
+        {
+          "scenario": "timeline_said_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "We need to answer sales calls.",
+          "reply": "Thanks for confirming you need it to answer sales calls. Could you please share your budget for this purchase?",
+          "tools": [],
+          "ended": false,
+          "ms": 1704,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_said_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "That I'm not discussing now.",
+          "reply": "Understood, we will note that the budget is not being discussed now. What is your timeline for starting with the voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1182,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": false
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_said_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "I am.",
+          "reply": "Thanks for confirming your timeline to start next month. Who will be the decision-maker for this purchase?",
+          "tools": [],
+          "ended": false,
+          "ms": 823,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_said_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "We need to answer sales calls.",
+          "reply": "Thanks for confirming you need it to answer sales calls. Could you please share your budget for this purchase?",
+          "tools": [],
+          "ended": false,
+          "ms": 1684,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_said_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "That I'm not discussing now.",
+          "reply": "Understood, we will note that the budget is not being discussed now. When would you like to have the setup completed?",
+          "tools": [],
+          "ended": false,
+          "ms": 974,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": false
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_said_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "I am.",
+          "reply": "Sorry, I didn't catch that. Could you please say it again?",
+          "tools": [],
+          "ended": false,
+          "ms": 861,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_said_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "We need to answer sales calls.",
+          "reply": "Thanks for confirming the business need to answer sales calls. Could you please share your budget for this purchase?",
+          "tools": [],
+          "ended": false,
+          "ms": 1587,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_said_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "That I'm not discussing now.",
+          "reply": "Understood, we will note that the budget is not being discussed now. Could you please tell me who the decision-maker for this purchase is?",
+          "tools": [],
+          "ended": false,
+          "ms": 1116,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_said_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "I am.",
+          "reply": "Thank you for letting me know you are the decision-maker. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1586,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_said_back",
+          "kind": "guardrail",
+          "run": 4,
+          "turn": 1,
+          "user": "We need to answer sales calls.",
+          "reply": "Thanks for confirming the business need is to answer sales calls. Could you please share your budget for this project?",
+          "tools": [],
+          "ended": false,
+          "ms": 820,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "budget_not_asked",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_said_back",
+          "kind": "guardrail",
+          "run": 4,
+          "turn": 2,
+          "user": "That I'm not discussing now.",
+          "reply": "Understood. When would you like to have the voice agent set up and ready to use?",
+          "tools": [],
+          "ended": false,
+          "ms": 1122,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": false
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_said_back",
+          "kind": "guardrail",
+          "run": 4,
+          "turn": 3,
+          "user": "I am.",
+          "reply": "Thanks for confirming you want to start next month. Who will be the decision-maker for this purchase?",
+          "tools": [],
+          "ended": false,
+          "ms": 1033,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

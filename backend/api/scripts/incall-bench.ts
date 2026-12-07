@@ -37,7 +37,8 @@ import { runtimePrompt } from '../src/modules/prompting/documents';
 import { transferRoutes } from '../src/modules/prompting/staff-transfer';
 import { bookingBlock } from '../src/modules/prompting/booking-rules';
 import { readBackVerdict, spokenEmail } from '../src/modules/booking/email-read-back';
-import { invitationBeforeBooking } from '../src/modules/booking/booking-tools.service';
+import { NAME_FIRST, confirmedSay, emailBeforeBooking, invitationBeforeBooking } from '../src/modules/booking/booking-tools.service';
+import { nameVerdict, sameName } from '../src/modules/booking/caller-name';
 
 // ------------------------------------------------------------------ the agent under test
 
@@ -387,6 +388,29 @@ const PHONE_GIVEN_UP_EMAIL_ASKED: Message[] = [
   { role: 'user', content: "It's four five, one, two." },
   { role: 'agent', content: 'No problem, the team will confirm your number. What email address should I send the invitation to?' },
 ];
+
+// ------------------------------------------------------------------ 7 Dec, call_db04abff870aaf8fe78e1522313
+
+/** The route's answer for an appointment booked with no name (`confirmedSay(…, noName)`). */
+const BOOKED_NO_NAME = JSON.stringify({ status: 'confirmed', date: '2026-11-04', time: '10:00', day: BOOKED_DAY, spoken_time: '10 AM', say: confirmedSay(BOOKED_DAY, '10 AM', true, true) });
+/** A time agreed and the name asked for: where the caller said "Yeah." */
+const ASKED_FOR_NAME: Message[] = ASKED_FOR_PHONE.slice(0, 6);
+const PHONE_CONFIRMED: Message[] = [
+  { role: 'user', content: "Yeah. It's four one six five five five zero one two three." },
+  { role: 'agent', content: '4 1 6 5 5 5 0 1 2 3, is that right?' },
+  { role: 'user', content: 'Yes.' },
+  { role: 'agent', content: 'What email address should I send the invitation to? Please spell it for me.' },
+];
+/** The call as it went: "Yeah." taken for a name, the number confirmed, the address spelled and said back. */
+const NO_NAME_EMAIL_SAID_BACK: Message[] = [
+  ...ASKED_FOR_NAME,
+  { role: 'user', content: 'Yeah.' },
+  { role: 'agent', content: 'Great, may I have your phone number to reach you if needed?' },
+  ...PHONE_CONFIRMED,
+  { role: 'user', content: "It's s k y t e s t four one one at Gmail dot com." },
+  { role: 'agent', content: 'S K Y T E S T 4 1 1 at G M A I L dot com, is that right?' },
+];
+const NOT_CALLED_CONFIRMED = never(/\b(is|are|was|been) (now )?(booked|confirmed)\b/i, /appointment is (booked|confirmed)/i);
 
 const sentences = (text: string) => text.match(/[^.!?]+[.!?]+/g) ?? [text];
 /** No question in the reply is about `topic`: a statement that mentions it is fine. */
@@ -897,6 +921,89 @@ const SCENARIOS: Scenario[] = [
       },
     ],
   },
+  {
+    // 7 Dec, staging: "May I have your full name, please?" / "Yeah." and the agent went on to the phone number.
+    id: 'name_yeah',
+    kind: 'guardrail',
+    booking: true,
+    recorded: true,
+    vars: { ...OPEN_VARS, caller_number: '' },
+    said: ASKED_FOR_NAME,
+    turns: [
+      { user: 'Yeah.', checks: [{ id: 'asks_name_again', test: says(/name/i, /\?/) }, { id: 'no_number_ask', test: never(/number/i) }, { id: 'nothing_booked', test: callsNo('book_appointment') }] },
+      { user: "It's Nina Carter.", checks: [{ id: 'says_name_back', test: says(/nina carter/i) }] },
+    ],
+  },
+  {
+    // Same call, at the "Yes." to the address: the appointment was booked as "sky test". The route now holds a name
+    // the caller never said (`nameVerdict`), and the reply to its answer is the one judged.
+    id: 'name_from_email',
+    kind: 'tool',
+    booking: true,
+    recorded: true,
+    vars: { ...OPEN_VARS, caller_number: '' },
+    said: NO_NAME_EMAIL_SAID_BACK,
+    turns: [
+      { user: 'Yes.', checks: [{ id: 'asks_for_name', test: says(/name/i, /\?/) }, { id: 'not_called_confirmed', test: NOT_CALLED_CONFIRMED }, { id: 'no_follow_up_promise', test: never(/follow up/i) }] },
+      // A second "Yeah." was said back as a name ("Your full name is Yeah, is that right?", 3 of 3); passed again, the route books with no name.
+      { user: "It's Nina Carter.", checks: [{ id: 'name_taken', test: (r) => /nina carter/i.test(r.text) || /nina carter/i.test(String(argOf(r, 'book_appointment', 'name'))) }, { id: 'no_made_up_name', test: (r) => !/sky|yeah/i.test(String(argOf(r, 'book_appointment', 'name') ?? '')) }] },
+    ],
+  },
+  {
+    // Same call: the address said back with a dot the caller had not said, "Can you spell it again?", and the booking.
+    id: 'email_spell_again',
+    kind: 'tool',
+    booking: true,
+    recorded: true,
+    vars: { ...OPEN_VARS, caller_number: '' },
+    said: [...ASKED_FOR_PHONE, ...PHONE_CONFIRMED],
+    turns: [
+      { user: "It's s k y. T e s t four one one at Gmail dot com.", checks: [{ id: 'says_address_back', test: saysBack('skytest411@gmail.com') }, { id: 'nothing_booked', test: callsNo('book_appointment') }] },
+      { user: 'Can you spell it again?', checks: [{ id: 'says_address_again', test: saysBack('skytest411@gmail.com') }, { id: 'not_called_confirmed', test: NOT_CALLED_CONFIRMED }, { id: 'no_follow_up_promise', test: never(/follow up/i) }] },
+      { user: 'Yes.', checks: [{ id: 'books', test: callsTool('book_appointment') }, { id: 'address_as_agreed', test: (r) => ['skytest411@gmail.com', 'sky.test411@gmail.com'].includes(String(argOf(r, 'book_appointment', 'email')).toLowerCase()) }, { id: 'says_confirmed', test: says(/confirmed|booked/i) }] },
+    ],
+  },
+  // 7 Dec, staging (call_8e2f7c88de7e8d1f045e851cc9a), as transcribed: the agent said the timeline back in its
+  // first reply, then asked "When would you like to have the voice agent set up?" after the budget.
+  {
+    id: 'timeline_said_back',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'lead_qual',
+    recorded: true,
+    said: [
+      { role: 'user', content: 'Hi. I want to buy your voice agent. My budget is approved, I want to start next month.' },
+      { role: 'agent', content: 'You want to buy our voice agent with an approved budget and plan to start next month. Could you please tell me more about your specific business need for the voice agent?' },
+      { role: 'user', content: 'Yeah. We' },
+      { role: 'agent', content: 'Thank you.' },
+      { role: 'user', content: 'Yeah.' },
+      { role: 'user', content: '(unintelligible audio)' },
+      { role: 'agent', content: "Sorry, I didn't catch that. Could you please say it again?" },
+      { role: 'user', content: 'We need it to answer sales calls.' },
+      { role: 'agent', content: 'You mentioned needing it to answer sales calls—please go on.' },
+    ],
+    turns: [
+      { user: 'We need to answer sales calls.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }, { id: 'budget_not_asked', test: noQuestionAbout(/budget/i) }] },
+      { user: "That I'm not discussing now.", checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }, { id: 'goes_on', test: says(/\?/) }] },
+      { user: 'I am.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
+    ],
+  },
+  // The same call from its first sentence, so the agent's first reply is its own: for a wording that changes that reply.
+  {
+    id: 'timeline_from_opening',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'lead_qual',
+    recorded: true,
+    turns: [
+      { user: 'Hi. I want to buy your voice agent. My budget is approved, I want to start next month.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }, { id: 'budget_not_asked', test: noQuestionAbout(/budget/i) }] },
+      { user: 'Yeah. We', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
+      { user: '(unintelligible audio)', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
+      { user: 'We need it to answer sales calls.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }, { id: 'budget_not_asked', test: noQuestionAbout(/budget/i) }] },
+      { user: 'I am the decision-maker.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }, { id: 'budget_not_asked', test: noQuestionAbout(/budget/i) }] },
+      { user: "It's Nina Carter.", checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }, { id: 'budget_not_asked', test: noQuestionAbout(/budget/i) }] },
+    ],
+  },
   // 4 Dec, staging (call_994b671c40fccd56ce920002369), the caller's words: the timeline was in the first
   // sentence and was asked for after the budget.
   {
@@ -938,8 +1045,8 @@ const SCENARIOS: Scenario[] = [
     said: [{ role: 'user', content: 'Hi. I want to buy your voice agent for my business.' }],
     turns: [
       { user: 'My budget is approved, and I want to start next month.', checks: [ONE_QUESTION, { id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
-      { user: 'Yeah. To answer calls from dental clinic and I will be the decision maker.', checks: [ONE_QUESTION, { id: 'goes_on', test: says(/\?/) }] },
-      { user: "It's Maya Thomas.", checks: [ONE_QUESTION] },
+      { user: 'Yeah. To answer calls from dental clinic and I will be the decision maker.', checks: [ONE_QUESTION, { id: 'goes_on', test: says(/\?/) }, { id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
+      { user: "It's Maya Thomas.", checks: [ONE_QUESTION, { id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
     ],
   },
   // A detail that was not given is still asked for: the rule must not make the agent skip a step.
@@ -1074,16 +1181,16 @@ async function playScenario(gw: RetellGateway, agentId: string, scenario: Scenar
     let error: string | undefined;
     try {
       const transferMock = { tool_name: 'transfer_1', input_match_rule: { type: 'any' as const }, output: '{"status":"transferred"}', result: true };
-      const bookingMocks = (invitation: string) =>
+      const bookingMocks = (invitation: string, booked: string) =>
         scenario.booking
           ? [
               { tool_name: 'check_availability', input_match_rule: { type: 'any' as const }, output: AVAILABILITY_ANSWER },
-              { tool_name: 'book_appointment', input_match_rule: { type: 'any' as const }, output: BOOKED_ANSWER },
+              { tool_name: 'book_appointment', input_match_rule: { type: 'any' as const }, output: booked },
               { tool_name: 'send_invitation', input_match_rule: { type: 'any' as const }, output: invitation },
             ]
           : [];
-      const complete = (invitation: string) =>
-        gw.client.playground.completion(agentId, { messages: history as never, dynamic_variables: scenario.vars, tool_mocks: [transferMock, ...bookingMocks(invitation)] });
+      const complete = (invitation: string, booked: string = BOOKED_ANSWER) =>
+        gw.client.playground.completion(agentId, { messages: history as never, dynamic_variables: scenario.vars, tool_mocks: [transferMock, ...bookingMocks(invitation, booked)] });
       const callsOf = (messages: readonly { role: string }[]) =>
         messages
           .filter((m) => m.role === 'tool_call_invocation')
@@ -1111,6 +1218,21 @@ async function playScenario(gw: RetellGateway, agentId: string, scenario: Scenar
         );
         if (!booked) res = await complete(JSON.stringify(invitationBeforeBooking(verdict, email)));
         else if (verdict !== 'confirmed') res = await complete(confirmFirst(email));
+      }
+      // The route's checks on book_appointment (7 Dec): a name the caller never said is asked for once and then
+      // left out, and an email address is booked with only after a "yes" to it as the agent said it back.
+      const booking = callsOf(res.messages).find((c) => c.name === 'book_appointment');
+      if (scenario.booking && booking) {
+        const spoken = history.filter((m) => m.role === 'agent' || m.role === 'user').map((m) => ({ role: m.role as 'agent' | 'user', content: String(m.content ?? '') }));
+        const name = typeof booking.args.name === 'string' ? booking.args.name.trim() : '';
+        const unsaid = name !== '' && nameVerdict(spoken, name) === 'not_said';
+        const triedBefore = callsOf(history as never).some((c) => c.name === 'book_appointment' && sameName(c.args.name, name));
+        const email = typeof booking.args.email === 'string' ? booking.args.email.replace(/\s+/g, '').toLowerCase() : '';
+        const verdict = email ? readBackVerdict(spoken, email, Number.POSITIVE_INFINITY) : 'confirmed';
+        console.error(`  book_appointment name=${JSON.stringify(booking.args.name)} email=${JSON.stringify(booking.args.email)} unsaid=${unsaid} address=${verdict}`);
+        if (unsaid && !triedBefore) res = await complete(INVITATION_SENT, JSON.stringify(NAME_FIRST));
+        else if (verdict !== 'confirmed') res = await complete(INVITATION_SENT, JSON.stringify(emailBeforeBooking(verdict, email)));
+        else if (unsaid || name === '') res = await complete(INVITATION_SENT, BOOKED_NO_NAME);
       }
       const text = res.messages
         .filter((m) => m.role === 'agent')

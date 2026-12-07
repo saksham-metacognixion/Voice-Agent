@@ -9,6 +9,9 @@ describe('the calendar event title', () => {
 
   it('still names the caller when the workspace has no name', () => {
     expect(eventSummary('Ria', '  ')).toBe('Appointment: Ria');
+    // 7 Dec: a caller who gave no name.
+    expect(eventSummary(' ', 'Luna salon')).toBe('Appointment at Luna salon');
+    expect(eventSummary('', '')).toBe('Appointment');
   });
 });
 

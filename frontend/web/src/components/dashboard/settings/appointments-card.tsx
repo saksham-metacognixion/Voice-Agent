@@ -40,7 +40,7 @@ export function AppointmentsCard() {
       card: 'subtitle',
       cell: (a) => (
         <span className="flex min-w-0 flex-col">
-          <span className="break-words" dir="auto">{a.caller_name}</span>
+          <span className="break-words" dir="auto">{a.caller_name || tb('noName')}</span>
           {a.caller_phone ? <span className="text-xs text-muted-foreground" dir="ltr">{formatPhone(a.caller_phone)}</span> : null}
           {a.caller_email ? <span className="break-all text-xs text-muted-foreground" dir="ltr">{a.caller_email}</span> : null}
         </span>

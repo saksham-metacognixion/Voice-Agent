@@ -68,4 +68,21 @@ describe('an email address as it is said back', () => {
       expect(readBackVerdict([agent(`Your email address is ${spokenEmail(email)}, is that right?`), user('Yes.')], email), email).toBe('confirmed');
     }
   });
+
+  it('takes only a yes as agreement: 7 Dec, "Can you spell it again?" was booked', () => {
+    const said = agent('S K Y dot T E S T 4 1 1 at G M A I L dot com, is that right?');
+    expect(readBackVerdict([said, user('Can you spell it again?')], 'sky.test411@gmail.com')).toBe('unanswered');
+    expect(readBackVerdict([said, user("It's s k y t e s t four one one at Gmail dot com.")], 'sky.test411@gmail.com')).toBe('unanswered');
+    expect(readBackVerdict([said, user('(unintelligible audio)')], 'sky.test411@gmail.com')).toBe('unanswered');
+    expect(readBackVerdict([said, user("That's not right.")], 'sky.test411@gmail.com')).toBe('refused');
+    for (const yes of ['Yes.', 'Yeah, that is it.', 'Correct.', "That's right.", 'Mm-hmm.', 'Uh-huh.', 'Okay.', 'Oui, exactement.', 'نعم']) {
+      expect(readBackVerdict([said, user(yes)], 'sky.test411@gmail.com'), yes).toBe('confirmed');
+    }
+  });
+
+  it('looks further back when asked to: an address agreed to before other details', () => {
+    const turns = [agent('d a n a at example dot test, is that right?'), user('Yes.'), agent('A phone number?'), user('No.'), agent('Okay.'), agent('What is it for?'), agent('Thanks.')];
+    expect(readBackVerdict(turns, 'dana@example.test')).toBe('not_said_back');
+    expect(readBackVerdict(turns, 'dana@example.test', Number.POSITIVE_INFINITY)).toBe('confirmed');
+  });
 });

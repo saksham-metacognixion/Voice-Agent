@@ -100,4 +100,12 @@ describe('the booking rules in the runtime prompt', () => {
     expect(block).toMatch(/never tell the caller an invitation is being sent before the appointment is booked/);
     expect(block).toMatch(/pass an empty phone: never pass the few digits you heard, never say you have noted them, and never ask for the number again before you book/);
   });
+
+  it('says what a name is, what agreement to an address is, and that a held-back booking is not a failed one (7 Dec)', () => {
+    const block = bookingBlock();
+    expect(block).toMatch(/Only a "yes" to the address as you said it back lets you book with it: when the caller asks you to repeat or spell it instead, say it back again and ask whether it is right/);
+    expect(block).toMatch(/"yes" or "yeah" to "May I have your full name\?" is not a name, so ask for it once more, and never take a name from an email address/);
+    expect(block).toMatch(/When you asked for the name twice and the caller gave none, pass an empty name/);
+    expect(block).toMatch(/status "name_first" or "confirm_first", nothing is booked yet and nothing has gone wrong: do what the result says/);
+  });
 });
