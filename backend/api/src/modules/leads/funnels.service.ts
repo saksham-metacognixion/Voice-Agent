@@ -30,6 +30,7 @@ import { z } from 'zod';
 import { AppError } from '../../common/errors/app-error';
 import type { WorkspaceContext } from '../auth';
 import { PlatformConfigService } from '../config';
+import { assertLeadsEnabled } from './leads-flag';
 
 type Db = Prisma.TransactionClient;
 type StageRow = Prisma.StageGetPayload<object>;
@@ -136,9 +137,8 @@ function assertValidShape(stages: readonly TemplateStage[]): void {
 export class FunnelsService {
   constructor(private readonly config: PlatformConfigService) {}
 
-  private async assertEnabled(ctx: WorkspaceContext): Promise<void> {
-    const flags = await this.config.flagsFor(ctx.workspaceId);
-    if (flags.flags.leads !== true) throw new AppError('LEADS_DISABLED', 'Leads is not available for this workspace yet.');
+  private assertEnabled(ctx: WorkspaceContext): Promise<void> {
+    return assertLeadsEnabled(this.config, ctx);
   }
 
   async templates(ctx: WorkspaceContext): Promise<FunnelTemplatesResponse> {

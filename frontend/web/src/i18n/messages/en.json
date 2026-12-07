@@ -3539,7 +3539,8 @@
           "by": "by {name}",
           "source": {
             "call": "A call",
-            "manual": "Typed in"
+            "manual": "Typed in",
+            "lead": "A lead"
           },
           "remove": "Remove",
           "removeTitle": "Take {number} off the list?",

@@ -134,3 +134,27 @@ export function toBookingPhone(input: string, country: string | null | undefined
     return null;
   }
 }
+
+export type LeadPhoneType = 'mobile' | 'landline' | 'other';
+
+/**
+ * A lead's phone as typed in "+ Lead" or a CSV cell (CRM §6.2): E.164 with the workspace's
+ * country as the default region, and whether it is a mobile or a landline. Null when it is not
+ * a real number. A lead's number is dialled, so the test is `isValid()`, not the length.
+ */
+export function toLeadPhone(input: string, country: string | null | undefined): { e164: string; type: LeadPhoneType } | null {
+  const value = input.trim();
+  if (!/^(?:\+|00)?[\d\s().-]+$/.test(value)) return null;
+  const international = typedInternational(value);
+  const region = country && /^[a-z]{2}$/i.test(country) ? (country.toUpperCase() as CountryCode) : undefined;
+  if (!international && !region) return null;
+  try {
+    const parsed = international ? parsePhoneNumberFromString(international) : parsePhoneNumberFromString(value, region);
+    if (!parsed?.isValid()) return null;
+    const kind = parsed.getType();
+    const type: LeadPhoneType = kind === 'MOBILE' ? 'mobile' : kind === 'FIXED_LINE' ? 'landline' : 'other';
+    return { e164: parsed.number, type };
+  } catch {
+    return null;
+  }
+}

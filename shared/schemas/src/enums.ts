@@ -59,6 +59,8 @@ export const sseTopic = z.union([
   z.string().regex(/^agent:[0-9a-f-]+$/),
   z.string().regex(/^call:[A-Za-z0-9_-]+$/),
   z.string().regex(/^activation:[0-9a-f-]+$/),
+  /** CRM §13: one lead's card and timeline changed (ADR 0053). */
+  z.string().regex(/^lead:[0-9a-f-]+$/),
 ]);
 
 /**

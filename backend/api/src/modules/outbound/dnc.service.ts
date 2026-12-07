@@ -102,7 +102,7 @@ function toResponse(r: DncRow, createdByName: string | null): DncEntryResponse {
   return {
     id: r.id,
     e164: r.e164,
-    source: r.source === 'call' ? 'call' : 'manual',
+    source: r.source === 'call' || r.source === 'lead' ? r.source : 'manual',
     reason: r.reason,
     created_by_name: createdByName,
     created_at: r.createdAt.toISOString(),

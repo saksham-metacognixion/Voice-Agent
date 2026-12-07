@@ -217,6 +217,26 @@ only the easier build. These are owed the spec owner's sign-off as spec amendmen
 Three of these (do-not-call, the queue, the stage types) are contradictions inside the spec,
 not disagreements with it.
 
+### 10. The leads API (built 7 Dec)
+
+CRM §13's Leads row, for C1 (board and table) and C2 (lead detail). Behind the same `leads`
+flag. Decided while building it, each owed the spec owner's sign-off like §9:
+
+| Spec says | Built | Why |
+| --- | --- | --- |
+| `POST /leads/:id/call-now` (§13, C1, C2) | **not built** | Nothing consumes `call_queue` yet. A "call now" pressed before the dialer exists would be a queued row that rings the person whenever the dialer ships, days or weeks later. It comes with the dialer and goes through `decideOutbound()` there. |
+| "Merge with…" (C2), no semantics | the duplicate must be in the same funnel; the survivor (open or parked) keeps its values and takes the duplicate's only where it has none; the duplicate gets `merged_into_id` and `deleted_at`, and its timeline is read on the survivor's | A merge across funnels is a hand-off. Soft retirement keeps the duplicate's calls and history readable. **Consent moves only between leads of one contact**: consent is given for a phone, and a merge of two numbers must not make the second one callable. |
+| "Hand off" linked both ways (§5.5) | one column, the new lead's `previous_lead_id`; the source reads it back as `links[].relation = next` | No second column to keep in step. The same column is the re-entry link, which is the same relation. |
+| `GET /leads` "board grouping by funnel" | `GET /leads` (table) and `GET /leads/board` (columns, counts, first cards) | Two response shapes, two routes: one typed contract each. A column's next cards are the table route filtered to its stage, with the same sort. |
+| "Notes on the timeline" (C2), no route in §13 | `POST /leads/:id/notes`, a `lead_activities` row of type `note` | The timeline is `lead_activities`; a note is one more entry, append-only like the rest. |
+| `dnc_entries.source` `lead_request/manual/admin` (§12) | `call / manual / lead` | §3 kept our list; `lead` is a number marked from a lead's card. |
+| a manual move of a parked lead (unspecified) | it stays parked between open stages; Won and Lost close it; a move out of Won or Lost reopens | Parked means the number did not answer or does not work (§7 #2). Moving the card is not evidence it now does. |
+| bulk actions (C1), no semantics for a partial failure | each lead in its own transaction, judged as its single route judges it; refusals come back in `skipped` | One lead that needs a reason, or already has a lead in the target funnel, must not undo or block the other 499. |
+| plan "Leads stored" (§11) | **not enforced yet** | With the funnel limits (§8), in the pricing config. |
+
+A viewer reads every lead with the phone masked, and a viewer's search never matches phone
+digits: a masked column that can be searched would just be a slower way to read the number.
+
 ## Alternatives considered
 
 - **A second gate function for leads.** Two lists of rules drift; the D18 addenda are five
@@ -236,8 +256,10 @@ not disagreements with it.
 
 - Migration `20261204090000_leads_module`; Prisma models; the RLS matrix and the append-only
   suite cover the new tables (`backend/db/test`).
-- `decideOutbound()`, the lead source, the lead cap and `NO_CONSENT` are built with the
-  dialer, not here. Until then nothing can dial a lead: there is no code path.
+- `decideOutbound()`, the lead source, the lead cap, `NO_CONSENT` and call-now are built
+  with the dialer, not here. Until then nothing can dial a lead: there is no code path.
+- The leads API (§10): `modules/leads/leads.service.ts`, exit check
+  `test/d27-leads.e2e.test.ts` and `shared/schemas/src/lead-records.test.ts`.
 - **Still open and outside engineering**: counsel on §17 #10 and on ADR 0031 §3–§4; whether
   a platform-bought number may dial Canada (its docs say US only) — the P0 live tests.
 - The P0 live tests and the 20-transcript accuracy run cost money (real calls, real model

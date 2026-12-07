@@ -1650,7 +1650,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   (`supportPath()`), the Customer 360 `tickets` tab, and the portal's Help page form +
   "My tickets". Exit check: `test/d13-support.e2e.test.ts` (16 cases).
 
-**Leads (CRM spec, ADR 0053) — schema, funnels and stages so far**
+**Leads (CRM spec, ADR 0053) — schema, funnels, stages and the leads API so far**
 
 - **Nothing can dial a lead yet.** There is no route, no dialer and no lead source in
   `decideOutbound()`. When it is built, a dial goes through that one gate with `consent` in
@@ -1709,15 +1709,51 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   changed: that is the "republish the agent" signal.
 - A funnel is archived only when it is not the default and holds no open or parked lead
   (`409 FUNNEL_HAS_LEADS`); an archived funnel refuses every change.
-- **Not built yet**: plan limits on funnels and stages (CRM §5.10), the playbook preview and
-  test-decision routes, C6's "move leads to…" before a stage delete, the portal screens and
-  the three-locale copy for the new error codes. Every departure from the CRM spec is
+- **Not built yet**: plan limits on funnels, stages and stored leads (CRM §5.10, §11), the
+  playbook preview and test-decision routes, C6's "move leads to…" before a stage delete,
+  `POST /leads/:id/call-now`, the portal screens and the three-locale copy for the new error
+  codes. Every departure from the CRM spec is
   reviewed in ADR 0053 §9 and owes the owner's sign-off.
 - Exit check for funnels: `pnpm --filter @portal/api test:e2e test/d26-funnels.e2e.test.ts`
   (16) and `shared/schemas/src/leads.test.ts` (9). Needs `pnpm db:seed` for the templates.
   By hand: `docs/tools/postman/d26-leads-funnels.postman_collection.json` (33 requests, local
   only) after `pnpm --filter @portal/api leads:flag <workspace_id> on` (dev only; writes the
   workspace's flag override and drops its cached flags).
+- **Leads routes (CRM §13 Leads, C1/C2, ADR 0053 §10)**, `LeadsService`, same flag:
+  `GET /leads` (the C1 filters, a §16 page with `total`), `GET /leads/board` (one column per
+  live stage of a funnel, the default when none is named, with counts; a column continues
+  through `GET /leads?stage_id=&cursor=`), `POST /leads`, `GET|PATCH|DELETE /leads/:id`,
+  `PATCH /leads/:id/stage`, `POST /leads/:id/notes|handoff|dnc|merge`, `POST /leads/bulk`,
+  `POST /leads/export` (streamed CSV, `client: false`). Any member reads; editors and up
+  write; delete (one or bulk) is owner/admin. **A viewer gets the phone masked**
+  (`maskNumber`) and a viewer's free-text search never matches on phone digits.
+- **The view is one file, `lead-view.ts`**: `leadWhere` / `leadOrder` / `toSummary` for the
+  table, the board and the export alike. Deleted and merged leads are never listed.
+- **A manual move is `stageMove()`** in `@portal/schemas` (pure): back (an earlier position,
+  Lost → Won included) needs a `reason`, Lost a `lost_reason`; Won/Lost set the status, a
+  move out of them reopens, a parked lead stays parked between open stages. It writes
+  `stage_history` `manual`, sets `manual_hold`, resets the stage counters and the stuck flag.
+- **One live lead per person per funnel answers `409 LEAD_EXISTS`** on create, reopen,
+  hand-off and bulk: a look first, the unique index's violation mapped to the same code.
+  The person is a `contacts` row found or created by phone (`toLeadPhone`, the workspace
+  country as default region; `createMany … skipDuplicates`, empty details filled, never
+  overwritten). A person with a closed lead in the funnel comes back linked (`previous_lead_id`).
+- **Hand-off** copies consent and card to a new lead in another active funnel
+  (`previous_lead_id` = the source; the source's `links` read it as `next`); a phone on
+  `dnc_entries` is `409 DNC_LISTED`. **Merge** folds a duplicate of the same funnel into an
+  open or parked lead: the survivor's values win, the duplicate's fill the gaps, consent moves
+  only between leads of one contact; the duplicate gets `merged_into_id` + `deleted_at` and
+  its timeline shows on the survivor's. **DNC** is a `dnc_entries` row, `source = lead`.
+- **Every change is a `lead_activities` row** (the C2 timeline, newest 100 on `GET /leads/:id`);
+  delete, do-not-call, hand-off, merge, bulk and export also write `audit_log`. Frames go out
+  on `lead:{id}` after the commit (`created`, `updated`, `stage_changed`, `deleted`, `merged`).
+- **Bulk runs each lead in its own transaction**, judged as its single route judges it; a
+  refusal is `skipped: [{id, code, message}]`, not a failed request.
+- **No call-now yet**: nothing reads `call_queue`, and a row written today would ring the
+  person whenever the dialer ships. Pausing, closing, deleting or a DNC still cancels a lead's
+  `queued` rows so the dialer starts clean.
+- Exit check for leads: `pnpm --filter @portal/api test:e2e test/d27-leads.e2e.test.ts` (22)
+  and `shared/schemas/src/lead-records.test.ts` (15).
 
 **Booking (ADR 0052; the tool call is ADR 0050)**
 
@@ -2104,7 +2140,7 @@ throws and never waits past its budget (ADR 0010 §6).
 - Long operations return `202 {job_id}`; the client subscribes to SSE and falls back to
   `GET /jobs/:id` every 3 s.
 - SSE topics: `wallet`, `alerts` (D7: `opened` / `resolved` / `dismissed`), `notifications`
-  (ADR 0041: `new {kind}`), `agent:{id}`, `call:{id}`, `activation:{id}`. `GET /events` is an ordinary
+  (ADR 0041: `new {kind}`), `agent:{id}`, `call:{id}`, `activation:{id}`, `lead:{id}` (ADR 0053). `GET /events` is an ordinary
   authenticated route (the client is `@microsoft/fetch-event-source`), narrowed with `?topics=`, and
   only ever carries `ctx.workspaceId`'s own channel. **Every open stream is ended on
   shutdown** (`EventsController.beforeApplicationShutdown`): Fastify's close forces only

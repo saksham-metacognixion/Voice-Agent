@@ -269,7 +269,8 @@ export type CallbackResponse = z.infer<typeof callbackResponse>;
 
 // ------------------------------------------------------------------ the workspace's do-not-call list
 
-export const dncSource = z.enum(['call', 'manual']);
+/** `lead` = marked from a lead's card (CRM §13 `POST /leads/:id/dnc`). */
+export const dncSource = z.enum(['call', 'manual', 'lead']);
 
 export const dncEntryResponse = z.object({
   id: uuid,

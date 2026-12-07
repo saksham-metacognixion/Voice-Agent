@@ -3539,7 +3539,8 @@
           "by": "par {name}",
           "source": {
             "call": "Un appel",
-            "manual": "Saisi à la main"
+            "manual": "Saisi à la main",
+            "lead": "Un prospect"
           },
           "remove": "Retirer",
           "removeTitle": "Retirer le {number} de la liste?",

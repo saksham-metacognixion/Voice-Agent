@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isoDateTime, uuid } from './common.js';
+import { isoDateTime, paginationQuery, uuid } from './common.js';
 
 /*
  * Leads (CRM spec §5, ADR 0053): funnels and their stages. The shape rules of a funnel are
@@ -262,4 +262,382 @@ export function stageKeyFor(name: string, taken: ReadonlySet<string>): string {
   let n = 2;
   while (taken.has(`${base}_${n}`)) n += 1;
   return `${base}_${n}`;
+}
+
+/*
+ * Leads (CRM §13 "Leads", screens C1 and C2). A lead is one person's way through one funnel;
+ * the person is a `contacts` row keyed by phone. Nothing here dials: a lead is created, read,
+ * edited and moved by hand, and the dialer and the post-call processor come later.
+ */
+
+export const LEADS_BULK_MAX = 500;
+export const LEAD_TAGS_MAX = 20;
+export const LEAD_FIELDS_MAX = 30;
+export const LEADS_EXPORT_MAX_ROWS = 10_000;
+export const LEAD_TIMELINE_MAX = 100;
+
+/** `lost` = a person decided; `unreachable` and `bad_number` are parked (ADR 0053 §7). */
+export const leadStatus = z.enum(['open', 'won', 'lost', 'unreachable', 'bad_number']);
+export type LeadStatus = z.infer<typeof leadStatus>;
+
+/** CRM §6.2. `none` = never dialled (the card's "No consent" chip). */
+export const consentSource = z.enum(['web_form', 'phone_optin', 'written', 'existing_customer', 'other', 'none']);
+export type ConsentSource = z.infer<typeof consentSource>;
+
+export const leadActivityType = z.enum(['import', 'rule', 'dial', 'call', 'stage', 'field_update', 'note', 'task', 'dnc', 'handoff', 'stuck', 'merge']);
+export type LeadActivityType = z.infer<typeof leadActivityType>;
+
+export const leadActorType = z.enum(['ai', 'user', 'system']);
+export const leadNextAction = z.enum(['dial', 'task', 'none', 'handoff']);
+export const leadPhoneType = z.enum(['mobile', 'landline', 'other']);
+
+/** Where a card field's value came from (C2 "each shows origin CSV / call n / manual"). */
+export const leadFieldOrigin = z.enum(['csv', 'call', 'manual']);
+export const leadFieldScalar = z.union([z.string().max(2000), z.number().finite(), z.boolean()]);
+
+/** One stored card field: `leads.fields_json[key]`. */
+export const leadField = z.object({
+  value: leadFieldScalar.nullable(),
+  origin: leadFieldOrigin,
+  /** The model's confidence for a value read from a call; null for a typed one. */
+  confidence: z.number().min(0).max(1).nullable().default(null),
+  /** False = applied below the auto-apply threshold (CRM §5.6 #4): shown "unconfirmed". */
+  confirmed: z.boolean().default(true),
+  call_id: z.string().nullable().default(null),
+  updated_at: isoDateTime,
+});
+export type LeadField = z.infer<typeof leadField>;
+
+/** A card field's key: what a CSV header and a stage's capture field are matched on. */
+export const leadFieldKey = key;
+
+export const leadContact = z.object({
+  id: uuid,
+  /** E.164, or masked (`+1••••••••23`) for a viewer (CRM §10 C1). */
+  phone: z.string(),
+  phone_masked: z.boolean(),
+  phone_type: leadPhoneType.nullable(),
+  email: z.string().nullable(),
+  first_name: z.string().nullable(),
+  last_name: z.string().nullable(),
+  company: z.string().nullable(),
+  timezone: z.string().nullable(),
+  language: z.string().nullable(),
+});
+export type LeadContact = z.infer<typeof leadContact>;
+
+/** A lead as the board and the table show it. */
+export const leadSummary = z.object({
+  id: uuid,
+  contact: leadContact,
+  funnel_id: uuid,
+  stage_id: uuid,
+  list_id: uuid.nullable(),
+  position: z.number().int().nullable(),
+  owner_user_id: uuid.nullable(),
+  source: z.string().nullable(),
+  consent_source: consentSource,
+  consent_at: isoDateTime.nullable(),
+  interest_level: z.number().int().min(1).max(5).nullable(),
+  status: leadStatus,
+  lost_reason: lostReason.nullable(),
+  value: z.number().nullable(),
+  stuck: z.boolean(),
+  stuck_since: isoDateTime.nullable(),
+  needs_review: z.boolean(),
+  dial_paused: z.boolean(),
+  /** A manual move holds the AI's moves until the next touch (CRM §5.5). */
+  manual_hold: z.boolean(),
+  attempts: z.number().int(),
+  touches: z.number().int(),
+  touches_in_stage: z.number().int(),
+  entered_stage_at: isoDateTime,
+  last_outcome: z.string().nullable(),
+  last_call_at: isoDateTime.nullable(),
+  next_action_type: leadNextAction,
+  next_action_at: isoDateTime.nullable(),
+  tags: z.array(z.string()),
+  /** Re-entry or hand-off: the lead this person had before ("Prev: Lost" chip). */
+  previous_lead_id: uuid.nullable(),
+  /** The phone is on the workspace's do-not-call list: never dialled, never handed off. */
+  dnc: z.boolean(),
+  created_at: isoDateTime,
+  updated_at: isoDateTime,
+});
+export type LeadSummary = z.infer<typeof leadSummary>;
+
+export const leadTimelineItem = z.object({
+  id: uuid,
+  /** The lead the entry was written on: this one, or a duplicate merged into it. */
+  lead_id: uuid,
+  type: leadActivityType,
+  payload: z.record(z.unknown()).nullable(),
+  call_id: z.string().nullable(),
+  actor_type: leadActorType,
+  actor_user_id: uuid.nullable(),
+  /** Co-members only: someone who has left reads as null. */
+  actor_name: z.string().nullable(),
+  created_at: isoDateTime,
+});
+export type LeadTimelineItem = z.infer<typeof leadTimelineItem>;
+
+/** The lead before this one (`previous`) and the leads made from it (`next`), across funnels. */
+export const leadLink = z.object({
+  id: uuid,
+  relation: z.enum(['previous', 'next']),
+  funnel_id: uuid,
+  stage_id: uuid,
+  status: leadStatus,
+  lost_reason: lostReason.nullable(),
+  updated_at: isoDateTime,
+});
+export type LeadLink = z.infer<typeof leadLink>;
+
+/** C2: the card, its fields with their origins, the linked leads and the newest timeline entries. */
+export const leadDetail = leadSummary.extend({
+  fields: z.record(leadField),
+  links: z.array(leadLink),
+  /** Newest first, at most `LEAD_TIMELINE_MAX`, merged duplicates' entries included. */
+  timeline: z.array(leadTimelineItem),
+});
+export type LeadDetail = z.infer<typeof leadDetail>;
+
+const queryFlag = z
+  .enum(['true', 'false'])
+  .transform((v) => v === 'true')
+  .optional();
+
+export const leadSort = z.enum(['created_at', 'entered_stage_at']);
+export type LeadSort = z.infer<typeof leadSort>;
+
+/** The C1 filters: what the table, the board and the export have in common. */
+export const leadFilters = z.object({
+  funnel_id: uuid.optional(),
+  stage_id: uuid.optional(),
+  list_id: uuid.optional(),
+  status: leadStatus.optional(),
+  /** `leads.last_outcome`, as the dialer writes it. */
+  outcome: z.string().trim().min(1).max(40).optional(),
+  stuck: queryFlag,
+  needs_review: queryFlag,
+  /** `yes` = a consent source on the lead; `no` = none, never dialled. */
+  consent: z.enum(['yes', 'no']).optional(),
+  /** A member's user id, `me`, or `none` for unassigned. */
+  owner: z.union([uuid, z.enum(['me', 'none'])]).optional(),
+  tag: z.string().trim().min(1).max(40).optional(),
+  /** ISO 8601 bounds, inclusive `from`, exclusive `to`. */
+  created_from: isoDateTime.optional(),
+  created_to: isoDateTime.optional(),
+  last_call_from: isoDateTime.optional(),
+  last_call_to: isoDateTime.optional(),
+  /** Name, company, email or phone digits. A viewer's search never matches on the phone. */
+  q: z.string().trim().min(1).max(100).optional(),
+});
+export type LeadFilters = z.infer<typeof leadFilters>;
+
+const sortOrderField = z.enum(['asc', 'desc']);
+
+/** GET /leads — a §16 page with `total`. */
+export const leadsQuery = paginationQuery.merge(leadFilters).extend({
+  sort: leadSort.default('created_at'),
+  order: sortOrderField.default('desc'),
+});
+export type LeadsQuery = z.infer<typeof leadsQuery>;
+
+export const leadsPage = z.object({
+  items: z.array(leadSummary),
+  next_cursor: z.string().nullable(),
+  total: z.number().int(),
+});
+export type LeadsPage = z.infer<typeof leadsPage>;
+
+/**
+ * GET /leads/board — the C1 board: one column per live stage of a funnel (the default funnel
+ * when none is named), each with its count and first cards. A column's next cards are
+ * `GET /leads?funnel_id=&stage_id=&cursor=<next_cursor>` with the same filters and sort.
+ */
+export const leadsBoardQuery = leadFilters.omit({ stage_id: true }).extend({
+  per_stage: z.coerce.number().int().min(1).max(100).default(25),
+  sort: leadSort.default('created_at'),
+  order: sortOrderField.default('desc'),
+});
+export type LeadsBoardQuery = z.infer<typeof leadsBoardQuery>;
+
+export const leadsBoardColumn = z.object({
+  stage_id: uuid,
+  count: z.number().int(),
+  leads: z.array(leadSummary),
+  next_cursor: z.string().nullable(),
+});
+
+export const leadsBoardResponse = z.object({
+  funnel_id: uuid,
+  total: z.number().int(),
+  columns: z.array(leadsBoardColumn),
+});
+export type LeadsBoardResponse = z.infer<typeof leadsBoardResponse>;
+
+const name80 = z.string().trim().min(1).max(80);
+const tag = z.string().trim().min(1).max(40);
+const fieldsPatch = z.record(leadFieldKey, leadFieldScalar.nullable()).refine((f) => Object.keys(f).length <= LEAD_FIELDS_MAX, { message: `At most ${LEAD_FIELDS_MAX} fields.` });
+
+/**
+ * POST /leads — C1 "+ Lead": the §6.2 fields, the funnel (default funnel when left out) and
+ * the stage (the funnel's entry stage when left out). Without a consent source the lead is
+ * kept but never dialled.
+ */
+export const createLeadRequest = z
+  .object({
+    phone: z.string().trim().min(3).max(40),
+    first_name: name80.optional(),
+    last_name: name80.optional(),
+    /** Split on the first space when first and last name are not given. */
+    full_name: z.string().trim().min(1).max(160).optional(),
+    email: z.string().trim().email().max(254).optional(),
+    company: z.string().trim().min(1).max(120).optional(),
+    source: z.string().trim().min(1).max(120).optional(),
+    consent_source: consentSource.default('none'),
+    consent_at: isoDateTime.optional(),
+    /** What the person agreed to and where, kept on the consent record. */
+    consent_evidence: z.string().trim().min(1).max(500).optional(),
+    timezone: z.string().trim().min(1).max(64).optional(),
+    language: z.string().trim().min(2).max(20).optional(),
+    /** CRM §6.2 "Interest / product / notes": kept as the card field `notes`. */
+    notes: z.string().trim().min(1).max(2000).optional(),
+    funnel_id: uuid.optional(),
+    stage_id: uuid.optional(),
+    owner_user_id: uuid.optional(),
+    tags: z.array(tag).max(LEAD_TAGS_MAX).optional(),
+    fields: fieldsPatch.optional(),
+  })
+  .refine((b) => b.consent_source !== 'none' || (b.consent_at === undefined && b.consent_evidence === undefined), {
+    message: 'Choose how this person agreed to be called.',
+    path: ['consent_source'],
+  });
+export type CreateLeadRequest = z.infer<typeof createLeadRequest>;
+
+/** PATCH /leads/:id — C1/C2 edits. Contact fields are the person's and show on every lead of theirs. `null` clears. */
+export const updateLeadRequest = z
+  .object({
+    first_name: name80.nullable(),
+    last_name: name80.nullable(),
+    email: z.string().trim().email().max(254).nullable(),
+    company: z.string().trim().min(1).max(120).nullable(),
+    timezone: z.string().trim().min(1).max(64).nullable(),
+    language: z.string().trim().min(2).max(20).nullable(),
+    source: z.string().trim().min(1).max(120).nullable(),
+    owner_user_id: uuid.nullable(),
+    /** The whole set; `POST /leads/bulk` `add_tag` adds one. */
+    tags: z.array(tag).max(LEAD_TAGS_MAX),
+    dial_paused: z.boolean(),
+    interest_level: z.number().int().min(1).max(5).nullable(),
+    value: z.number().min(0).max(1_000_000_000).nullable(),
+    /** Card fields set by hand: origin `manual`, confirmed. `null` removes the field. */
+    fields: fieldsPatch,
+  })
+  .partial()
+  .refine((b) => Object.keys(b).length > 0, { message: 'Nothing to change.' });
+export type UpdateLeadRequest = z.infer<typeof updateLeadRequest>;
+
+/**
+ * PATCH /leads/:id/stage — a manual move (drag, "Advance", "Mark lost"). A move back needs a
+ * `reason`; a move to Lost needs a `lost_reason` (CRM §5.5, C1). Logged as `manual`; holds
+ * the AI's moves until the next touch.
+ */
+export const moveLeadStageRequest = z.object({
+  to_stage_id: uuid,
+  note: z.string().trim().min(1).max(500).optional(),
+  reason: z.string().trim().min(1).max(500).optional(),
+  lost_reason: lostReason.optional(),
+  /** Won only: what the deal was worth. */
+  value: z.number().min(0).max(1_000_000_000).optional(),
+});
+export type MoveLeadStageRequest = z.infer<typeof moveLeadStageRequest>;
+
+export const leadNoteRequest = z.object({ text: z.string().trim().min(1).max(2000) });
+export type LeadNoteRequest = z.infer<typeof leadNoteRequest>;
+
+/** POST /leads/:id/handoff — a new lead for the same person in another funnel (CRM §5.5). */
+export const leadHandoffRequest = z.object({
+  funnel_id: uuid,
+  /** An open stage of that funnel; its entry stage when left out. */
+  stage_id: uuid.optional(),
+  note: z.string().trim().min(1).max(500).optional(),
+});
+export type LeadHandoffRequest = z.infer<typeof leadHandoffRequest>;
+
+export const leadDncRequest = z.object({ reason: z.string().trim().min(1).max(200).optional() });
+export type LeadDncRequest = z.infer<typeof leadDncRequest>;
+
+/** POST /leads/:id/merge — the duplicate `from_lead_id` is folded into this lead, in the same funnel. */
+export const leadMergeRequest = z.object({ from_lead_id: uuid });
+export type LeadMergeRequest = z.infer<typeof leadMergeRequest>;
+
+const bulkIds = z.array(uuid).min(1).max(LEADS_BULK_MAX);
+
+/** POST /leads/bulk — C1 bulk actions. Each lead is judged as its single route would judge it. */
+export const leadsBulkRequest = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('move_stage'), ids: bulkIds, to_stage_id: uuid, reason: z.string().trim().min(1).max(500).optional(), lost_reason: lostReason.optional(), note: z.string().trim().min(1).max(500).optional() }),
+  z.object({ action: z.literal('assign_owner'), ids: bulkIds, owner_user_id: uuid.nullable() }),
+  z.object({ action: z.literal('mark_dnc'), ids: bulkIds, reason: z.string().trim().min(1).max(200).optional() }),
+  z.object({ action: z.literal('pause_dialing'), ids: bulkIds }),
+  z.object({ action: z.literal('resume_dialing'), ids: bulkIds }),
+  z.object({ action: z.literal('handoff'), ids: bulkIds, funnel_id: uuid, stage_id: uuid.optional() }),
+  z.object({ action: z.literal('add_tag'), ids: bulkIds, tag }),
+  /** Owner and admin only. */
+  z.object({ action: z.literal('delete'), ids: bulkIds }),
+]);
+export type LeadsBulkRequest = z.infer<typeof leadsBulkRequest>;
+export type LeadsBulkAction = LeadsBulkRequest['action'];
+
+export const leadsBulkResponse = z.object({
+  /** Leads the action changed. A lead already in the asked-for state is neither. */
+  updated: z.number().int(),
+  /** Leads left as they were, each with the code its single route would have answered. */
+  skipped: z.array(z.object({ id: uuid, code: z.string(), message: z.string() })),
+});
+export type LeadsBulkResponse = z.infer<typeof leadsBulkResponse>;
+
+/** POST /leads/export — the C1 table as CSV: the filters, or the selected `ids`. */
+export const leadsExportRequest = leadFilters.extend({
+  ids: z.array(uuid).max(LEADS_BULK_MAX).optional(),
+  sort: leadSort.default('created_at'),
+  order: sortOrderField.default('desc'),
+});
+export type LeadsExportRequest = z.infer<typeof leadsExportRequest>;
+
+export type StageMoveProblem = 'other_funnel' | 'stage_deleted' | 'reason_required' | 'lost_reason_required';
+
+interface MoveStage {
+  funnel_id: string;
+  type: StageType;
+  position: number;
+  deleted: boolean;
+}
+
+/**
+ * Whether a manual move is allowed, and the status it leaves the lead in (CRM §5.5, C1).
+ * A move back (to an earlier stage, Lost → Won included) needs a reason; a move to Lost a lost
+ * reason. Won and Lost set the status; a move from either to an open stage reopens the lead; a
+ * parked lead moved between open stages stays parked. Pure: the API and the board ask it.
+ */
+export function stageMove(
+  current: { status: LeadStatus; stage: MoveStage },
+  to: MoveStage,
+  input: { reason?: string | null; lost_reason?: LostReason | null },
+): { ok: true; status: LeadStatus; backward: boolean } | { ok: false; problem: StageMoveProblem } {
+  if (to.funnel_id !== current.stage.funnel_id) return { ok: false, problem: 'other_funnel' };
+  if (to.deleted) return { ok: false, problem: 'stage_deleted' };
+  const backward = to.position < current.stage.position;
+  if (backward && !input.reason?.trim()) return { ok: false, problem: 'reason_required' };
+  if (to.type === 'lost' && !input.lost_reason) return { ok: false, problem: 'lost_reason_required' };
+  const status: LeadStatus =
+    to.type === 'won' ? 'won' : to.type === 'lost' ? 'lost' : current.status === 'won' || current.status === 'lost' ? 'open' : current.status;
+  return { ok: true, status, backward };
+}
+
+/** First and last name from a full name: the first word, then the rest. */
+export function splitFullName(full: string): { first_name: string; last_name: string | null } {
+  const words = full.trim().split(/\s+/);
+  return { first_name: words[0]!.slice(0, 80), last_name: words.length > 1 ? words.slice(1).join(' ').slice(0, 80) : null };
 }
