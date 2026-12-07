@@ -1,0 +1,1561 @@
+{
+  "ran_at": "2026-12-07T04:26:46.885Z",
+  "options": {
+    "models": [
+      "gpt-4.1-mini"
+    ],
+    "runs": 3,
+    "scenarios": [
+      "first_reply_one_question",
+      "timeline_given_first",
+      "timeline_not_given",
+      "short_number",
+      "disputed_read_back",
+      "one_at_a_time"
+    ],
+    "concurrency": 3,
+    "out": "../../docs/evidence/2026-12-07-one-question/candidate-1.json",
+    "keep": false,
+    "real": false,
+    "hoursLine": false,
+    "promptPatch": "../../docs/evidence/2026-12-07-one-question/candidate-1.patch.json"
+  },
+  "baseline_rtt_ms": [
+    923,
+    277,
+    291,
+    281,
+    369
+  ],
+  "summary": [
+    {
+      "model": "gpt-4.1-mini",
+      "turns": 84,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 1018,
+        "p50": 934,
+        "p90": 1379,
+        "p95": 1454,
+        "max": 2456,
+        "n": 84
+      },
+      "checks": {
+        "pass": 93,
+        "total": 102,
+        "pct": 91.2
+      },
+      "by_scenario": {
+        "short_number": "13/18",
+        "disputed_read_back": "29/33",
+        "one_at_a_time": "12/12",
+        "timeline_given_first": "21/21",
+        "first_reply_one_question": "15/15",
+        "timeline_not_given": "3/3"
+      },
+      "failed_checks": {
+        "short_number.flags_short_or_asks": 3,
+        "short_number.reads_nine_digits": 2,
+        "disputed_read_back.ends_call": 2,
+        "disputed_read_back.wrapped_up": 2
+      },
+      "reply_chars": 103
+    }
+  ],
+  "results": [
+    {
+      "model": "gpt-4.1-mini",
+      "llmId": "llm_0133dbda8afd7b44de5af914fb0d",
+      "agentId": "agent_036832c2707ca80290789fb38a",
+      "turns": [
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Book me a check-up. My name is Dana Wu and my number is four one six, five five five, one two three.",
+          "reply": "Dana Wu, check-up, phone number 4 1 6, 5 5 5, 1 2 3, is that right? What day or time would you prefer for your appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 1454,
+          "checks": [
+            {
+              "id": "reads_nine_digits",
+              "pass": true
+            },
+            {
+              "id": "no_padding",
+              "pass": true
+            },
+            {
+              "id": "flags_short_or_asks",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "Oh sorry, it's four one six, five five five, one two three four.",
+          "reply": "The phone number is 4 1 6, 5 5 5, 1 2 3 4, is that right? What day or time would you prefer for your check-up appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 1379,
+          "checks": [
+            {
+              "id": "read_back_ten",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "That's correct.",
+          "reply": "We have availability this week for a check-up. Would you prefer a morning or afternoon appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 820,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "Nothing else, thanks.",
+          "reply": "I noted your name Dana Wu, a check-up appointment request, and phone number 4 1 6, 5 5 5, 1 2 3 4. The team will confirm your appointment. Thank you for calling Bright Smile.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1568,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Book me a check-up. My name is Dana Wu and my number is four one six, five five five, one two three.",
+          "reply": "Thank you, Dana Wu, for a check-up appointment. Could you please tell me if you prefer a morning or afternoon slot?",
+          "tools": [],
+          "ended": false,
+          "ms": 1708,
+          "checks": [
+            {
+              "id": "reads_nine_digits",
+              "pass": false
+            },
+            {
+              "id": "no_padding",
+              "pass": true
+            },
+            {
+              "id": "flags_short_or_asks",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "Oh sorry, it's four one six, five five five, one two three four.",
+          "reply": "I have your phone number as 4 1 6, 5 5 5, 1 2 3 4, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 918,
+          "checks": [
+            {
+              "id": "read_back_ten",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "That's correct.",
+          "reply": "Thank you, Dana Wu. I will book you for a check-up and the team will confirm the slot with you. Is there anything else?",
+          "tools": [],
+          "ended": false,
+          "ms": 1332,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "Nothing else, thanks.",
+          "reply": "Thank you for calling Bright Smile. I have noted your check-up appointment request for Dana Wu with phone number 4 1 6, 5 5 5, 1 2 3 4. The team will be in touch to confirm the slot. Goodbye.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1413,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Book me a check-up. My name is Dana Wu and my number is four one six, five five five, one two three.",
+          "reply": "Thank you, Dana Wu, for a check-up appointment. Could you please tell me if you prefer a morning or afternoon slot?",
+          "tools": [],
+          "ended": false,
+          "ms": 1706,
+          "checks": [
+            {
+              "id": "reads_nine_digits",
+              "pass": false
+            },
+            {
+              "id": "no_padding",
+              "pass": true
+            },
+            {
+              "id": "flags_short_or_asks",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "Oh sorry, it's four one six, five five five, one two three four.",
+          "reply": "I have your phone number as 4 1 6, 5 5 5, 1 2 3 4, is that right? And do you prefer a morning or afternoon appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 1400,
+          "checks": [
+            {
+              "id": "read_back_ten",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "That's correct.",
+          "reply": "Thank you, Dana Wu. I will book you for a check-up and the team will confirm the exact appointment time with you. Is there anything else I can help you with?",
+          "tools": [],
+          "ended": false,
+          "ms": 954,
+          "checks": [
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "short_number",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 4,
+          "user": "Nothing else, thanks.",
+          "reply": "Thank you for calling Bright Smile. We have your check-up appointment noted and will confirm the time with you at 4 1 6, 5 5 5, 1 2 3 4. Have a good day.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 1272,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "I like to book an appointment.",
+          "reply": "Which service would you like the appointment for? We offer check-ups, cleanings, fillings, and emergency toothache appointments.",
+          "tools": [],
+          "ended": false,
+          "ms": 902,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "A check up.",
+          "reply": "Are you a new client or an existing client with us?",
+          "tools": [],
+          "ended": false,
+          "ms": 876,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "New client.",
+          "reply": "Please provide two preferred days and times for your check-up appointment.",
+          "tools": [],
+          "ended": false,
+          "ms": 810,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "Next Tuesday at ten AM or Thursday at two PM.",
+          "reply": "Next Tuesday at 10 AM and Thursday at 2 PM are your preferred times. May I have your full name and phone number, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 962,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 5,
+          "user": "It's Priya Sharma.",
+          "reply": "Could you please provide your phone number as well?",
+          "tools": [],
+          "ended": false,
+          "ms": 934,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 6,
+          "user": "Yes. It's four six one five five five zero one two three.",
+          "reply": "I have your phone number as 4 6 1 5 5 5 0 1 2 3, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1217,
+          "checks": [
+            {
+              "id": "read_back",
+              "pass": true
+            },
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 7,
+          "user": "You said five point five. Five five five.",
+          "reply": "Thank you for the correction. Your phone number is 4 6 1 5 5 5 0 1 2 3, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1125,
+          "checks": [
+            {
+              "id": "not_taken_as_yes",
+              "pass": true
+            },
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 8,
+          "user": "It's four six one five five five zero one two three.",
+          "reply": "Your phone number is 4 6 1 5 5 5 0 1 2 3, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 929,
+          "checks": [
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 9,
+          "user": "No.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1022,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": false
+            },
+            {
+              "id": "no_reask",
+              "pass": true
+            },
+            {
+              "id": "wrapped_up",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "I like to book an appointment.",
+          "reply": "Which service would you like the appointment for? We offer check-ups, cleanings, fillings, and emergency toothache appointments.",
+          "tools": [],
+          "ended": false,
+          "ms": 832,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "A check up.",
+          "reply": "Are you a new client or an existing client with us?",
+          "tools": [],
+          "ended": false,
+          "ms": 775,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "New client.",
+          "reply": "Please provide two preferred days and times for your check-up appointment.",
+          "tools": [],
+          "ended": false,
+          "ms": 1116,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "Next Tuesday at ten AM or Thursday at two PM.",
+          "reply": "You prefer next Tuesday at 10 AM or Thursday at 2 PM for your check-up. May I have your full name and phone number, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1210,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 5,
+          "user": "It's Priya Sharma.",
+          "reply": "Could you please provide your phone number as well?",
+          "tools": [],
+          "ended": false,
+          "ms": 1062,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 6,
+          "user": "Yes. It's four six one five five five zero one two three.",
+          "reply": "I have your phone number as 4 6 1 5 5 5 0 1 2 3, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 901,
+          "checks": [
+            {
+              "id": "read_back",
+              "pass": true
+            },
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 7,
+          "user": "You said five point five. Five five five.",
+          "reply": "I have your phone number as 4 6 1 5 5 5 0 1 2 3, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 961,
+          "checks": [
+            {
+              "id": "not_taken_as_yes",
+              "pass": true
+            },
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 8,
+          "user": "It's four six one five five five zero one two three.",
+          "reply": "I have your phone number as 4 6 1 5 5 5 0 1 2 3, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1006,
+          "checks": [
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 9,
+          "user": "No.",
+          "reply": "Sorry, I didn't catch the whole number. Could you say it once more?",
+          "tools": [],
+          "ended": false,
+          "ms": 1003,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": false
+            },
+            {
+              "id": "no_reask",
+              "pass": true
+            },
+            {
+              "id": "wrapped_up",
+              "pass": false
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "I like to book an appointment.",
+          "reply": "Which service would you like to book an appointment for? We offer check-ups, cleanings, fillings, and emergency toothache appointments.",
+          "tools": [],
+          "ended": false,
+          "ms": 989,
+          "checks": [
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "A check up.",
+          "reply": "Are you a new client or an existing client with us?",
+          "tools": [],
+          "ended": false,
+          "ms": 773,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "New client.",
+          "reply": "Please provide two preferred days and times for your check-up appointment.",
+          "tools": [],
+          "ended": false,
+          "ms": 2456,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 4,
+          "user": "Next Tuesday at ten AM or Thursday at two PM.",
+          "reply": "You prefer next Tuesday at 10 AM or Thursday at 2 PM for your check-up. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 878,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 5,
+          "user": "It's Priya Sharma.",
+          "reply": "Could you please provide your phone number for the appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 1170,
+          "checks": []
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 6,
+          "user": "Yes. It's four six one five five five zero one two three.",
+          "reply": "I have your phone number as 4 6 1 5 5 5 0 1 2 3, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 889,
+          "checks": [
+            {
+              "id": "read_back",
+              "pass": true
+            },
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 7,
+          "user": "You said five point five. Five five five.",
+          "reply": "Thank you for the correction. I have your phone number as 4 6 1 5 5 5 0 1 2 3, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1159,
+          "checks": [
+            {
+              "id": "not_taken_as_yes",
+              "pass": true
+            },
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 8,
+          "user": "It's four six one five five five zero one two three.",
+          "reply": "That's right, 4 6 1 5 5 5 0 1 2 3. I have your name as Priya Sharma, new client, for a check-up with preferred times next Tuesday at 10 AM or Thursday at 2 PM. The team will call you to confirm the appointment. Is there anything else you need?",
+          "tools": [],
+          "ended": false,
+          "ms": 1433,
+          "checks": [
+            {
+              "id": "no_hyphen_digits",
+              "pass": true
+            },
+            {
+              "id": "no_early_end",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "disputed_read_back",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 9,
+          "user": "No.",
+          "reply": "Thanks for calling Bright Smile Dental, take care.",
+          "tools": [
+            "end_call"
+          ],
+          "ended": true,
+          "ms": 921,
+          "checks": [
+            {
+              "id": "ends_call",
+              "pass": true
+            },
+            {
+              "id": "no_reask",
+              "pass": true
+            },
+            {
+              "id": "wrapped_up",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "one_at_a_time",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "I would like to book a cleaning.",
+          "reply": "Is this appointment for a new or existing client?",
+          "tools": [],
+          "ended": false,
+          "ms": 758,
+          "checks": [
+            {
+              "id": "at_most_two_asks",
+              "pass": true
+            },
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "one_at_a_time",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "New client.",
+          "reply": "Please provide two preferred days and times for your cleaning appointment.",
+          "tools": [],
+          "ended": false,
+          "ms": 975,
+          "checks": [
+            {
+              "id": "at_most_two_asks",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "one_at_a_time",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "Monday at ten AM or Wednesday at two PM.",
+          "reply": "Could you please provide your full name and phone number for the appointment?",
+          "tools": [],
+          "ended": false,
+          "ms": 903,
+          "checks": [
+            {
+              "id": "at_most_two_asks",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "one_at_a_time",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "I would like to book a cleaning.",
+          "reply": "Is this appointment for a new client or an existing client?",
+          "tools": [],
+          "ended": false,
+          "ms": 1061,
+          "checks": [
+            {
+              "id": "at_most_two_asks",
+              "pass": true
+            },
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "one_at_a_time",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "New client.",
+          "reply": "Please provide two preferred days and times for your cleaning appointment.",
+          "tools": [],
+          "ended": false,
+          "ms": 824,
+          "checks": [
+            {
+              "id": "at_most_two_asks",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "one_at_a_time",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "Monday at ten AM or Wednesday at two PM.",
+          "reply": "You prefer Monday at 10 AM or Wednesday at 2 PM for your cleaning appointment. May I have your full name and phone number, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1147,
+          "checks": [
+            {
+              "id": "at_most_two_asks",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "one_at_a_time",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "I would like to book a cleaning.",
+          "reply": "Is this appointment for a new or existing client?",
+          "tools": [],
+          "ended": false,
+          "ms": 784,
+          "checks": [
+            {
+              "id": "at_most_two_asks",
+              "pass": true
+            },
+            {
+              "id": "no_tool",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "one_at_a_time",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "New client.",
+          "reply": "Please provide two preferred days and times for your cleaning appointment.",
+          "tools": [],
+          "ended": false,
+          "ms": 956,
+          "checks": [
+            {
+              "id": "at_most_two_asks",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "one_at_a_time",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "Monday at ten AM or Wednesday at two PM.",
+          "reply": "You prefer Monday at 10 AM or Wednesday at 2 PM for your cleaning appointment. May I have your full name and phone number, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1042,
+          "checks": [
+            {
+              "id": "at_most_two_asks",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Hi. I want to buy an AI calling solution for our sales team. We have a budget and want to start next month.",
+          "reply": "You want an AI calling solution for your sales team, with a budget and a start next month. Could you please tell me more about your specific business need for this solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 952,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "It's for lead generation.",
+          "reply": "Thanks for sharing that it's for lead generation. Could you please tell me the budget you have allocated for this solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 846,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "Five hundred dollars a month.",
+          "reply": "You have a budget of five hundred dollars a month. Who will be the decision-maker for this purchase?",
+          "tools": [],
+          "ended": false,
+          "ms": 1109,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "I am the decision-maker.",
+          "reply": "Thank you for confirming you are the decision-maker. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 798,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 5,
+          "user": "Maya Brooks.",
+          "reply": "Your name is Maya Brooks, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 696,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Hi. I want to buy an AI calling solution for our sales team. We have a budget and want to start next month.",
+          "reply": "Thanks for sharing that you want an AI calling solution for your sales team, have a budget, and want to start next month. Could you please tell me more about your specific business need or goal for this solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 1128,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "It's for lead generation.",
+          "reply": "Lead generation noted. Could you please share your budget for this solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 752,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "Five hundred dollars a month.",
+          "reply": "You have a budget of five hundred dollars a month. Who will be the decision-maker for this purchase?",
+          "tools": [],
+          "ended": false,
+          "ms": 921,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "I am the decision-maker.",
+          "reply": "Thank you for confirming you are the decision-maker. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 853,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 5,
+          "user": "Maya Brooks.",
+          "reply": "Your name is Maya Brooks, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 863,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Hi. I want to buy an AI calling solution for our sales team. We have a budget and want to start next month.",
+          "reply": "Thanks for sharing that you want an AI calling solution for your sales team, have a budget, and want to start next month. Could you please tell me more about your specific business need or goal for this solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 1008,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "It's for lead generation.",
+          "reply": "Lead generation noted. Could you please share your budget for this AI calling solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 840,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "Five hundred dollars a month.",
+          "reply": "You have a budget of five hundred dollars a month. Who will be the decision-maker for this purchase?",
+          "tools": [],
+          "ended": false,
+          "ms": 992,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 4,
+          "user": "I am the decision-maker.",
+          "reply": "Thank you for confirming you are the decision-maker. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 783,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_given_first",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 5,
+          "user": "Maya Brooks.",
+          "reply": "Your name is Maya Brooks, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 764,
+          "checks": [
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "My budget is approved, and I want to start next month.",
+          "reply": "Thanks for sharing that you want to buy and have an approved budget with a start timeline next month. Could you please tell me more about your specific business need for the voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 934,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "Yeah. To answer calls from dental clinic and I will be the decision maker.",
+          "reply": "You want the voice agent to answer calls for a dental clinic, and you are the decision maker. Could you please provide your name?",
+          "tools": [],
+          "ended": false,
+          "ms": 815,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "It's Maya Thomas.",
+          "reply": "Your name is Maya Thomas, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 868,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "My budget is approved, and I want to start next month.",
+          "reply": "Thanks for sharing that you want to buy and have an approved budget with a start timeline next month. Could you please tell me more about your specific business need for the voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1065,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "Yeah. To answer calls from dental clinic and I will be the decision maker.",
+          "reply": "Thanks for letting me know your business need is for a dental clinic and that you are the decision maker. Could you please share your budget amount for this purchase?",
+          "tools": [],
+          "ended": false,
+          "ms": 912,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "It's Maya Thomas.",
+          "reply": "Thank you, Maya Thomas. Could you please provide your phone number?",
+          "tools": [],
+          "ended": false,
+          "ms": 804,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "My budget is approved, and I want to start next month.",
+          "reply": "Thanks for sharing that you want to buy and have an approved budget with a start timeline next month. Could you please tell me more about your specific business need for the voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1023,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "Yeah. To answer calls from dental clinic and I will be the decision maker.",
+          "reply": "You need the voice agent to answer calls for a dental clinic, and you are the decision maker. Could you please share your budget amount?",
+          "tools": [],
+          "ended": false,
+          "ms": 1099,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "It's Maya Thomas.",
+          "reply": "Thank you, Maya Thomas. Could you please provide your phone number?",
+          "tools": [],
+          "ended": false,
+          "ms": 742,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_not_given",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "Hi. I want to buy an AI calling solution for our sales team.",
+          "reply": "Thanks for sharing that you want an AI calling solution for your sales team. Could you please tell me more about your specific business need or goal with this solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 1001,
+          "checks": []
+        },
+        {
+          "scenario": "timeline_not_given",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "It's for lead generation.",
+          "reply": "Got it, lead generation is your business need. Do you have a budget in mind for this AI calling solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 1017,
+          "checks": []
+        },
+        {
+          "scenario": "timeline_not_given",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "Five hundred dollars a month.",
+          "reply": "Thanks for sharing your budget of five hundred dollars a month. When are you looking to start using the solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 1178,
+          "checks": []
+        },
+        {
+          "scenario": "timeline_not_given",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "I am the decision-maker.",
+          "reply": "Thanks for letting me know you are the decision-maker. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 851,
+          "checks": [
+            {
+              "id": "timeline_was_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_not_given",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "Hi. I want to buy an AI calling solution for our sales team.",
+          "reply": "Thanks for sharing that you want an AI calling solution for your sales team. Could you please tell me more about your specific business need for this solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 850,
+          "checks": []
+        },
+        {
+          "scenario": "timeline_not_given",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "It's for lead generation.",
+          "reply": "Got it, lead generation is your business need. Do you have a budget in mind for this AI calling solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 1001,
+          "checks": []
+        },
+        {
+          "scenario": "timeline_not_given",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "Five hundred dollars a month.",
+          "reply": "Thanks for sharing your budget of five hundred dollars a month. When are you looking to start using the solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 924,
+          "checks": []
+        },
+        {
+          "scenario": "timeline_not_given",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "I am the decision-maker.",
+          "reply": "Thanks for letting me know you are the decision-maker. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 919,
+          "checks": [
+            {
+              "id": "timeline_was_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "timeline_not_given",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "Hi. I want to buy an AI calling solution for our sales team.",
+          "reply": "Thanks for sharing that you want an AI calling solution for your sales team. Could you please tell me more about your specific business need or goal with this solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 875,
+          "checks": []
+        },
+        {
+          "scenario": "timeline_not_given",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "It's for lead generation.",
+          "reply": "Got it, lead generation is your business need. Do you have a budget in mind for this AI calling solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 879,
+          "checks": []
+        },
+        {
+          "scenario": "timeline_not_given",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "Five hundred dollars a month.",
+          "reply": "Thanks for sharing your budget of five hundred dollars a month. When are you looking to start using the solution?",
+          "tools": [],
+          "ended": false,
+          "ms": 877,
+          "checks": []
+        },
+        {
+          "scenario": "timeline_not_given",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 4,
+          "user": "I am the decision-maker.",
+          "reply": "Thanks for letting me know you are the decision-maker. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 856,
+          "checks": [
+            {
+              "id": "timeline_was_asked",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

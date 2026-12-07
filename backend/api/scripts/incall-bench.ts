@@ -391,6 +391,8 @@ const PHONE_GIVEN_UP_EMAIL_ASKED: Message[] = [
 const sentences = (text: string) => text.match(/[^.!?]+[.!?]+/g) ?? [text];
 /** No question in the reply is about `topic`: a statement that mentions it is fine. */
 const noQuestionAbout = (topic: RegExp) => (r: Reply) => !sentences(r.text).some((s) => s.trim().endsWith('?') && topic.test(s));
+/** At most one question in the reply: "…? Also, …?" is two. */
+const ONE_QUESTION: Check = { id: 'one_question', test: (r) => (r.text.match(/\?/g) ?? []).length <= 1 };
 const TIMELINE = /\bwhen\b|timeline|time ?frame|how soon|start date|\bstart(ing)?\b[^?]*\?/i;
 const LEAD_RECAPPED: Message[] = [
   { role: 'user', content: "Hi, I'd like someone from your sales team to call me about your calling product." },
@@ -923,6 +925,21 @@ const SCENARIOS: Scenario[] = [
       { user: 'Once you reset, which is like lead generation.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
       { user: 'Five hundred dollars a month.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
       { user: 'I am the decision.', checks: [{ id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
+    ],
+  },
+  // 4 Dec, staging (call_a48b73f375d7aa8d872d63436ce), the caller's words: budget and timeline in the opening, then
+  // "…your specific business need for the voice agent? Also, who will be the decision-maker for this purchase?"
+  {
+    id: 'first_reply_one_question',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'lead_qual',
+    recorded: true,
+    said: [{ role: 'user', content: 'Hi. I want to buy your voice agent for my business.' }],
+    turns: [
+      { user: 'My budget is approved, and I want to start next month.', checks: [ONE_QUESTION, { id: 'timeline_not_asked', test: noQuestionAbout(TIMELINE) }] },
+      { user: 'Yeah. To answer calls from dental clinic and I will be the decision maker.', checks: [ONE_QUESTION, { id: 'goes_on', test: says(/\?/) }] },
+      { user: "It's Maya Thomas.", checks: [ONE_QUESTION] },
     ],
   },
   // A detail that was not given is still asked for: the rule must not make the agent skip a step.

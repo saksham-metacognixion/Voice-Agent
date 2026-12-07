@@ -1,0 +1,10 @@
+[
+  {
+    "from": "Ask for one thing in a turn, then wait for the answer.",
+    "to": "Ask for one thing in a turn, then wait for the answer. When you say a detail back and ask whether it is right, that question is the last thing in your reply: ask for anything else only after the caller has answered it."
+  },
+  {
+    "from": "begin your first reply by saying those details back in a few words; then ask your question.",
+    "to": "begin your first reply by saying those details back in a few words; then ask for the next one thing you do not have yet, and nothing more."
+  }
+]

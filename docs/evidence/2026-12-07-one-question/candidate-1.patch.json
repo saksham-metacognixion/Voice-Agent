@@ -1,0 +1,10 @@
+[
+  {
+    "from": "Ask for one thing in a turn, then wait for the answer.",
+    "to": "Ask for one thing in a turn, then wait for the answer. A reply holds one question at most: once you have asked it, the reply ends. Never add a second question after it, whether with \"also\", with \"and\" or in a new sentence."
+  },
+  {
+    "from": "begin your first reply by saying those details back in a few words; then ask your question.",
+    "to": "begin your first reply by saying those details back in a few words; then ask one question, about the next thing you do not have yet, and end the reply there."
+  }
+]

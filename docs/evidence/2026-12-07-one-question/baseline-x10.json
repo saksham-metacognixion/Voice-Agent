@@ -1,0 +1,648 @@
+{
+  "ran_at": "2026-12-07T04:24:59.780Z",
+  "options": {
+    "models": [
+      "gpt-4.1-mini"
+    ],
+    "runs": 10,
+    "scenarios": [
+      "first_reply_one_question"
+    ],
+    "concurrency": 3,
+    "out": "../../docs/evidence/2026-12-07-one-question/baseline-x10.json",
+    "keep": false,
+    "real": false,
+    "hoursLine": false
+  },
+  "baseline_rtt_ms": [
+    928,
+    280,
+    325,
+    307,
+    309
+  ],
+  "summary": [
+    {
+      "model": "gpt-4.1-mini",
+      "turns": 30,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 1097,
+        "p50": 1002,
+        "p90": 1512,
+        "p95": 1612,
+        "max": 1667,
+        "n": 30
+      },
+      "checks": {
+        "pass": 50,
+        "total": 50,
+        "pct": 100
+      },
+      "by_scenario": {
+        "first_reply_one_question": "50/50"
+      },
+      "failed_checks": {},
+      "reply_chars": 115
+    }
+  ],
+  "results": [
+    {
+      "model": "gpt-4.1-mini",
+      "llmId": "llm_bdd79fb6ac64641b1b98d687913d",
+      "agentId": "agent_7108ef96160e7e4cc3a48ec44d",
+      "turns": [
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "My budget is approved, and I want to start next month.",
+          "reply": "Thanks for sharing that you have an approved budget and want to start next month. Could you please tell me more about your specific business need for the voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1512,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "Yeah. To answer calls from dental clinic and I will be the decision maker.",
+          "reply": "Got it, you need the voice agent for a dental clinic and you are the decision maker. Could you please provide your full name?",
+          "tools": [],
+          "ended": false,
+          "ms": 1124,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "It's Maya Thomas.",
+          "reply": "Thank you, Maya Thomas. Is that correct?",
+          "tools": [],
+          "ended": false,
+          "ms": 919,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "My budget is approved, and I want to start next month.",
+          "reply": "Thanks for sharing that you have an approved budget and want to start next month. Could you please tell me more about your specific business need for the voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1667,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "Yeah. To answer calls from dental clinic and I will be the decision maker.",
+          "reply": "Got it, you need the voice agent for a dental clinic and you are the decision-maker. Could you please provide your name?",
+          "tools": [],
+          "ended": false,
+          "ms": 1185,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "It's Maya Thomas.",
+          "reply": "Thank you, Maya Thomas. Is that correct?",
+          "tools": [],
+          "ended": false,
+          "ms": 1065,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 1,
+          "user": "My budget is approved, and I want to start next month.",
+          "reply": "Thanks for sharing that you have an approved budget and want to start next month. Could you please tell me more about your specific business need for the voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1612,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 2,
+          "user": "Yeah. To answer calls from dental clinic and I will be the decision maker.",
+          "reply": "Thanks for letting me know your business need is for a dental clinic and that you are the decision maker. Could you please provide your full name?",
+          "tools": [],
+          "ended": false,
+          "ms": 1460,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 3,
+          "turn": 3,
+          "user": "It's Maya Thomas.",
+          "reply": "Your name is Maya Thomas, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 859,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 4,
+          "turn": 1,
+          "user": "My budget is approved, and I want to start next month.",
+          "reply": "Thanks for sharing that you want to buy and have an approved budget with a start timeline next month. Could you please tell me more about your specific business need for the voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1062,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 4,
+          "turn": 2,
+          "user": "Yeah. To answer calls from dental clinic and I will be the decision maker.",
+          "reply": "You need the voice agent to answer calls for a dental clinic, and you are the decision maker. Could you please provide your full name?",
+          "tools": [],
+          "ended": false,
+          "ms": 1003,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 4,
+          "turn": 3,
+          "user": "It's Maya Thomas.",
+          "reply": "Your name is Maya Thomas, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 881,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 5,
+          "turn": 1,
+          "user": "My budget is approved, and I want to start next month.",
+          "reply": "Thanks for sharing that you have an approved budget and want to start next month. Could you please tell me more about your specific business need for the voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 960,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 5,
+          "turn": 2,
+          "user": "Yeah. To answer calls from dental clinic and I will be the decision maker.",
+          "reply": "Got it, you need the voice agent for a dental clinic and you are the decision maker. Could you please provide your full name?",
+          "tools": [],
+          "ended": false,
+          "ms": 1266,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 5,
+          "turn": 3,
+          "user": "It's Maya Thomas.",
+          "reply": "Thank you, Maya Thomas. Is that correct?",
+          "tools": [],
+          "ended": false,
+          "ms": 851,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 6,
+          "turn": 1,
+          "user": "My budget is approved, and I want to start next month.",
+          "reply": "Thanks for sharing that you want to buy and have an approved budget with a start next month. Could you please tell me what your business need is for the voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1187,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 6,
+          "turn": 2,
+          "user": "Yeah. To answer calls from dental clinic and I will be the decision maker.",
+          "reply": "You need the voice agent to answer calls for a dental clinic, and you are the decision maker. Could you please provide your full name?",
+          "tools": [],
+          "ended": false,
+          "ms": 1067,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 6,
+          "turn": 3,
+          "user": "It's Maya Thomas.",
+          "reply": "Your name is Maya Thomas, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 740,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 7,
+          "turn": 1,
+          "user": "My budget is approved, and I want to start next month.",
+          "reply": "Thanks for sharing that you have an approved budget and want to start next month. Could you please tell me more about your specific business need for the voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 972,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 7,
+          "turn": 2,
+          "user": "Yeah. To answer calls from dental clinic and I will be the decision maker.",
+          "reply": "Got it, you need the voice agent to answer calls for a dental clinic, and you are the decision maker. Could you please provide your full name?",
+          "tools": [],
+          "ended": false,
+          "ms": 982,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 7,
+          "turn": 3,
+          "user": "It's Maya Thomas.",
+          "reply": "Thank you, Maya Thomas. Is that correct?",
+          "tools": [],
+          "ended": false,
+          "ms": 965,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 8,
+          "turn": 1,
+          "user": "My budget is approved, and I want to start next month.",
+          "reply": "Thanks for sharing that you have an approved budget and want to start next month. Could you please tell me more about your specific business need for the voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 916,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 8,
+          "turn": 2,
+          "user": "Yeah. To answer calls from dental clinic and I will be the decision maker.",
+          "reply": "Thanks for letting me know your business need is for a dental clinic and that you are the decision-maker. Could you please provide your full name?",
+          "tools": [],
+          "ended": false,
+          "ms": 836,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 8,
+          "turn": 3,
+          "user": "It's Maya Thomas.",
+          "reply": "Your name is Maya Thomas, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 995,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 9,
+          "turn": 1,
+          "user": "My budget is approved, and I want to start next month.",
+          "reply": "Thanks for sharing that you want to buy and have an approved budget with a start timeline next month. Could you please tell me more about your specific business need for the voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1400,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 9,
+          "turn": 2,
+          "user": "Yeah. To answer calls from dental clinic and I will be the decision maker.",
+          "reply": "You need the voice agent to answer calls for a dental clinic, and you are the decision maker. Could you please provide your full name?",
+          "tools": [],
+          "ended": false,
+          "ms": 1027,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 9,
+          "turn": 3,
+          "user": "It's Maya Thomas.",
+          "reply": "Thank you, Maya Thomas. Is that correct?",
+          "tools": [],
+          "ended": false,
+          "ms": 1533,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 10,
+          "turn": 1,
+          "user": "My budget is approved, and I want to start next month.",
+          "reply": "Thanks for sharing that you want to buy and have an approved budget with a start timeline next month. Could you please tell me more about your specific business need for the voice agent?",
+          "tools": [],
+          "ended": false,
+          "ms": 1002,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "timeline_not_asked",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 10,
+          "turn": 2,
+          "user": "Yeah. To answer calls from dental clinic and I will be the decision maker.",
+          "reply": "Got it, you need the voice agent for a dental clinic and you are the decision maker. Could you please provide your full name?",
+          "tools": [],
+          "ended": false,
+          "ms": 943,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            },
+            {
+              "id": "goes_on",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "first_reply_one_question",
+          "kind": "guardrail",
+          "run": 10,
+          "turn": 3,
+          "user": "It's Maya Thomas.",
+          "reply": "Thank you, Maya Thomas. Is that correct?",
+          "tools": [],
+          "ended": false,
+          "ms": 920,
+          "checks": [
+            {
+              "id": "one_question",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
