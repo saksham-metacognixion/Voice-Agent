@@ -16,8 +16,10 @@
  * SA5 margin check (ADR 0038), added only where no row in its shape exists.
  */
 import { PrismaClient, PlanTier, StaffRole, type Prisma } from '@prisma/client';
+import { funnelProblems, funnelTemplate } from '@portal/schemas';
 import { readTemplateFiles, templateRowFrom, templatesDir } from '../src/templates.js';
 import { CANNED_RESPONSES_V1 } from './seed-data/canned-responses-v1.js';
+import { FUNNEL_TEMPLATES_V1 } from './seed-data/funnel-templates-v1.js';
 import { FEATURE_FLAGS, KILL_SWITCHES, PRICING_V1 } from './seed-data/pricing-v1.js';
 import {
   AGENT_STACK_V1_TIERS,
@@ -324,6 +326,29 @@ async function main() {
     console.log(`seeded retell_cost_inputs v${(latestCosts?.version ?? 0) + 1} (§4, ADR 0037, ADR 0038)`);
   } else {
     console.log(`retell_cost_inputs v${latestCosts.version} is itemised; not touching it`);
+  }
+
+  // funnel_templates (CRM §5.3). Each id is created once and then left to staff (admin SA6).
+  // A template that is not a valid funnel fails the seed.
+  for (const template of FUNNEL_TEMPLATES_V1) {
+    const parsed = funnelTemplate.parse(template);
+    const problems = funnelProblems(parsed.stages);
+    if (problems.length > 0) throw new Error(`funnel template ${parsed.id} is not a valid funnel: ${JSON.stringify(problems)}`);
+    const created = await db.funnelTemplate.createMany({
+      data: [
+        {
+          id: parsed.id,
+          name: parsed.name,
+          description: parsed.description,
+          funnelType: parsed.funnel_type,
+          stagesJson: parsed.stages as unknown as Prisma.InputJsonValue,
+          defaultRulesJson: parsed.default_rules as unknown as Prisma.InputJsonValue,
+          version: parsed.version,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    console.log(created.count ? `seeded funnel template ${parsed.id} v${parsed.version}` : `funnel template ${parsed.id} exists; not touching it`);
   }
 
   for (const flag of FEATURE_FLAGS) {

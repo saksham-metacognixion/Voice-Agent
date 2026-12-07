@@ -20,6 +20,7 @@ import { NotificationsModule } from './modules/notifications';
 import { NumbersModule } from './modules/numbers';
 import { OutboundModule } from './modules/outbound';
 import { BookingModule } from './modules/booking';
+import { LeadsModule } from './modules/leads';
 import { CalendarModule } from './modules/calendar';
 import { PromptingModule } from './modules/prompting';
 import { RedisModule } from './modules/redis';
@@ -76,6 +77,7 @@ import { WorkspacesModule } from './modules/workspaces';
     OutboundModule,
     CalendarModule,
     BookingModule,
+    LeadsModule,
     ActivationModule,
     VoicesModule,
     WebhooksModule,

@@ -1,0 +1,1545 @@
+{
+ "info": {
+  "_postman_id": "9555ac89-870d-4f8a-9db0-d6c212cf157c",
+  "name": "Voice Agent D26: Leads funnels and stages",
+  "description": "Funnels and stages of the Leads module (CRM spec §5 and §13, ADR 0053). 33 requests with 78 checks.\n\n**Where it runs**: a local API only, for now. Staging does not have the Leads migration or the templates yet.\n\n**Setup**\n1. Start the stack: `pnpm infra:up && pnpm db:deploy && pnpm db:seed`, then `pnpm dev`. The seed adds the four funnel templates and the `leads` flag.\n2. Import this collection and the `Voice Agent Leads (local)` environment, and select the environment top right.\n3. Sign in to the local portal as an **owner or admin**.\n4. Copy your access token: browser DevTools → Network → any request to the API → request header `Authorization`, the part after `Bearer `. Paste it into the environment's `token`. **It lasts 15 minutes**; a 401 `TOKEN_EXPIRED` means copy a fresh one.\n5. Switch Leads on for your workspace. Run A1 and A2 to get `workspace_id` (Environments → the current value), then run this once from the repo root with that id:\n\n   `pnpm --filter @portal/api leads:flag <workspace_id> on`\n\n   It takes effect at once. Run A3 to confirm. (`off` instead of `on` switches it back.)\n\n**Order**: A → B → C → D → E. C fills the ids D and E use. E archives the funnel made in C, so run C again before repeating D.\n\n**What this cannot check yet**: a stage or a funnel that still holds leads (`409 STAGE_HAS_LEADS`, `409 FUNNEL_HAS_LEADS`). There is no route to create a lead yet; the automated suite covers both (`backend/api/test/d26-funnels.e2e.test.ts`).\n\n**Roles**: with an editor's or viewer's token, every GET here answers 200 and every POST, PATCH, PUT and DELETE answers `403 FORBIDDEN_ROLE`.\n\n**Switched off**: with the `leads` flag off, every request in B to E answers `403 LEADS_DISABLED`.",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "auth": {
+  "type": "bearer",
+  "bearer": [
+   {
+    "key": "token",
+    "value": "{{token}}",
+    "type": "string"
+   }
+  ]
+ },
+ "item": [
+  {
+   "name": "A. Before you start",
+   "description": "Run this folder first. It checks the API is up, fills `workspace_id` and checks Leads is switched on for that workspace.",
+   "item": [
+    {
+     "name": "1. GET /health/ready",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{api_base}}/health/ready",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "health",
+        "ready"
+       ]
+      },
+      "description": "Postgres, Redis and the worker. 503 means one of them is down.",
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "2. GET /workspaces (fills workspace_id)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{api_base}}/workspaces",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "workspaces"
+       ]
+      },
+      "description": "Every workspace of the token's user. When `workspace_id` is empty, the first one where you are owner or admin is stored (changing a funnel needs owner/admin)."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (!pm.environment.get('token')) throw new Error('Set `token` in the environment (see the collection description).');"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200 (401 = token wrong or older than 15 minutes)', () => pm.response.to.have.status(200));",
+         "const list = pm.response.json();",
+         "if (!pm.environment.get('workspace_id')) {",
+         "  const pick = list.find((w) => w.role === 'owner' || w.role === 'admin') || list[0];",
+         "  if (pick) pm.environment.set('workspace_id', pick.id);",
+         "}",
+         "console.log('workspaces:', list.map((w) => w.name + ' (' + w.role + ') ' + w.id).join(' | '));",
+         "pm.test('workspace_id is set', () => pm.expect(pm.environment.get('workspace_id')).to.be.ok);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "3. GET /flags (leads must be on)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/flags",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "flags"
+       ]
+      },
+      "description": "Leads is behind the `leads` flag, off by default. If this fails, switch it on for the workspace (collection description, step 5)."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "pm.test('flags.leads is true (see the collection description to switch it on)', () => pm.expect(pm.response.json().flags.leads).to.eql(true));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "B. Templates and the default funnel",
+   "description": "Reading is any member's. The first `GET /funnels` of a workspace creates its default funnel.",
+   "item": [
+    {
+     "name": "1. GET /funnels/templates",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/templates",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "templates"
+       ]
+      },
+      "description": "The catalogue a funnel is started from. Four ship today."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "const ids = pm.response.json().templates.map((t) => t.id);",
+         "pm.test('inbound_lead, outbound_list, quote, appointment', () => pm.expect(ids).to.include.members(['inbound_lead', 'outbound_list', 'quote', 'appointment']));",
+         "pm.test('every template has 3 to 12 stages', () => pm.response.json().templates.forEach((t) => pm.expect(t.stages.length).to.be.within(3, 12)));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "2. GET /funnels (fills default_funnel_id)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels"
+       ]
+      },
+      "description": "The workspace's funnels, the default first. On a workspace that has never opened Leads this creates the \"Inbound lead funnel\"."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "const list = pm.response.json().funnels;",
+         "const b = list.find((f) => f.is_default);",
+         "pm.test('exactly one default funnel', () => pm.expect(list.filter((f) => f.is_default).length).to.eql(1));",
+         "pm.environment.set('default_funnel_id', b.id);",
+         "pm.test('Won and Lost are the last two stages', () => pm.expect(b.stages.slice(-2).map((s) => s.type)).to.eql(['won', 'lost']));",
+         "pm.test('positions run 1..n', () => pm.expect(b.stages.map((s) => s.position)).to.eql(b.stages.map((_, i) => i + 1)));",
+         "console.log('default funnel:', b.name, '|', b.stages.map((s) => s.key).join(' > '));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "3. GET /funnels/:id",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{default_funnel_id}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{default_funnel_id}}"
+       ]
+      },
+      "description": "One funnel with its stages. `lead_count` is the open and parked leads at each stage."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "const b = pm.response.json();",
+         "pm.test('entry stage is an open stage of this funnel', () => pm.expect(b.stages.find((s) => s.id === b.entry_stage_id).type).to.eql('open'));",
+         "pm.test('every open stage has a goal and an exit criterion', () => b.stages.filter((s) => s.type === 'open').forEach((s) => { pm.expect(s.agent_goal).to.be.ok; pm.expect(s.exit_criterion).to.be.ok; }));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "4. GET /funnels/:id, unknown id (404)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/00000000-0000-4000-8000-000000000000",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "00000000-0000-4000-8000-000000000000"
+       ]
+      },
+      "description": "A funnel of another workspace answers the same way."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('404', () => pm.response.to.have.status(404));",
+         "pm.test('code NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('NOT_FOUND'));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C. Create a funnel and change its settings",
+   "description": "Owner/admin. Everything from here on is done on a new funnel, so the workspace's default is left alone.",
+   "item": [
+    {
+     "name": "1. POST /funnels from the quote template (fills funnel_id)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels"
+       ]
+      },
+      "description": "Creates a funnel from a template. It is not the default, and inbound calls do not create leads in it.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"template_id\": \"quote\",\n  \"name\": \"Postman quote funnel\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('201', () => pm.response.to.have.status(201));",
+         "const b = pm.response.json();",
+         "pm.environment.set('funnel_id', b.id);",
+         "const id = (key) => (b.stages.find((s) => s.key === key) || {}).id;",
+         "['contacted', 'follow_up', 'won', 'lost'].forEach((k) => pm.environment.set('stage_' + k, id(k)));",
+         "pm.test('not the default', () => pm.expect(b.is_default).to.eql(false));",
+         "pm.test('stages of the quote template', () => pm.expect(b.stages.map((s) => s.key)).to.eql(['new', 'contacted', 'site_visit_booked', 'quote_sent', 'follow_up', 'won', 'lost']));",
+         "pm.test('playbook_version starts at 1', () => pm.expect(b.playbook_version).to.eql(1));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "2. POST /funnels, unknown template (404)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels"
+       ]
+      },
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"template_id\": \"no_such_template\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('404', () => pm.response.to.have.status(404));",
+         "pm.test('code NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('NOT_FOUND'));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "3. PATCH /funnels/:id (name, threshold, stuck days)",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}"
+       ]
+      },
+      "description": "Only the fields sent are changed.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"Postman quote funnel (edited)\",\n  \"auto_apply_threshold\": 0.9,\n  \"stuck_days\": 10\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "const b = pm.response.json();",
+         "pm.test('saved', () => { pm.expect(b.name).to.eql('Postman quote funnel (edited)'); pm.expect(b.auto_apply_threshold).to.eql(0.9); pm.expect(b.stuck_days).to.eql(10); });"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "4. PATCH /funnels/:id, threshold 1.2 (422)",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}"
+       ]
+      },
+      "description": "The threshold is between 0 and 1.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"auto_apply_threshold\": 1.2\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('422', () => pm.response.to.have.status(422));",
+         "pm.test('code VALIDATION_FAILED', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED'));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "5. PATCH /funnels/:id, entry stage = Won (422)",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}"
+       ]
+      },
+      "description": "Leads enter at an open stage of the funnel.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"entry_stage_id\": \"{{stage_won}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('422', () => pm.response.to.have.status(422));",
+         "pm.test('names the field', () => pm.expect(pm.response.json().fields[0].field).to.eql('entry_stage_id'));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "6. PATCH /funnels/:id, entry stage = Contacted",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}"
+       ]
+      },
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"entry_stage_id\": \"{{stage_contacted}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "pm.test('entry stage moved', () => pm.expect(pm.response.json().entry_stage_id).to.eql(pm.environment.get('stage_contacted')));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "7. PATCH /funnels/:id, hand-off from Lost to the default funnel",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}"
+       ]
+      },
+      "description": "A hand-off starts at this funnel's Won or Lost stage and goes to another active funnel.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"handoff_rules\": [\n    {\n      \"from_stage_id\": \"{{stage_lost}}\",\n      \"lost_reasons\": [\"not_now\", \"no_budget\"],\n      \"after_days\": 60,\n      \"to_funnel_id\": \"{{default_funnel_id}}\"\n    }\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "pm.test('one rule saved, 60 days', () => { const r = pm.response.json().handoff_rules; pm.expect(r.length).to.eql(1); pm.expect(r[0].after_days).to.eql(60); });"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "8. PATCH /funnels/:id, hand-off from a mid-funnel stage (422)",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}"
+       ]
+      },
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"handoff_rules\": [\n    {\n      \"from_stage_id\": \"{{stage_contacted}}\",\n      \"after_days\": 60,\n      \"to_funnel_id\": \"{{default_funnel_id}}\"\n    }\n  ]\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('422', () => pm.response.to.have.status(422));",
+         "pm.test('code VALIDATION_FAILED', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED'));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "9. PATCH /funnels/:id, is_default false (422)",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}"
+       ]
+      },
+      "description": "A workspace always has a default funnel. Another funnel is made the default with `is_default: true`; none is switched off.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"is_default\": false\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('422', () => pm.response.to.have.status(422));",
+         "pm.test('code VALIDATION_FAILED', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED'));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "D. Stages",
+   "description": "Owner/admin, on the funnel made in C. Every answer is the whole funnel. `playbook_version` goes up when a change means the agent must be republished.",
+   "item": [
+    {
+     "name": "1. POST stage after Contacted (fills stage_added)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}/stages",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}",
+        "stages"
+       ]
+      },
+      "description": "A new stage is always open and gets its key from its name.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"Site inspection\",\n  \"agent_goal\": \"Book a time to inspect the site.\",\n  \"exit_criterion\": \"An inspection date was agreed.\",\n  \"capture_fields\": [\n    { \"key\": \"inspection_date\", \"type\": \"date\", \"description\": \"The agreed date.\", \"required_to_exit\": true }\n  ],\n  \"must_not\": \"Give a price before the inspection.\",\n  \"after_stage_id\": \"{{stage_contacted}}\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('201', () => pm.response.to.have.status(201));",
+         "const b = pm.response.json();",
+         "const keys = b.stages.map((s) => s.key);",
+         "pm.test('key site_inspection, right after contacted', () => pm.expect(keys.indexOf('site_inspection')).to.eql(keys.indexOf('contacted') + 1));",
+         "pm.test('Won and Lost still last', () => pm.expect(keys.slice(-2)).to.eql(['won', 'lost']));",
+         "pm.test('playbook_version went up', () => pm.expect(b.playbook_version).to.be.above(1));",
+         "pm.environment.set('stage_added', b.stages.find((s) => s.key === 'site_inspection').id);",
+         "pm.environment.set('playbook_version', b.playbook_version);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "2. POST stage with no goal or exit criterion (422)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}/stages",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}",
+        "stages"
+       ]
+      },
+      "description": "An open stage needs both.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"No goal\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('422', () => pm.response.to.have.status(422));",
+         "pm.test('code VALIDATION_FAILED', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED'));",
+         "pm.test('two problems, both on the new stage', () => pm.expect(pm.response.json().fields.map((f) => f.field)).to.eql(['stages.no_goal', 'stages.no_goal']));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "3. PATCH stage: SLA and owner alert",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}/stages/{{stage_added}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}",
+        "stages",
+        "{{stage_added}}"
+       ]
+      },
+      "description": "Not part of what the agent is told, so `playbook_version` stays.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"sla_days\": 5,\n  \"alert_on_entry\": true\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "const b = pm.response.json();",
+         "const s = b.stages.find((x) => x.id === pm.environment.get('stage_added'));",
+         "pm.test('saved', () => { pm.expect(s.sla_days).to.eql(5); pm.expect(s.alert_on_entry).to.eql(true); });",
+         "pm.test('playbook_version unchanged', () => pm.expect(b.playbook_version).to.eql(Number(pm.environment.get('playbook_version'))));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "4. PATCH stage: a new goal",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}/stages/{{stage_added}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}",
+        "stages",
+        "{{stage_added}}"
+       ]
+      },
+      "description": "The goal is what the agent is told, so `playbook_version` goes up by one.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"agent_goal\": \"Agree a date and time to inspect the site.\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "const b = pm.response.json();",
+         "pm.test('playbook_version + 1', () => pm.expect(b.playbook_version).to.eql(Number(pm.environment.get('playbook_version')) + 1));",
+         "pm.test('SLA from the last request is kept', () => pm.expect(b.stages.find((x) => x.id === pm.environment.get('stage_added')).sla_days).to.eql(5));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "5. PATCH stage: exit criterion removed (422)",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}/stages/{{stage_added}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}",
+        "stages",
+        "{{stage_added}}"
+       ]
+      },
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"exit_criterion\": null\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('422', () => pm.response.to.have.status(422));",
+         "pm.test('code VALIDATION_FAILED', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED'));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "6. PATCH the Won stage: rename",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}/stages/{{stage_won}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}",
+        "stages",
+        "{{stage_won}}"
+       ]
+      },
+      "description": "Won and Lost can be renamed. They cannot be deleted or turned into an open stage.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"Job booked\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "pm.test('renamed, still the won stage', () => { const s = pm.response.json().stages.find((x) => x.key === 'won'); pm.expect(s.name).to.eql('Job booked'); pm.expect(s.type).to.eql('won'); });"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "7. GET /funnels/:id (remembers the open stages)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}"
+       ]
+      },
+      "description": "Stores the open stage ids for the two reorder requests."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "const open = pm.response.json().stages.filter((s) => s.type === 'open').map((s) => s.id);",
+         "pm.environment.set('open_reversed', JSON.stringify(open.slice().reverse()));",
+         "pm.environment.set('open_missing_one', JSON.stringify(open.slice(1)));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "8. PUT stages/order: open stages reversed",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}/stages/order",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}",
+        "stages",
+        "order"
+       ]
+      },
+      "description": "Send every open stage once, in its new order. Won and Lost stay last.",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"stage_ids\": {{open_reversed}}\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "const b = pm.response.json();",
+         "const sent = JSON.parse(pm.environment.get('open_reversed'));",
+         "pm.test('open stages in the order sent', () => pm.expect(b.stages.filter((s) => s.type === 'open').map((s) => s.id)).to.eql(sent));",
+         "pm.test('Won and Lost still last', () => pm.expect(b.stages.slice(-2).map((s) => s.type)).to.eql(['won', 'lost']));",
+         "pm.test('positions run 1..n', () => pm.expect(b.stages.map((s) => s.position)).to.eql(b.stages.map((_, i) => i + 1)));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "9. PUT stages/order: one stage missing (422)",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}/stages/order",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}",
+        "stages",
+        "order"
+       ]
+      },
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"stage_ids\": {{open_missing_one}}\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('422', () => pm.response.to.have.status(422));",
+         "pm.test('code VALIDATION_FAILED', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_FAILED'));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "10. DELETE the stage added in D1",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}/stages/{{stage_added}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}",
+        "stages",
+        "{{stage_added}}"
+       ]
+      },
+      "description": "An open stage with no leads. It disappears from the funnel; its row is kept for history."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "pm.test('gone from the funnel', () => pm.expect(pm.response.json().stages.map((s) => s.key)).to.not.include('site_inspection'));",
+         "pm.test('positions run 1..n', () => { const b = pm.response.json(); pm.expect(b.stages.map((s) => s.position)).to.eql(b.stages.map((_, i) => i + 1)); });"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "11. DELETE the same stage again (404)",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}/stages/{{stage_added}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}",
+        "stages",
+        "{{stage_added}}"
+       ]
+      },
+      "description": ""
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('404', () => pm.response.to.have.status(404));",
+         "pm.test('code NOT_FOUND', () => pm.expect(pm.response.json().code).to.eql('NOT_FOUND'));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "12. DELETE the Won stage (409)",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}/stages/{{stage_won}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}",
+        "stages",
+        "{{stage_won}}"
+       ]
+      },
+      "description": ""
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('409', () => pm.response.to.have.status(409));",
+         "pm.test('code CONFLICT', () => pm.expect(pm.response.json().code).to.eql('CONFLICT'));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "E. Archive (run last)",
+   "description": "An archived funnel cannot be changed again, so this folder ends the run. Run C again for a fresh funnel.",
+   "item": [
+    {
+     "name": "1. POST archive the default funnel (409)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{default_funnel_id}}/archive",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{default_funnel_id}}",
+        "archive"
+       ]
+      },
+      "description": "A workspace keeps a default funnel."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('409', () => pm.response.to.have.status(409));",
+         "pm.test('code CONFLICT', () => pm.expect(pm.response.json().code).to.eql('CONFLICT'));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "2. POST archive the funnel made in C",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}/archive",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}",
+        "archive"
+       ]
+      },
+      "description": "It holds no leads and is not the default."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "pm.test('archived', () => pm.expect(pm.response.json().status).to.eql('archived'));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "3. PATCH the archived funnel (409)",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}"
+       ]
+      },
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"Back again\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('409', () => pm.response.to.have.status(409));",
+         "pm.test('code CONFLICT', () => pm.expect(pm.response.json().code).to.eql('CONFLICT'));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "4. POST a stage on the archived funnel (409)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels/{{funnel_id}}/stages",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels",
+        "{{funnel_id}}",
+        "stages"
+       ]
+      },
+      "description": "",
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"Late stage\",\n  \"agent_goal\": \"x\",\n  \"exit_criterion\": \"x\"\n}",
+       "options": {
+        "raw": {
+         "language": "json"
+        }
+       }
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('409', () => pm.response.to.have.status(409));",
+         "pm.test('code CONFLICT', () => pm.expect(pm.response.json().code).to.eql('CONFLICT'));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "5. GET /funnels (the archived funnel is still listed)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/funnels",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "funnels"
+       ]
+      },
+      "description": "Archived funnels stay readable: their history and reports are kept."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "pm.test('listed as archived', () => pm.expect(pm.response.json().funnels.find((f) => f.id === pm.environment.get('funnel_id')).status).to.eql('archived'));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

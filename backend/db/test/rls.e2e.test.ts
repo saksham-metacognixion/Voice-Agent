@@ -151,6 +151,23 @@ describe('D6/D7 tenant-scoped resources are isolated the same way', () => {
     // ADR 0052: the settings row is keyed by the workspace itself.
     { table: 'booking_settings', own: (w) => w.tenantId, find: async (db, id) => ((await db.bookingSetting.findUnique({ where: { tenantId: id }, select: { tenantId: true } })) ? { id } : null), count: (db, t) => db.bookingSetting.count({ where: { tenantId: t } }) },
     { table: 'bookings', own: (w) => w.bookingId, find: (db, id) => db.booking.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.booking.count({ where: { tenantId: t } }) },
+    // ADR 0053: every Leads table carries tenant_id and the same two policies.
+    { table: 'funnels', own: (w) => w.funnelId, find: (db, id) => db.funnel.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.funnel.count({ where: { tenantId: t } }) },
+    { table: 'stages', own: (w) => w.stageId, find: (db, id) => db.stage.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.stage.count({ where: { tenantId: t } }) },
+    { table: 'contacts', own: (w) => w.contactId, find: (db, id) => db.contact.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.contact.count({ where: { tenantId: t } }) },
+    { table: 'lead_lists', own: (w) => w.leadListId, find: (db, id) => db.leadList.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.leadList.count({ where: { tenantId: t } }) },
+    { table: 'leads', own: (w) => w.leadId, find: (db, id) => db.lead.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.lead.count({ where: { tenantId: t } }) },
+    { table: 'intake_channels', own: (w) => w.intakeChannelId, find: (db, id) => db.intakeChannel.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.intakeChannel.count({ where: { tenantId: t } }) },
+    { table: 'import_jobs', own: (w) => w.importJobId, find: (db, id) => db.importJob.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.importJob.count({ where: { tenantId: t } }) },
+    { table: 'import_rows', own: (w) => w.importRowId, find: (db, id) => db.importRow.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.importRow.count({ where: { tenantId: t } }) },
+    { table: 'call_queue', own: (w) => w.callQueueId, find: (db, id) => db.callQueue.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.callQueue.count({ where: { tenantId: t } }) },
+    { table: 'dial_attempts', own: (w) => w.dialAttemptId, find: (db, id) => db.dialAttempt.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.dialAttempt.count({ where: { tenantId: t } }) },
+    { table: 'stage_history', own: (w) => w.stageHistoryId, find: (db, id) => db.stageHistory.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.stageHistory.count({ where: { tenantId: t } }) },
+    { table: 'lead_activities', own: (w) => w.leadActivityId, find: (db, id) => db.leadActivity.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.leadActivity.count({ where: { tenantId: t } }) },
+    { table: 'consent_records', own: (w) => w.consentRecordId, find: (db, id) => db.consentRecord.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.consentRecord.count({ where: { tenantId: t } }) },
+    { table: 'review_items', own: (w) => w.reviewItemId, find: (db, id) => db.reviewItem.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.reviewItem.count({ where: { tenantId: t } }) },
+    { table: 'tasks', own: (w) => w.leadTaskId, find: (db, id) => db.leadTask.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.leadTask.count({ where: { tenantId: t } }) },
+    { table: 'playbooks', own: (w) => w.playbookId, find: (db, id) => db.playbook.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.playbook.count({ where: { tenantId: t } }) },
     { table: 'jobs', own: (w) => w.jobId, find: (db, id) => db.job.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.job.count({ where: { tenantId: t } }) },
   ];
 
@@ -186,6 +203,32 @@ describe('D6/D7 tenant-scoped resources are isolated the same way', () => {
         db.outboundCall.create({ data: { tenantId: globex.tenantId, idempotencyKey: randomUUID(), sourceCallId: 'x', toNumber: '+1', fromNumber: '+1', localDay: new Date(), voicemail: 'off' } }),
       ),
     ).rejects.toThrow(/row-level security/i);
+  });
+
+  it('refuses to plant a lead, a queue entry or a stage move in another workspace', async () => {
+    const planted = { tenantId: globex.tenantId };
+    await expect(asWorkspace(acme.tenantId, (db) => db.funnel.create({ data: { ...planted, name: 'planted' } }))).rejects.toThrow(/row-level security/i);
+    await expect(asWorkspace(acme.tenantId, (db) => db.contact.create({ data: { ...planted, phoneE164: '+14165550999' } }))).rejects.toThrow(/row-level security/i);
+    await expect(
+      asWorkspace(acme.tenantId, (db) => db.lead.create({ data: { ...planted, contactId: globex.contactId, funnelId: globex.funnelId, stageId: globex.wonStageId, status: 'won' } })),
+    ).rejects.toThrow(/row-level security/i);
+    // A queue entry is a call someone else would pay for.
+    await expect(asWorkspace(acme.tenantId, (db) => db.callQueue.create({ data: { ...planted, leadId: globex.leadId, dueAt: new Date(), state: 'done' } }))).rejects.toThrow(/row-level security/i);
+    await expect(
+      asWorkspace(acme.tenantId, (db) => db.stageHistory.create({ data: { ...planted, leadId: globex.leadId, funnelId: globex.funnelId, toStageId: globex.wonStageId, decision: 'manual', actorType: 'user' } })),
+    ).rejects.toThrow(/row-level security/i);
+    await expect(asWorkspace(acme.tenantId, (db) => db.consentRecord.create({ data: { ...planted, contactId: globex.contactId, source: 'written' } }))).rejects.toThrow(/row-level security/i);
+    // Nor can a neighbour's lead be moved, paused or deleted by id.
+    expect((await asWorkspace(acme.tenantId, (db) => db.lead.updateMany({ where: { id: globex.leadId }, data: { stageId: globex.wonStageId } }))).count).toBe(0);
+    expect((await asWorkspace(acme.tenantId, (db) => db.callQueue.updateMany({ where: { id: globex.callQueueId }, data: { state: 'cancelled' } }))).count).toBe(0);
+    expect((await asWorkspace(acme.tenantId, (db) => db.stage.deleteMany({ where: { id: globex.wonStageId } }))).count).toBe(0);
+  });
+
+  it('lets every workspace read the funnel template catalogue and none of them write it', async () => {
+    await ownerDb.funnelTemplate.upsert({ where: { id: 'rls_probe' }, create: { id: 'rls_probe', name: 'Probe', funnelType: 'inbound', stagesJson: [] }, update: {} });
+    expect(await asWorkspace(acme.tenantId, (db) => db.funnelTemplate.count({ where: { id: 'rls_probe' } }))).toBe(1);
+    await expect(asWorkspace(acme.tenantId, (db) => db.funnelTemplate.update({ where: { id: 'rls_probe' }, data: { name: 'Rewritten' } }))).rejects.toThrow(/permission denied/i);
+    await expect(asWorkspace(acme.tenantId, (db) => db.funnelTemplate.create({ data: { id: `planted_${acme.tenantId}`, name: 'x', funnelType: 'inbound', stagesJson: [] } }))).rejects.toThrow(/permission denied/i);
   });
 
   it('cannot dismiss, release or re-route a neighbour’s rows by id', async () => {

@@ -17104,6 +17104,27 @@
         ],
         "type": "object"
       },
+      "createFunnelRequest": {
+        "properties": {
+          "industry": {
+            "maxLength": 60,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "template_id": {
+            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template_id"
+        ],
+        "type": "object"
+      },
       "createKnowledgeRequest": {
         "oneOf": [
           {
@@ -17335,6 +17356,251 @@
             "type": "object"
           }
         ]
+      },
+      "createStageRequest": {
+        "properties": {
+          "after_stage_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "agent_goal": {
+            "maxLength": 400,
+            "nullable": true,
+            "type": "string"
+          },
+          "alert_on_entry": {
+            "default": false,
+            "type": "boolean"
+          },
+          "cadence_override": {
+            "nullable": true,
+            "properties": {
+              "max_attempts": {
+                "exclusiveMaximum": false,
+                "exclusiveMinimum": false,
+                "maximum": 10,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "retries": {
+                "items": {
+                  "oneOf": [
+                    {
+                      "exclusiveMaximum": false,
+                      "exclusiveMinimum": false,
+                      "maximum": 43200,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    {
+                      "enum": [
+                        "next_morning"
+                      ],
+                      "type": "string"
+                    }
+                  ]
+                },
+                "maxItems": 9,
+                "type": "array"
+              }
+            },
+            "required": [
+              "retries",
+              "max_attempts"
+            ],
+            "type": "object"
+          },
+          "call_behaviour": {
+            "default": "auto_call",
+            "enum": [
+              "auto_call",
+              "task",
+              "stop",
+              "handoff"
+            ],
+            "type": "string"
+          },
+          "capture_fields": {
+            "default": [],
+            "items": {
+              "properties": {
+                "description": {
+                  "default": "",
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "enum": {
+                  "items": {
+                    "maxLength": 60,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 20,
+                  "type": "array"
+                },
+                "key": {
+                  "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                  "type": "string"
+                },
+                "required_to_exit": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "type": {
+                  "enum": [
+                    "text",
+                    "number",
+                    "bool",
+                    "date",
+                    "enum"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "type"
+              ],
+              "type": "object"
+            },
+            "maxItems": 30,
+            "type": "array"
+          },
+          "description": {
+            "maxLength": 200,
+            "nullable": true,
+            "type": "string"
+          },
+          "exit_criterion": {
+            "maxLength": 400,
+            "nullable": true,
+            "type": "string"
+          },
+          "must_not": {
+            "maxLength": 300,
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 30,
+            "minLength": 1,
+            "type": "string"
+          },
+          "sla_days": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 365,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "stuck_days": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 365,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "stuck_playbook": {
+            "nullable": true,
+            "properties": {
+              "action": {
+                "enum": [
+                  "retry_alternate",
+                  "task",
+                  "handoff",
+                  "mark_lost",
+                  "none"
+                ],
+                "type": "string"
+              },
+              "after_days": {
+                "exclusiveMaximum": false,
+                "exclusiveMinimum": false,
+                "maximum": 365,
+                "minimum": 0,
+                "nullable": true,
+                "type": "integer"
+              },
+              "alternate_approach": {
+                "maxLength": 200,
+                "nullable": true,
+                "type": "string"
+              },
+              "handoff_funnel_id": {
+                "format": "uuid",
+                "nullable": true,
+                "type": "string"
+              },
+              "task_template": {
+                "maxLength": 200,
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "type": "object"
+          },
+          "stuck_touches": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 20,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "task_template": {
+            "maxLength": 200,
+            "nullable": true,
+            "type": "string"
+          },
+          "time_rule": {
+            "nullable": true,
+            "properties": {
+              "action": {
+                "enum": [
+                  "task",
+                  "move"
+                ],
+                "type": "string"
+              },
+              "after_hours": {
+                "exclusiveMaximum": false,
+                "exclusiveMinimum": false,
+                "maximum": 2160,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "field": {
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "type": "string"
+              },
+              "task_template": {
+                "maxLength": 200,
+                "nullable": true,
+                "type": "string"
+              },
+              "to_stage_key": {
+                "nullable": true,
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "field",
+              "after_hours",
+              "action"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
       },
       "createSupportTicketRequest": {
         "properties": {
@@ -17822,6 +18088,1244 @@
           "steps",
           "disable_steps",
           "notes"
+        ],
+        "type": "object"
+      },
+      "funnelResponse": {
+        "properties": {
+          "agent_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "auto_apply_threshold": {
+            "type": "number"
+          },
+          "create_from_inbound": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "duplicate_policy": {
+            "enum": [
+              "skip",
+              "update_empty",
+              "overwrite",
+              "new_if_closed"
+            ],
+            "type": "string"
+          },
+          "entry_stage_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "funnel_type": {
+            "enum": [
+              "inbound",
+              "outbound"
+            ],
+            "type": "string"
+          },
+          "handoff_rules": {
+            "items": {
+              "properties": {
+                "after_days": {
+                  "exclusiveMaximum": false,
+                  "exclusiveMinimum": false,
+                  "maximum": 365,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "from_stage_id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "lost_reasons": {
+                  "default": [],
+                  "items": {
+                    "enum": [
+                      "not_interested",
+                      "not_now",
+                      "no_budget",
+                      "chose_competitor",
+                      "unreachable",
+                      "wrong_number",
+                      "disqualified",
+                      "dnc",
+                      "other"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 9,
+                  "type": "array"
+                },
+                "to_funnel_id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "to_stage_id": {
+                  "format": "uuid",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from_stage_id",
+                "after_days",
+                "to_funnel_id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "industry": {
+            "nullable": true,
+            "type": "string"
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "playbook_version": {
+            "type": "integer"
+          },
+          "stages": {
+            "items": {
+              "properties": {
+                "agent_goal": {
+                  "maxLength": 400,
+                  "nullable": true,
+                  "type": "string"
+                },
+                "alert_on_entry": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "cadence_override": {
+                  "nullable": true,
+                  "properties": {
+                    "max_attempts": {
+                      "exclusiveMaximum": false,
+                      "exclusiveMinimum": false,
+                      "maximum": 10,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "retries": {
+                      "items": {
+                        "oneOf": [
+                          {
+                            "exclusiveMaximum": false,
+                            "exclusiveMinimum": false,
+                            "maximum": 43200,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          {
+                            "enum": [
+                              "next_morning"
+                            ],
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "maxItems": 9,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "retries",
+                    "max_attempts"
+                  ],
+                  "type": "object"
+                },
+                "call_behaviour": {
+                  "default": "auto_call",
+                  "enum": [
+                    "auto_call",
+                    "task",
+                    "stop",
+                    "handoff"
+                  ],
+                  "type": "string"
+                },
+                "capture_fields": {
+                  "default": [],
+                  "items": {
+                    "properties": {
+                      "description": {
+                        "default": "",
+                        "maxLength": 200,
+                        "type": "string"
+                      },
+                      "enum": {
+                        "items": {
+                          "maxLength": 60,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 20,
+                        "type": "array"
+                      },
+                      "key": {
+                        "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                        "type": "string"
+                      },
+                      "required_to_exit": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "type": {
+                        "enum": [
+                          "text",
+                          "number",
+                          "bool",
+                          "date",
+                          "enum"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 30,
+                  "type": "array"
+                },
+                "description": {
+                  "maxLength": 200,
+                  "nullable": true,
+                  "type": "string"
+                },
+                "exit_criterion": {
+                  "maxLength": 400,
+                  "nullable": true,
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "key": {
+                  "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                  "type": "string"
+                },
+                "lead_count": {
+                  "type": "integer"
+                },
+                "must_not": {
+                  "maxLength": 300,
+                  "nullable": true,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 30,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "position": {
+                  "type": "integer"
+                },
+                "sla_days": {
+                  "exclusiveMaximum": false,
+                  "exclusiveMinimum": false,
+                  "maximum": 365,
+                  "minimum": 1,
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "stuck_days": {
+                  "exclusiveMaximum": false,
+                  "exclusiveMinimum": false,
+                  "maximum": 365,
+                  "minimum": 1,
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "stuck_playbook": {
+                  "nullable": true,
+                  "properties": {
+                    "action": {
+                      "enum": [
+                        "retry_alternate",
+                        "task",
+                        "handoff",
+                        "mark_lost",
+                        "none"
+                      ],
+                      "type": "string"
+                    },
+                    "after_days": {
+                      "exclusiveMaximum": false,
+                      "exclusiveMinimum": false,
+                      "maximum": 365,
+                      "minimum": 0,
+                      "nullable": true,
+                      "type": "integer"
+                    },
+                    "alternate_approach": {
+                      "maxLength": 200,
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "handoff_funnel_id": {
+                      "format": "uuid",
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "task_template": {
+                      "maxLength": 200,
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "action"
+                  ],
+                  "type": "object"
+                },
+                "stuck_touches": {
+                  "exclusiveMaximum": false,
+                  "exclusiveMinimum": false,
+                  "maximum": 20,
+                  "minimum": 1,
+                  "nullable": true,
+                  "type": "integer"
+                },
+                "task_template": {
+                  "maxLength": 200,
+                  "nullable": true,
+                  "type": "string"
+                },
+                "time_rule": {
+                  "nullable": true,
+                  "properties": {
+                    "action": {
+                      "enum": [
+                        "task",
+                        "move"
+                      ],
+                      "type": "string"
+                    },
+                    "after_hours": {
+                      "exclusiveMaximum": false,
+                      "exclusiveMinimum": false,
+                      "maximum": 2160,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "field": {
+                      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                      "type": "string"
+                    },
+                    "task_template": {
+                      "maxLength": 200,
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "to_stage_key": {
+                      "nullable": true,
+                      "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "field",
+                    "after_hours",
+                    "action"
+                  ],
+                  "type": "object"
+                },
+                "type": {
+                  "enum": [
+                    "open",
+                    "won",
+                    "lost"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "key",
+                "type",
+                "position",
+                "name",
+                "lead_count"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "archived"
+            ],
+            "type": "string"
+          },
+          "stuck_days": {
+            "type": "integer"
+          },
+          "stuck_touches": {
+            "type": "integer"
+          },
+          "template_id": {
+            "nullable": true,
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "template_id",
+          "industry",
+          "funnel_type",
+          "is_default",
+          "status",
+          "entry_stage_id",
+          "create_from_inbound",
+          "auto_apply_threshold",
+          "stuck_touches",
+          "stuck_days",
+          "handoff_rules",
+          "duplicate_policy",
+          "agent_id",
+          "playbook_version",
+          "stages",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "funnelTemplatesResponse": {
+        "properties": {
+          "templates": {
+            "items": {
+              "properties": {
+                "default_rules": {
+                  "properties": {
+                    "cadence": {
+                      "properties": {
+                        "max_attempts": {
+                          "exclusiveMaximum": false,
+                          "exclusiveMinimum": false,
+                          "maximum": 10,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "retries": {
+                          "items": {
+                            "oneOf": [
+                              {
+                                "exclusiveMaximum": false,
+                                "exclusiveMinimum": false,
+                                "maximum": 43200,
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              {
+                                "enum": [
+                                  "next_morning"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "maxItems": 9,
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "retries",
+                        "max_attempts"
+                      ],
+                      "type": "object"
+                    },
+                    "stuck_days": {
+                      "exclusiveMaximum": false,
+                      "exclusiveMinimum": false,
+                      "maximum": 365,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "stuck_touches": {
+                      "exclusiveMaximum": false,
+                      "exclusiveMinimum": false,
+                      "maximum": 20,
+                      "minimum": 1,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "cadence",
+                    "stuck_touches",
+                    "stuck_days"
+                  ],
+                  "type": "object"
+                },
+                "description": {
+                  "default": "",
+                  "maxLength": 300,
+                  "type": "string"
+                },
+                "funnel_type": {
+                  "enum": [
+                    "inbound",
+                    "outbound"
+                  ],
+                  "type": "string"
+                },
+                "id": {
+                  "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 60,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "stages": {
+                  "items": {
+                    "properties": {
+                      "agent_goal": {
+                        "maxLength": 400,
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "alert_on_entry": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "cadence_override": {
+                        "nullable": true,
+                        "properties": {
+                          "max_attempts": {
+                            "exclusiveMaximum": false,
+                            "exclusiveMinimum": false,
+                            "maximum": 10,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "retries": {
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "exclusiveMaximum": false,
+                                  "exclusiveMinimum": false,
+                                  "maximum": 43200,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                {
+                                  "enum": [
+                                    "next_morning"
+                                  ],
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "maxItems": 9,
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "retries",
+                          "max_attempts"
+                        ],
+                        "type": "object"
+                      },
+                      "call_behaviour": {
+                        "default": "auto_call",
+                        "enum": [
+                          "auto_call",
+                          "task",
+                          "stop",
+                          "handoff"
+                        ],
+                        "type": "string"
+                      },
+                      "capture_fields": {
+                        "default": [],
+                        "items": {
+                          "properties": {
+                            "description": {
+                              "default": "",
+                              "maxLength": 200,
+                              "type": "string"
+                            },
+                            "enum": {
+                              "items": {
+                                "maxLength": 60,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "maxItems": 20,
+                              "type": "array"
+                            },
+                            "key": {
+                              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                              "type": "string"
+                            },
+                            "required_to_exit": {
+                              "default": false,
+                              "type": "boolean"
+                            },
+                            "type": {
+                              "enum": [
+                                "text",
+                                "number",
+                                "bool",
+                                "date",
+                                "enum"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "type"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 30,
+                        "type": "array"
+                      },
+                      "description": {
+                        "maxLength": 200,
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "exit_criterion": {
+                        "maxLength": 400,
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "key": {
+                        "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                        "type": "string"
+                      },
+                      "must_not": {
+                        "maxLength": 300,
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "name": {
+                        "maxLength": 30,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "sla_days": {
+                        "exclusiveMaximum": false,
+                        "exclusiveMinimum": false,
+                        "maximum": 365,
+                        "minimum": 1,
+                        "nullable": true,
+                        "type": "integer"
+                      },
+                      "stuck_days": {
+                        "exclusiveMaximum": false,
+                        "exclusiveMinimum": false,
+                        "maximum": 365,
+                        "minimum": 1,
+                        "nullable": true,
+                        "type": "integer"
+                      },
+                      "stuck_playbook": {
+                        "nullable": true,
+                        "properties": {
+                          "action": {
+                            "enum": [
+                              "retry_alternate",
+                              "task",
+                              "handoff",
+                              "mark_lost",
+                              "none"
+                            ],
+                            "type": "string"
+                          },
+                          "after_days": {
+                            "exclusiveMaximum": false,
+                            "exclusiveMinimum": false,
+                            "maximum": 365,
+                            "minimum": 0,
+                            "nullable": true,
+                            "type": "integer"
+                          },
+                          "alternate_approach": {
+                            "maxLength": 200,
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "handoff_funnel_id": {
+                            "format": "uuid",
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "task_template": {
+                            "maxLength": 200,
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "action"
+                        ],
+                        "type": "object"
+                      },
+                      "stuck_touches": {
+                        "exclusiveMaximum": false,
+                        "exclusiveMinimum": false,
+                        "maximum": 20,
+                        "minimum": 1,
+                        "nullable": true,
+                        "type": "integer"
+                      },
+                      "task_template": {
+                        "maxLength": 200,
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "time_rule": {
+                        "nullable": true,
+                        "properties": {
+                          "action": {
+                            "enum": [
+                              "task",
+                              "move"
+                            ],
+                            "type": "string"
+                          },
+                          "after_hours": {
+                            "exclusiveMaximum": false,
+                            "exclusiveMinimum": false,
+                            "maximum": 2160,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "field": {
+                            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                            "type": "string"
+                          },
+                          "task_template": {
+                            "maxLength": 200,
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "to_stage_key": {
+                            "nullable": true,
+                            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "after_hours",
+                          "action"
+                        ],
+                        "type": "object"
+                      },
+                      "type": {
+                        "enum": [
+                          "open",
+                          "won",
+                          "lost"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "type",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 12,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "version": {
+                  "exclusiveMinimum": false,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "funnel_type",
+                "stages",
+                "default_rules",
+                "version"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "templates"
+        ],
+        "type": "object"
+      },
+      "funnelsResponse": {
+        "properties": {
+          "funnels": {
+            "items": {
+              "properties": {
+                "agent_id": {
+                  "format": "uuid",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "auto_apply_threshold": {
+                  "type": "number"
+                },
+                "create_from_inbound": {
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "description": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "duplicate_policy": {
+                  "enum": [
+                    "skip",
+                    "update_empty",
+                    "overwrite",
+                    "new_if_closed"
+                  ],
+                  "type": "string"
+                },
+                "entry_stage_id": {
+                  "format": "uuid",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "funnel_type": {
+                  "enum": [
+                    "inbound",
+                    "outbound"
+                  ],
+                  "type": "string"
+                },
+                "handoff_rules": {
+                  "items": {
+                    "properties": {
+                      "after_days": {
+                        "exclusiveMaximum": false,
+                        "exclusiveMinimum": false,
+                        "maximum": 365,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "from_stage_id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "lost_reasons": {
+                        "default": [],
+                        "items": {
+                          "enum": [
+                            "not_interested",
+                            "not_now",
+                            "no_budget",
+                            "chose_competitor",
+                            "unreachable",
+                            "wrong_number",
+                            "disqualified",
+                            "dnc",
+                            "other"
+                          ],
+                          "type": "string"
+                        },
+                        "maxItems": 9,
+                        "type": "array"
+                      },
+                      "to_funnel_id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "to_stage_id": {
+                        "format": "uuid",
+                        "nullable": true,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "from_stage_id",
+                      "after_days",
+                      "to_funnel_id"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "industry": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "is_default": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "playbook_version": {
+                  "type": "integer"
+                },
+                "stages": {
+                  "items": {
+                    "properties": {
+                      "agent_goal": {
+                        "maxLength": 400,
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "alert_on_entry": {
+                        "default": false,
+                        "type": "boolean"
+                      },
+                      "cadence_override": {
+                        "nullable": true,
+                        "properties": {
+                          "max_attempts": {
+                            "exclusiveMaximum": false,
+                            "exclusiveMinimum": false,
+                            "maximum": 10,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "retries": {
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "exclusiveMaximum": false,
+                                  "exclusiveMinimum": false,
+                                  "maximum": 43200,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                },
+                                {
+                                  "enum": [
+                                    "next_morning"
+                                  ],
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "maxItems": 9,
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "retries",
+                          "max_attempts"
+                        ],
+                        "type": "object"
+                      },
+                      "call_behaviour": {
+                        "default": "auto_call",
+                        "enum": [
+                          "auto_call",
+                          "task",
+                          "stop",
+                          "handoff"
+                        ],
+                        "type": "string"
+                      },
+                      "capture_fields": {
+                        "default": [],
+                        "items": {
+                          "properties": {
+                            "description": {
+                              "default": "",
+                              "maxLength": 200,
+                              "type": "string"
+                            },
+                            "enum": {
+                              "items": {
+                                "maxLength": 60,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "maxItems": 20,
+                              "type": "array"
+                            },
+                            "key": {
+                              "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                              "type": "string"
+                            },
+                            "required_to_exit": {
+                              "default": false,
+                              "type": "boolean"
+                            },
+                            "type": {
+                              "enum": [
+                                "text",
+                                "number",
+                                "bool",
+                                "date",
+                                "enum"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "type"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 30,
+                        "type": "array"
+                      },
+                      "description": {
+                        "maxLength": 200,
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "exit_criterion": {
+                        "maxLength": 400,
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "key": {
+                        "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                        "type": "string"
+                      },
+                      "lead_count": {
+                        "type": "integer"
+                      },
+                      "must_not": {
+                        "maxLength": 300,
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "name": {
+                        "maxLength": 30,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "position": {
+                        "type": "integer"
+                      },
+                      "sla_days": {
+                        "exclusiveMaximum": false,
+                        "exclusiveMinimum": false,
+                        "maximum": 365,
+                        "minimum": 1,
+                        "nullable": true,
+                        "type": "integer"
+                      },
+                      "stuck_days": {
+                        "exclusiveMaximum": false,
+                        "exclusiveMinimum": false,
+                        "maximum": 365,
+                        "minimum": 1,
+                        "nullable": true,
+                        "type": "integer"
+                      },
+                      "stuck_playbook": {
+                        "nullable": true,
+                        "properties": {
+                          "action": {
+                            "enum": [
+                              "retry_alternate",
+                              "task",
+                              "handoff",
+                              "mark_lost",
+                              "none"
+                            ],
+                            "type": "string"
+                          },
+                          "after_days": {
+                            "exclusiveMaximum": false,
+                            "exclusiveMinimum": false,
+                            "maximum": 365,
+                            "minimum": 0,
+                            "nullable": true,
+                            "type": "integer"
+                          },
+                          "alternate_approach": {
+                            "maxLength": 200,
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "handoff_funnel_id": {
+                            "format": "uuid",
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "task_template": {
+                            "maxLength": 200,
+                            "nullable": true,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "action"
+                        ],
+                        "type": "object"
+                      },
+                      "stuck_touches": {
+                        "exclusiveMaximum": false,
+                        "exclusiveMinimum": false,
+                        "maximum": 20,
+                        "minimum": 1,
+                        "nullable": true,
+                        "type": "integer"
+                      },
+                      "task_template": {
+                        "maxLength": 200,
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "time_rule": {
+                        "nullable": true,
+                        "properties": {
+                          "action": {
+                            "enum": [
+                              "task",
+                              "move"
+                            ],
+                            "type": "string"
+                          },
+                          "after_hours": {
+                            "exclusiveMaximum": false,
+                            "exclusiveMinimum": false,
+                            "maximum": 2160,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "field": {
+                            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                            "type": "string"
+                          },
+                          "task_template": {
+                            "maxLength": 200,
+                            "nullable": true,
+                            "type": "string"
+                          },
+                          "to_stage_key": {
+                            "nullable": true,
+                            "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "after_hours",
+                          "action"
+                        ],
+                        "type": "object"
+                      },
+                      "type": {
+                        "enum": [
+                          "open",
+                          "won",
+                          "lost"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "key",
+                      "type",
+                      "position",
+                      "name",
+                      "lead_count"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "status": {
+                  "enum": [
+                    "active",
+                    "archived"
+                  ],
+                  "type": "string"
+                },
+                "stuck_days": {
+                  "type": "integer"
+                },
+                "stuck_touches": {
+                  "type": "integer"
+                },
+                "template_id": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "updated_at": {
+                  "format": "date-time",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "template_id",
+                "industry",
+                "funnel_type",
+                "is_default",
+                "status",
+                "entry_stage_id",
+                "create_from_inbound",
+                "auto_apply_threshold",
+                "stuck_touches",
+                "stuck_days",
+                "handoff_rules",
+                "duplicate_policy",
+                "agent_id",
+                "playbook_version",
+                "stages",
+                "created_at",
+                "updated_at"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "funnels"
         ],
         "type": "object"
       },
@@ -21636,6 +23140,23 @@
         ],
         "type": "object"
       },
+      "reorderStagesRequest": {
+        "properties": {
+          "stage_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "stage_ids"
+        ],
+        "type": "object"
+      },
       "retellCostInputs": {
         "properties": {
           "analysis_cents_per_call": {
@@ -22774,6 +24295,114 @@
         ],
         "type": "object"
       },
+      "updateFunnelRequest": {
+        "properties": {
+          "auto_apply_threshold": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "create_from_inbound": {
+            "type": "boolean"
+          },
+          "description": {
+            "maxLength": 300,
+            "nullable": true,
+            "type": "string"
+          },
+          "duplicate_policy": {
+            "enum": [
+              "skip",
+              "update_empty",
+              "overwrite",
+              "new_if_closed"
+            ],
+            "type": "string"
+          },
+          "entry_stage_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "handoff_rules": {
+            "items": {
+              "properties": {
+                "after_days": {
+                  "exclusiveMaximum": false,
+                  "exclusiveMinimum": false,
+                  "maximum": 365,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "from_stage_id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "lost_reasons": {
+                  "default": [],
+                  "items": {
+                    "enum": [
+                      "not_interested",
+                      "not_now",
+                      "no_budget",
+                      "chose_competitor",
+                      "unreachable",
+                      "wrong_number",
+                      "disqualified",
+                      "dnc",
+                      "other"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 9,
+                  "type": "array"
+                },
+                "to_funnel_id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "to_stage_id": {
+                  "format": "uuid",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from_stage_id",
+                "after_days",
+                "to_funnel_id"
+              ],
+              "type": "object"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "is_default": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 60,
+            "minLength": 1,
+            "type": "string"
+          },
+          "stuck_days": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 365,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "stuck_touches": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "updateMemberRequest": {
         "properties": {
           "role": {
@@ -22964,6 +24593,244 @@
             },
             "maxItems": 5,
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "updateStageRequest": {
+        "properties": {
+          "agent_goal": {
+            "maxLength": 400,
+            "nullable": true,
+            "type": "string"
+          },
+          "alert_on_entry": {
+            "default": false,
+            "type": "boolean"
+          },
+          "cadence_override": {
+            "nullable": true,
+            "properties": {
+              "max_attempts": {
+                "exclusiveMaximum": false,
+                "exclusiveMinimum": false,
+                "maximum": 10,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "retries": {
+                "items": {
+                  "oneOf": [
+                    {
+                      "exclusiveMaximum": false,
+                      "exclusiveMinimum": false,
+                      "maximum": 43200,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    {
+                      "enum": [
+                        "next_morning"
+                      ],
+                      "type": "string"
+                    }
+                  ]
+                },
+                "maxItems": 9,
+                "type": "array"
+              }
+            },
+            "required": [
+              "retries",
+              "max_attempts"
+            ],
+            "type": "object"
+          },
+          "call_behaviour": {
+            "default": "auto_call",
+            "enum": [
+              "auto_call",
+              "task",
+              "stop",
+              "handoff"
+            ],
+            "type": "string"
+          },
+          "capture_fields": {
+            "default": [],
+            "items": {
+              "properties": {
+                "description": {
+                  "default": "",
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                "enum": {
+                  "items": {
+                    "maxLength": 60,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 20,
+                  "type": "array"
+                },
+                "key": {
+                  "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                  "type": "string"
+                },
+                "required_to_exit": {
+                  "default": false,
+                  "type": "boolean"
+                },
+                "type": {
+                  "enum": [
+                    "text",
+                    "number",
+                    "bool",
+                    "date",
+                    "enum"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "type"
+              ],
+              "type": "object"
+            },
+            "maxItems": 30,
+            "type": "array"
+          },
+          "description": {
+            "maxLength": 200,
+            "nullable": true,
+            "type": "string"
+          },
+          "exit_criterion": {
+            "maxLength": 400,
+            "nullable": true,
+            "type": "string"
+          },
+          "must_not": {
+            "maxLength": 300,
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 30,
+            "minLength": 1,
+            "type": "string"
+          },
+          "sla_days": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 365,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "stuck_days": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 365,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "stuck_playbook": {
+            "nullable": true,
+            "properties": {
+              "action": {
+                "enum": [
+                  "retry_alternate",
+                  "task",
+                  "handoff",
+                  "mark_lost",
+                  "none"
+                ],
+                "type": "string"
+              },
+              "after_days": {
+                "exclusiveMaximum": false,
+                "exclusiveMinimum": false,
+                "maximum": 365,
+                "minimum": 0,
+                "nullable": true,
+                "type": "integer"
+              },
+              "alternate_approach": {
+                "maxLength": 200,
+                "nullable": true,
+                "type": "string"
+              },
+              "handoff_funnel_id": {
+                "format": "uuid",
+                "nullable": true,
+                "type": "string"
+              },
+              "task_template": {
+                "maxLength": 200,
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "type": "object"
+          },
+          "stuck_touches": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 20,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "task_template": {
+            "maxLength": 200,
+            "nullable": true,
+            "type": "string"
+          },
+          "time_rule": {
+            "nullable": true,
+            "properties": {
+              "action": {
+                "enum": [
+                  "task",
+                  "move"
+                ],
+                "type": "string"
+              },
+              "after_hours": {
+                "exclusiveMaximum": false,
+                "exclusiveMinimum": false,
+                "maximum": 2160,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "field": {
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "type": "string"
+              },
+              "task_template": {
+                "maxLength": 200,
+                "nullable": true,
+                "type": "string"
+              },
+              "to_stage_key": {
+                "nullable": true,
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "field",
+              "after_hours",
+              "action"
+            ],
+            "type": "object"
           }
         },
         "type": "object"
@@ -43333,6 +45200,1169 @@
         "x-auth": "workspace"
       }
     },
+    "/funnels": {
+      "get": {
+        "description": "Spec CRM §13, ADR 0053.",
+        "operationId": "listFunnels",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/funnelsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "The workspace's funnels with their stages; the first read creates the default funnel",
+        "tags": [
+          "leads"
+        ],
+        "x-auth": "workspace"
+      },
+      "post": {
+        "description": "Spec CRM §13, ADR 0053.",
+        "operationId": "createFunnel",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/createFunnelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/funnelResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Create a funnel from a template",
+        "tags": [
+          "leads"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    "/funnels/templates": {
+      "get": {
+        "description": "Spec CRM §13, ADR 0053.",
+        "operationId": "listFunnelTemplates",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/funnelTemplatesResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "The funnel templates a workspace can start a funnel from",
+        "tags": [
+          "leads"
+        ],
+        "x-auth": "workspace"
+      }
+    },
+    "/funnels/{id}": {
+      "get": {
+        "description": "Spec CRM §13, ADR 0053.",
+        "operationId": "getFunnel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/funnelResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "One funnel with its stages and the leads each stage holds",
+        "tags": [
+          "leads"
+        ],
+        "x-auth": "workspace"
+      },
+      "patch": {
+        "description": "Spec CRM §13, ADR 0053.",
+        "operationId": "updateFunnel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/updateFunnelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/funnelResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {CONFLICT}",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Change a funnel: name, default, entry stage, thresholds, hand-off rules",
+        "tags": [
+          "leads"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    "/funnels/{id}/archive": {
+      "post": {
+        "description": "Spec CRM §13, ADR 0053.",
+        "operationId": "archiveFunnel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/funnelResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {CONFLICT, FUNNEL_HAS_LEADS}",
+            "x-error-codes": [
+              "CONFLICT",
+              "FUNNEL_HAS_LEADS"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Archive a funnel that holds no open leads and is not the default",
+        "tags": [
+          "leads"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    "/funnels/{id}/stages": {
+      "post": {
+        "description": "Spec CRM §13, ADR 0053.",
+        "operationId": "addFunnelStage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/createStageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/funnelResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {CONFLICT}",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Add an open stage after another open stage",
+        "tags": [
+          "leads"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    "/funnels/{id}/stages/order": {
+      "put": {
+        "description": "Spec CRM §13, ADR 0053.",
+        "operationId": "reorderFunnelStages",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/reorderStagesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/funnelResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {CONFLICT}",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Put the open stages in a new order; Won and Lost stay last",
+        "tags": [
+          "leads"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    "/funnels/{id}/stages/{stageId}": {
+      "delete": {
+        "description": "Spec CRM §13, ADR 0053.",
+        "operationId": "deleteFunnelStage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "stageId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/funnelResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {CONFLICT, STAGE_HAS_LEADS}",
+            "x-error-codes": [
+              "CONFLICT",
+              "STAGE_HAS_LEADS"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Remove an open stage that holds no leads",
+        "tags": [
+          "leads"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      },
+      "patch": {
+        "description": "Spec CRM §13, ADR 0053.",
+        "operationId": "updateFunnelStage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "stageId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/updateStageRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/funnelResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {CONFLICT}",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Change a stage: name, goal, exit criterion, fields, call behaviour",
+        "tags": [
+          "leads"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "getHealth",
@@ -50924,6 +53954,9 @@
     },
     {
       "name": "knowledge"
+    },
+    {
+      "name": "leads"
     },
     {
       "name": "notifications"

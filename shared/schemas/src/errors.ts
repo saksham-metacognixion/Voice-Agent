@@ -85,6 +85,8 @@ export const ErrorCode = {
    * business verification is missing, waiting on review, or was not approved.
    */
   OUTBOUND_DISABLED: 'OUTBOUND_DISABLED',
+  /** ADR 0053: the `leads` flag is off for this workspace. */
+  LEADS_DISABLED: 'LEADS_DISABLED',
   KYC_REQUIRED: 'KYC_REQUIRED',
   KYC_PENDING: 'KYC_PENDING',
   KYC_REJECTED: 'KYC_REJECTED',
@@ -94,6 +96,10 @@ export const ErrorCode = {
   NOT_SIP_NUMBER: 'NOT_SIP_NUMBER',
   // 409
   CONFLICT: 'CONFLICT',
+  /** ADR 0053: a funnel with open or parked leads cannot be archived; move them first. */
+  FUNNEL_HAS_LEADS: 'FUNNEL_HAS_LEADS',
+  /** ADR 0053: a stage holding leads cannot be deleted; move them first. */
+  STAGE_HAS_LEADS: 'STAGE_HAS_LEADS',
   /** D16: a SIP re-verify is already running for this number. */
   SIP_VERIFY_IN_PROGRESS: 'SIP_VERIFY_IN_PROGRESS',
   PURCHASES_PAUSED: 'PURCHASES_PAUSED',
@@ -257,11 +263,14 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   EMAIL_DISPOSABLE: 403,
   ORIGIN_NOT_ALLOWED: 403,
   OUTBOUND_DISABLED: 403,
+  LEADS_DISABLED: 403,
   KYC_REQUIRED: 403,
   KYC_PENDING: 403,
   KYC_REJECTED: 403,
   NOT_FOUND: 404,
   CONFLICT: 409,
+  FUNNEL_HAS_LEADS: 409,
+  STAGE_HAS_LEADS: 409,
   SIP_VERIFY_IN_PROGRESS: 409,
   PURCHASES_PAUSED: 409,
   PRICE_CHANGED: 409,

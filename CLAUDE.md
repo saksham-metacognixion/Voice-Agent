@@ -11,6 +11,7 @@ staff admin console) share one backend.
 | ---- | ------------------------------------------------- | ----------------------------------------------- |
 | 1    | Portal spec v0.2, 10 Sep 2026, owner Pramod (CTO) | `docs/Voice Agent Project.pdf` (57 pp)          |
 | 1    | Admin spec v0.1, 10 Sep 2026                      | `docs/Admin dashboard Voice agent .pdf` (23 pp) |
+| 1    | CRM (Leads) spec v0.2, 28 Oct 2026                | `docs/oraly-crm-spec.md`, cited as `CRM §5.6`   |
 | 2    | Architecture decisions                            | `docs/decisions/*.md`                           |
 | 2    | System architecture, with diagrams and rationale  | `docs/architecture.md`                          |
 | 3    | Code                                              | this repo                                       |
@@ -206,7 +207,13 @@ days ahead, hours in the workspace zone; a proposal until saved), one pure `free
 busy = Google free/busy + our fresh `pending` rows, a `bookings` row per attempt whose id is
 the event's id, `lock:booking:{ws}`, the `bookings_no_overlap_excl` constraint, free/busy
 again right before the insert, own rows settled from the calendar under the lock, `tool_call_id`
-and (call, time) as the two repeat keys (30 Nov). Rejected and why, in `docs/decisions/0001-tech-stack.md`: plain Fastify (less ceremony but the spec
+and (call, time) as the two repeat keys (30 Nov), 0053 the Leads (CRM) foundation — a consented
+lead as a second source inside `decideOutbound()` (consent replaces prior contact, every other gate
+unchanged, no typed destination), the LLM reading a finished call on its own queue (amends ADR 0009's
+scope; never in the call path, never moving credits), the seventeen Leads tables with `tenant_id` on
+each, append-only `stage_history` / `lead_activities` / `consent_records`, existing names reused
+(`dnc_entries`, `caller_id_verified_at`, `active:{ws}`; a Postgres `call_queue`, no Redis dial queue),
+the eleven CRM §17 defaults pending the owner and counsel (4 Dec; schema only, no routes yet). Rejected and why, in `docs/decisions/0001-tech-stack.md`: plain Fastify (less ceremony but the spec
 names NestJS), Drizzle (SQL-first migrations but the spec names Prisma), FastAPI (would fork the shared
 zod schema layer), Next.js route handlers only (breaks SSE and BullMQ).
 
@@ -606,13 +613,6 @@ job settles.
   no "anything else?" before the request is finished. **An example sentence in a fixed rule gets
   copied elsewhere** ("I have your number as …" became the read-back and dropped one): keep examples
   out of a rule unless that sentence is the one to say.
-  `SHORT_ANSWER_RULE` takes "yes" / "okay" to an offer as "do it now", `TRANSFER_RULE` and the
-  transfer tool forbid a reworded second ask (three asks for one transfer on staging),
-  `CLOSING_RULE` makes "anything else?" end the turn, `WRAP_UP_RULE` adds nothing to a confirmed
-  booking, `ONE_QUESTION_RULE` asks a step's several questions one per turn and never as a
-  numbered list (`lead_qual` v5 says so too). Captured phone numbers are not
-  trusted either: a text field named like a phone (`isPhoneFieldName`) gets
-  `PHONE_FIELD_RULE` in its analysis description, and `GET|PATCH /calls/:id` answers
   **4 Dec, later** (three cards, two Lead Qualification calls; `docs/evidence/2026-12-04-lead-call-994b/`, benched):
   `ALREADY_GIVEN_RULE` (fixed, after `ONE_QUESTION_RULE`) says back in the first reply what the caller's
   first sentence gave and never asks for it again; fixed on a cleanly heard call, **not** when the caller
@@ -622,6 +622,13 @@ job settles.
   and outranks the script's own line; `saveManualPrompt` also swaps an exact copy of the old line in the
   script (`scriptWithClosing`). `RetellSyncInput.closing` is required. Every captured yes/no field gets
   `CALLER_SAID_RULE` (the agent's own offer is not the caller's wish; unmeasured).
+  `SHORT_ANSWER_RULE` takes "yes" / "okay" to an offer as "do it now", `TRANSFER_RULE` and the
+  transfer tool forbid a reworded second ask (three asks for one transfer on staging),
+  `CLOSING_RULE` makes "anything else?" end the turn, `WRAP_UP_RULE` adds nothing to a confirmed
+  booking, `ONE_QUESTION_RULE` asks a step's several questions one per turn and never as a
+  numbered list (`lead_qual` v5 says so too). Captured phone numbers are not
+  trusted either: a text field named like a phone (`isPhoneFieldName`) gets
+  `PHONE_FIELD_RULE` in its analysis description, and `GET|PATCH /calls/:id` answers
   `captured_checks` — each number checked against the caller's own transcript turns and
   `libphonenumber-js` for the workspace country + the agent's locale regions
   (`modules/calls/captured-phones.ts`, `mismatch` / `invalid` / `ok`, with the digits the
@@ -1633,6 +1640,75 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   (`supportPath()`), the Customer 360 `tickets` tab, and the portal's Help page form +
   "My tickets". Exit check: `test/d13-support.e2e.test.ts` (16 cases).
 
+**Leads (CRM spec, ADR 0053) — schema, funnels and stages so far**
+
+- **Nothing can dial a lead yet.** There is no route, no dialer and no lead source in
+  `decideOutbound()`. When it is built, a dial goes through that one gate with `consent` in
+  place of prior contact; never add a second gate or a route that takes a destination.
+- **Reuse, do not add**: do-not-call is `dnc_entries` + `blocklists` (no columns on
+  `contacts`), a verified caller ID is `phone_numbers.caller_id_verified_at`, "outbound
+  enabled" is the `outbound_calls` flag + `kyc_status = verified`, lines are `active:{ws}` +
+  `MintSlot`, the dial order is the Postgres `call_queue`.
+- **Every Leads table carries `tenant_id`** and the standard two policies; `funnel_templates`
+  is the global catalogue (read-only to the customer role, like `templates`).
+- **`stage_history`, `lead_activities`, `consent_records` are append-only** (no UPDATE/DELETE
+  for the customer role + a trigger). The admin role may only *clear*
+  `stage_history.evidence_json` / `reason` and `lead_activities.payload_json` (§17 retention,
+  `app.reject_history_rewrite`); `consent_records` never changes. An undo is a new row.
+- **Lost, unreachable and bad number never overlap** (ADR 0053 §7): `lost` = a person
+  decided, always with a `lost_reason` (`not_now` is one, apart from `not_interested`);
+  `unreachable` = attempts ran out with no conversation; `bad_number` = the number does not
+  work. The last two are *parked*: the lead keeps its stage, carries no `lost_reason`, still
+  holds its place in the one-per-contact rule, and reopens when the person calls in or is
+  imported again. `wrong_number` is a lost reason (someone answered who is not the lead).
+- **Held by the database, not the service**: one live (open or parked) lead per contact per
+  funnel (`leads_one_live_per_contact_funnel_idx`), one contact per phone per workspace, one queued or
+  dialing `call_queue` row per lead, one `dial_attempts` row per (lead, attempt), one
+  `review_items` row per call, one won and one lost stage per funnel, one default funnel per
+  workspace, a lead has a `lost_reason` exactly when it is lost, a stage holding a lead or history cannot be
+  deleted, an `outbound_calls` row names its call (`callback`) or its lead (`lead`).
+- A lead is soft-deleted (`deleted_at`); a funnel is archived. `stages.position` is the spec's
+  `order`; `stages.key` is what a CSV and the model are matched on. The Prisma model for
+  `tasks` is `LeadTask`.
+- Exit check for the schema: `pnpm --filter @portal/db test:e2e` (`test/leads.e2e.test.ts`,
+  and the Leads rows of `test/rls.e2e.test.ts`).
+- **The module is `modules/leads`, behind the `leads` flag** (off, rollout 0; `403
+  LEADS_DISABLED`). It imports `config` only and nothing imports it. Funnels so far
+  (`FunnelsService`, tag `leads`): `GET /funnels/templates`, `GET|POST /funnels`,
+  `GET|PATCH /funnels/:id`, `POST /funnels/:id/archive`, `POST /funnels/:id/stages`,
+  `PUT /funnels/:id/stages/order`, `PATCH|DELETE /funnels/:id/stages/:stageId`. Any member
+  reads; owner/admin write; every write answers the whole funnel and writes `audit_log`
+  (`funnel.*`).
+- **A funnel's shape is one pure function**, `funnelProblems()` in
+  `shared/schemas/src/leads.ts` (3 to 12 stages, at least one open, exactly one Won and one
+  Lost and both last, a goal and an exit criterion on every open stage, unique keys). Every
+  stage write re-checks the whole funnel with it; problems are kinds, worded by the caller.
+- **Templates are rows** (`funnel_templates`, seeded once per id from
+  `seed-data/funnel-templates-v1.ts`, then staff's). A template that is not a valid funnel
+  fails the seed. Where CRM §5.3's one-line stage lists and Appendix A disagree, Appendix A
+  was followed.
+- **The default funnel is created on the first `GET /funnels`** (`ensureDefault`, from
+  `inbound_lead`), not at workspace creation, so workspaces that predate the module get one
+  too. Two first reads race on `funnels_one_default_idx`; the loser reads the winner's.
+- **Stages**: a new stage is always open and gets a key from its name (`stageKeyFor`); Won
+  and Lost come with the funnel and can be renamed, never deleted or retyped. Delete is a
+  soft delete (`stages.deleted_at`: history references a stage for ever), refused while the
+  stage holds an open or parked lead (`409 STAGE_HAS_LEADS`); a deleted stage keeps its key
+  and is renumbered after the live ones. `funnels.playbook_version` goes up when a stage is
+  added, deleted, reordered or has its name, goal, exit criterion, fields or must-not
+  changed: that is the "republish the agent" signal.
+- A funnel is archived only when it is not the default and holds no open or parked lead
+  (`409 FUNNEL_HAS_LEADS`); an archived funnel refuses every change.
+- **Not built yet**: plan limits on funnels and stages (CRM §5.10), the playbook preview and
+  test-decision routes, C6's "move leads to…" before a stage delete, the portal screens and
+  the three-locale copy for the new error codes. Every departure from the CRM spec is
+  reviewed in ADR 0053 §9 and owes the owner's sign-off.
+- Exit check for funnels: `pnpm --filter @portal/api test:e2e test/d26-funnels.e2e.test.ts`
+  (16) and `shared/schemas/src/leads.test.ts` (9). Needs `pnpm db:seed` for the templates.
+  By hand: `docs/tools/postman/d26-leads-funnels.postman_collection.json` (33 requests, local
+  only) after `pnpm --filter @portal/api leads:flag <workspace_id> on` (dev only; writes the
+  workspace's flag override and drops its cached flags).
+
 **Booking (ADR 0052; the tool call is ADR 0050)**
 
 - **Free times and the check on a booking are one calculation**: `freeSlots`, `slotProblem`,
@@ -2228,7 +2304,11 @@ credit_ledger, purchases, packs, webhook_events, jobs, alerts`, plus since D7 `n
 and `dnc_entries`, and since ADR 0049 `exchange_rates` (global, staff-only, never updated in its
 rate or deleted), and since ADR 0051 `calendar_connections` (one per workspace, the refresh
 token as an envelope), and since ADR 0052 `booking_settings` (one per workspace) and `bookings`
-(one per attempt; `pending`/`confirmed` rows never overlap on a calendar).
+(one per attempt; `pending`/`confirmed` rows never overlap on a calendar), and since ADR 0053 the
+Leads tables (CRM §12): `funnel_templates` (global), `funnels, stages, contacts, lead_lists, leads,
+intake_channels, import_jobs, import_rows, call_queue, dial_attempts, stage_history, review_items,
+lead_activities, tasks, playbooks, consent_records`, plus `calls.lead_id`, `calls.dial_attempt_id`,
+`agents.funnel_id`, `agent_versions.playbook_version`, `outbound_calls.source` / `lead_id`.
 
 Admin (§8): `staff_users, staff_role_limits, pricing_drafts, pricing_configs, stripe_price_map,
 promo_codes, custom_deals, tenant_overrides, agent_stack_configs, retell_cost_inputs,

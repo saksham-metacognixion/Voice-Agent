@@ -36,6 +36,7 @@
     "dev:seed-workspace": "dotenv -e ../../.env -- tsx scripts/dev-seed-workspace.ts",
     "agents:republish": "tsx scripts/republish-live-agents.ts",
     "numbers:needing-fix": "dotenv -e ../../.env -- tsx scripts/numbers-needing-fix.ts",
+    "leads:flag": "dotenv -e ../../.env -- tsx scripts/leads-flag.ts",
     "invoices:link": "dotenv -e ../../.env -- tsx scripts/link-invoices.ts",
     "openapi:generate": "tsx scripts/openapi.ts",
     "openapi:check": "tsx scripts/openapi.ts --check",

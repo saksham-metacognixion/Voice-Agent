@@ -4,7 +4,7 @@
 // Regenerate: pnpm --filter @portal/api openapi:generate   Verify: pnpm --filter @portal/api openapi:check
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { z } from 'zod';
-import { acceptInviteResponse, acceptedJob, accountResponse, accountSessionsResponse, activateRequest, activationView, activeAlertsResponse, activeAnnouncementsResponse, adminAgentResponse, adminAgentsQuery, adminAuditEntry, adminAuditQuery, adminAutoTopupStatusResponse, adminBillingPurchase, adminBillingSummaryResponse, adminBreakageReport, adminCallFlagRequest, adminCallRefundRequest, adminCallResponse, adminCallerIdRequest, adminCallsQuery, adminCannedResponseRequest, adminCogsReport, adminConcurrencyAllowanceRequest, adminConcurrencyResponse, adminCreateTicketRequest, adminCreditAdjustRequest, adminCreditAdjustResponse, adminCustomerAuditEntry, adminCustomerAuditQuery, adminCustomerCurrencyRequest, adminCustomerDetail, adminCustomerSummary, adminCustomerUpdateRequest, adminCustomerWallet, adminCustomersQuery, adminDeferredReport, adminFailedTopup, adminFailedTopupsQuery, adminFeatureFlag, adminFlagsResponse, adminFunnelResponse, adminFxRefreshResponse, adminFxResponse, adminImpersonateRequest, adminInviteStaffRequest, adminJobResponse, adminJobsQuery, adminKbResponse, adminKbsQuery, adminKillSwitch, adminKpisQuery, adminKpisResponse, adminKycDecisionRequest, adminKycResponse, adminMemberResponse, adminMemberUpdateRequest, adminNumberResponse, adminNumberResyncResponse, adminNumbersQuery, adminOverridesRequest, adminPricingDraftRequest, adminPricingDraftResponse, adminPricingPreviewResponse, adminPricingPublishRequest, adminPricingRollbackRequest, adminPricingVersion, adminPricingVersionDetail, adminProvisioningJob, adminProvisioningQuery, adminPurchaseDetail, adminPurchaseResponse, adminPurchaseReview, adminPurchaseReviewsQuery, adminPurchasesQuery, adminReconciliationRun, adminReconciliationRunRequest, adminReconciliationsQuery, adminRefundRequest, adminRetellCostsResponse, adminSearchQuery, adminSearchResponse, adminSetKillSwitchRequest, adminSettingsResponse, adminSettingsUpdateRequest, adminStaffLimitsRequest, adminStaffLimitsResponse, adminSystemHealthResponse, adminTenantStatusResponse, adminTestAlertResponse, adminTicketDetail, adminTicketMacroRequest, adminTicketMacroResponse, adminTicketMessageRequest, adminTicketSummary, adminTicketsQuery, adminTopupRetryResponse, adminUpdateStaffRequest, adminUpdateTicketRequest, adminUpsertFlagRequest, adminUserActionResponse, adminUserResponse, adminUsersQuery, adminWebhookEventDetail, adminWebhookEventResponse, adminWebhookEventsQuery, adminWebhookReplayResponse, advanceOnboardingRequest, agentDetail, agentDraftPatch, agentSummary, agentVersionDetail, agentVersionSummary, agentWidget, agentWidgetUpdate, agentsQuery, appointmentItem, appointmentsQuery, auditEntryResponse, auditLogQuery, autoTopup, autoTopupRequest, availabilityQuery, availabilityResponse, bookingSettingsInput, bookingSettingsResponse, briefFromAnswersRequest, briefFromAnswersResponse, buyNumberRequest, calendarDisconnectResponse, calendarListResponse, calendarOverview, callDetail, callPatch, callSummary, callbackCheck, callbackRequest, callbackResponse, callsBulkPatch, callsBulkResponse, callsQuery, cannedResponse, checkoutConfirmRequest, checkoutConfirmResponse, checkoutRequest, checkoutResponse, createAgentRequest, createKnowledgeRequest, createKnowledgeSourceRequest, createSupportTicketRequest, createWorkspaceRequest, creditLotResponse, deleteWorkspaceRequest, deletedResponse, dismissAlertResponse, dismissOnboardingRequest, dncAddRequest, dncEntryResponse, dncQuery, duplicateAgentRequest, endSessionResponse, endedResponse, extractDocumentRequest, extractDocumentResponse, feedbackRequest, flagsResponse, forgetDevicesResponse, forwardingGuide, forwardingGuideQuery, generateRequest, healthResponse, impersonationContext, impersonationResponse, importNumberRequest, inviteHintResponse, invitePreviewResponse, inviteRequest, inviteResponse, invoiceLinksResponse, invoiceResponse, invoicesQuery, jobResponse, knowledgeDeletedResponse, knowledgeQuery, knowledgeSourceResponse, knowledgeStatsQuery, knowledgeStatsResponse, kycDetails, ledgerEntryResponse, ledgerQuery, lintRequest, lintResult, memberResponse, mfaDisableResponse, notificationSettingsResponse, notificationsResponse, notificationsSeenResponse, numberAccepted, outboundOverview, outboundSettings, paginated, paginationQuery, phoneNumberResponse, phonePlanRequest, phonePlanResponse, portalSessionRequest, portalSessionResponse, pricingQuery, pricingResponse, promptUpdate, publishRequest, publishResponse, readinessResponse, recordingResponse, releasedResponse, removedResponse, retellCostInputs, revokedResponse, saveVersionResponse, selectCalendarRequest, selectVersionRequest, signInMethodsResponse, sipVerifyRequest, staffActionRequest, staffMeResponse, staffMemberResponse, statsQuery, statsResponse, supportTicketMessageRequest, supportTicketResponse, supportTicketsQuery, templateSummary, termsAcceptRequest, termsStatus, testPhoneCallRequest, testPhoneCallResponse, testWebCallRequest, testWebCallResponse, transferOwnershipRequest, updateMemberRequest, updateNotificationSettingsRequest, updateNumberRequest, updateWorkspaceRequest, verificationEmailResponse, voicePreviewRequest, voicePreviewResponse, voicesQuery, voicesResponse, walletResponse, widgetCallRequest, widgetCallResponse, widgetConfig, workspaceChecklist, workspaceDeletionRequest, workspaceMembershipSummary, workspaceResponse } from '@portal/schemas';
+import { acceptInviteResponse, acceptedJob, accountResponse, accountSessionsResponse, activateRequest, activationView, activeAlertsResponse, activeAnnouncementsResponse, adminAgentResponse, adminAgentsQuery, adminAuditEntry, adminAuditQuery, adminAutoTopupStatusResponse, adminBillingPurchase, adminBillingSummaryResponse, adminBreakageReport, adminCallFlagRequest, adminCallRefundRequest, adminCallResponse, adminCallerIdRequest, adminCallsQuery, adminCannedResponseRequest, adminCogsReport, adminConcurrencyAllowanceRequest, adminConcurrencyResponse, adminCreateTicketRequest, adminCreditAdjustRequest, adminCreditAdjustResponse, adminCustomerAuditEntry, adminCustomerAuditQuery, adminCustomerCurrencyRequest, adminCustomerDetail, adminCustomerSummary, adminCustomerUpdateRequest, adminCustomerWallet, adminCustomersQuery, adminDeferredReport, adminFailedTopup, adminFailedTopupsQuery, adminFeatureFlag, adminFlagsResponse, adminFunnelResponse, adminFxRefreshResponse, adminFxResponse, adminImpersonateRequest, adminInviteStaffRequest, adminJobResponse, adminJobsQuery, adminKbResponse, adminKbsQuery, adminKillSwitch, adminKpisQuery, adminKpisResponse, adminKycDecisionRequest, adminKycResponse, adminMemberResponse, adminMemberUpdateRequest, adminNumberResponse, adminNumberResyncResponse, adminNumbersQuery, adminOverridesRequest, adminPricingDraftRequest, adminPricingDraftResponse, adminPricingPreviewResponse, adminPricingPublishRequest, adminPricingRollbackRequest, adminPricingVersion, adminPricingVersionDetail, adminProvisioningJob, adminProvisioningQuery, adminPurchaseDetail, adminPurchaseResponse, adminPurchaseReview, adminPurchaseReviewsQuery, adminPurchasesQuery, adminReconciliationRun, adminReconciliationRunRequest, adminReconciliationsQuery, adminRefundRequest, adminRetellCostsResponse, adminSearchQuery, adminSearchResponse, adminSetKillSwitchRequest, adminSettingsResponse, adminSettingsUpdateRequest, adminStaffLimitsRequest, adminStaffLimitsResponse, adminSystemHealthResponse, adminTenantStatusResponse, adminTestAlertResponse, adminTicketDetail, adminTicketMacroRequest, adminTicketMacroResponse, adminTicketMessageRequest, adminTicketSummary, adminTicketsQuery, adminTopupRetryResponse, adminUpdateStaffRequest, adminUpdateTicketRequest, adminUpsertFlagRequest, adminUserActionResponse, adminUserResponse, adminUsersQuery, adminWebhookEventDetail, adminWebhookEventResponse, adminWebhookEventsQuery, adminWebhookReplayResponse, advanceOnboardingRequest, agentDetail, agentDraftPatch, agentSummary, agentVersionDetail, agentVersionSummary, agentWidget, agentWidgetUpdate, agentsQuery, appointmentItem, appointmentsQuery, auditEntryResponse, auditLogQuery, autoTopup, autoTopupRequest, availabilityQuery, availabilityResponse, bookingSettingsInput, bookingSettingsResponse, briefFromAnswersRequest, briefFromAnswersResponse, buyNumberRequest, calendarDisconnectResponse, calendarListResponse, calendarOverview, callDetail, callPatch, callSummary, callbackCheck, callbackRequest, callbackResponse, callsBulkPatch, callsBulkResponse, callsQuery, cannedResponse, checkoutConfirmRequest, checkoutConfirmResponse, checkoutRequest, checkoutResponse, createAgentRequest, createFunnelRequest, createKnowledgeRequest, createKnowledgeSourceRequest, createStageRequest, createSupportTicketRequest, createWorkspaceRequest, creditLotResponse, deleteWorkspaceRequest, deletedResponse, dismissAlertResponse, dismissOnboardingRequest, dncAddRequest, dncEntryResponse, dncQuery, duplicateAgentRequest, endSessionResponse, endedResponse, extractDocumentRequest, extractDocumentResponse, feedbackRequest, flagsResponse, forgetDevicesResponse, forwardingGuide, forwardingGuideQuery, funnelResponse, funnelTemplatesResponse, funnelsResponse, generateRequest, healthResponse, impersonationContext, impersonationResponse, importNumberRequest, inviteHintResponse, invitePreviewResponse, inviteRequest, inviteResponse, invoiceLinksResponse, invoiceResponse, invoicesQuery, jobResponse, knowledgeDeletedResponse, knowledgeQuery, knowledgeSourceResponse, knowledgeStatsQuery, knowledgeStatsResponse, kycDetails, ledgerEntryResponse, ledgerQuery, lintRequest, lintResult, memberResponse, mfaDisableResponse, notificationSettingsResponse, notificationsResponse, notificationsSeenResponse, numberAccepted, outboundOverview, outboundSettings, paginated, paginationQuery, phoneNumberResponse, phonePlanRequest, phonePlanResponse, portalSessionRequest, portalSessionResponse, pricingQuery, pricingResponse, promptUpdate, publishRequest, publishResponse, readinessResponse, recordingResponse, releasedResponse, removedResponse, reorderStagesRequest, retellCostInputs, revokedResponse, saveVersionResponse, selectCalendarRequest, selectVersionRequest, signInMethodsResponse, sipVerifyRequest, staffActionRequest, staffMeResponse, staffMemberResponse, statsQuery, statsResponse, supportTicketMessageRequest, supportTicketResponse, supportTicketsQuery, templateSummary, termsAcceptRequest, termsStatus, testPhoneCallRequest, testPhoneCallResponse, testWebCallRequest, testWebCallResponse, transferOwnershipRequest, updateFunnelRequest, updateMemberRequest, updateNotificationSettingsRequest, updateNumberRequest, updateStageRequest, updateWorkspaceRequest, verificationEmailResponse, voicePreviewRequest, voicePreviewResponse, voicesQuery, voicesResponse, walletResponse, widgetCallRequest, widgetCallResponse, widgetConfig, workspaceChecklist, workspaceDeletionRequest, workspaceMembershipSummary, workspaceResponse } from '@portal/schemas';
 import type { ApiClient } from '../client';
 
 const enc = encodeURIComponent;
@@ -1577,6 +1577,96 @@ export function getFlags(api: ApiClient) {
 
 export function useGetFlags(api: ApiClient, options: QueryHookOptions = {}) {
   return useQuery({ queryKey: ['getFlags'], queryFn: () => getFlags(api), ...options });
+}
+
+/** GET /funnels — The workspace's funnels with their stages; the first read creates the default funnel — CRM §13, ADR 0053. */
+export function listFunnels(api: ApiClient) {
+  return api.get(`/funnels`, funnelsResponse);
+}
+
+export function useListFunnels(api: ApiClient, options: QueryHookOptions = {}) {
+  return useQuery({ queryKey: ['listFunnels'], queryFn: () => listFunnels(api), ...options });
+}
+
+/** POST /funnels — Create a funnel from a template (roles: owner, admin) — CRM §13, ADR 0053. */
+export function createFunnel(api: ApiClient, body: z.input<typeof createFunnelRequest>) {
+  return api.post(`/funnels`, body, funnelResponse);
+}
+
+export function useCreateFunnel(api: ApiClient) {
+  return useMutation({ mutationFn: (vars: { body: z.input<typeof createFunnelRequest> }) => createFunnel(api, vars.body) });
+}
+
+/** GET /funnels/:id — One funnel with its stages and the leads each stage holds — CRM §13, ADR 0053. */
+export function getFunnel(api: ApiClient, params: { id: string }) {
+  return api.get(`/funnels/${enc(params.id)}`, funnelResponse);
+}
+
+export function useGetFunnel(api: ApiClient, params: { id: string }, options: QueryHookOptions = {}) {
+  return useQuery({ queryKey: ['getFunnel', params], queryFn: () => getFunnel(api, params), ...options });
+}
+
+/** PATCH /funnels/:id — Change a funnel: name, default, entry stage, thresholds, hand-off rules (roles: owner, admin) — CRM §13, ADR 0053. */
+export function updateFunnel(api: ApiClient, params: { id: string }, body: z.input<typeof updateFunnelRequest>) {
+  return api.patch(`/funnels/${enc(params.id)}`, body, funnelResponse);
+}
+
+export function useUpdateFunnel(api: ApiClient) {
+  return useMutation({ mutationFn: (vars: { params: { id: string }; body: z.input<typeof updateFunnelRequest> }) => updateFunnel(api, vars.params, vars.body) });
+}
+
+/** POST /funnels/:id/archive — Archive a funnel that holds no open leads and is not the default (roles: owner, admin) — CRM §13, ADR 0053. */
+export function archiveFunnel(api: ApiClient, params: { id: string }) {
+  return api.post(`/funnels/${enc(params.id)}/archive`, {}, funnelResponse);
+}
+
+export function useArchiveFunnel(api: ApiClient) {
+  return useMutation({ mutationFn: (vars: { params: { id: string } }) => archiveFunnel(api, vars.params) });
+}
+
+/** POST /funnels/:id/stages — Add an open stage after another open stage (roles: owner, admin) — CRM §13, ADR 0053. */
+export function addFunnelStage(api: ApiClient, params: { id: string }, body: z.input<typeof createStageRequest>) {
+  return api.post(`/funnels/${enc(params.id)}/stages`, body, funnelResponse);
+}
+
+export function useAddFunnelStage(api: ApiClient) {
+  return useMutation({ mutationFn: (vars: { params: { id: string }; body: z.input<typeof createStageRequest> }) => addFunnelStage(api, vars.params, vars.body) });
+}
+
+/** DELETE /funnels/:id/stages/:stageId — Remove an open stage that holds no leads (roles: owner, admin) — CRM §13, ADR 0053. */
+export function deleteFunnelStage(api: ApiClient, params: { id: string; stageId: string }) {
+  return api.del(`/funnels/${enc(params.id)}/stages/${enc(params.stageId)}`, funnelResponse);
+}
+
+export function useDeleteFunnelStage(api: ApiClient) {
+  return useMutation({ mutationFn: (vars: { params: { id: string; stageId: string } }) => deleteFunnelStage(api, vars.params) });
+}
+
+/** PATCH /funnels/:id/stages/:stageId — Change a stage: name, goal, exit criterion, fields, call behaviour (roles: owner, admin) — CRM §13, ADR 0053. */
+export function updateFunnelStage(api: ApiClient, params: { id: string; stageId: string }, body: z.input<typeof updateStageRequest>) {
+  return api.patch(`/funnels/${enc(params.id)}/stages/${enc(params.stageId)}`, body, funnelResponse);
+}
+
+export function useUpdateFunnelStage(api: ApiClient) {
+  return useMutation({ mutationFn: (vars: { params: { id: string; stageId: string }; body: z.input<typeof updateStageRequest> }) => updateFunnelStage(api, vars.params, vars.body) });
+}
+
+/** PUT /funnels/:id/stages/order — Put the open stages in a new order; Won and Lost stay last (roles: owner, admin) — CRM §13, ADR 0053. */
+export function reorderFunnelStages(api: ApiClient, params: { id: string }, body: z.input<typeof reorderStagesRequest>) {
+  return api.put(`/funnels/${enc(params.id)}/stages/order`, body, funnelResponse);
+}
+
+export function useReorderFunnelStages(api: ApiClient) {
+  return useMutation({ mutationFn: (vars: { params: { id: string }; body: z.input<typeof reorderStagesRequest> }) => reorderFunnelStages(api, vars.params, vars.body) });
+}
+
+/** GET /funnels/templates — The funnel templates a workspace can start a funnel from — CRM §13, ADR 0053. */
+export function listFunnelTemplates(api: ApiClient) {
+  return api.get(`/funnels/templates`, funnelTemplatesResponse);
+}
+
+export function useListFunnelTemplates(api: ApiClient, options: QueryHookOptions = {}) {
+  return useQuery({ queryKey: ['listFunnelTemplates'], queryFn: () => listFunnelTemplates(api), ...options });
 }
 
 /** GET /health — Liveness probe. */

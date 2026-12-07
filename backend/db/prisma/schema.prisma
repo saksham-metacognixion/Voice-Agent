@@ -386,24 +386,24 @@ enum DataRequestType {
 /// A person. Identity lives in Auth0 (ADR 0002); `auth_provider_id` is the `sub` claim.
 /// Rows are upserted by the Post-User-Registration Action via POST /webhooks/auth.
 model User {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  authProviderId String    @unique @map("auth_provider_id")
-  email          String    @unique
-  name           String?
-  avatarUrl      String?   @map("avatar_url")
-  mfaEnabled     Boolean   @default(false) @map("mfa_enabled")
-  tosAcceptedAt  DateTime? @map("tos_accepted_at")
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  authProviderId    String    @unique @map("auth_provider_id")
+  email             String    @unique
+  name              String?
+  avatarUrl         String?   @map("avatar_url")
+  mfaEnabled        Boolean   @default(false) @map("mfa_enabled")
+  tosAcceptedAt     DateTime? @map("tos_accepted_at")
   /// §6.3 A1 (ADR 0036): the Terms version `tos_accepted_at` is for. History is `terms_acceptances`.
-  tosVersion     String?   @map("tos_version")
+  tosVersion        String?   @map("tos_version")
   /// SA3 (D12): staff locked this sign-in. AuthGuard refuses a locked user; Auth0 is blocked too.
-  lockedAt       DateTime? @map("locked_at")
-  lockedReason   String?   @map("locked_reason")
+  lockedAt          DateTime? @map("locked_at")
+  lockedReason      String?   @map("locked_reason")
   /// SA3 "Force logout" (D12): an access token issued at or before this instant is refused by
   /// AuthGuard, so a logout holds for tokens already in a browser, not only after they expire.
   sessionsRevokedAt DateTime? @map("sessions_revoked_at")
   /// D6 Team "last active": the last authenticated request, written by AuthGuard at most every 5 minutes.
-  lastActiveAt   DateTime? @map("last_active_at")
-  createdAt      DateTime  @default(now()) @map("created_at")
+  lastActiveAt      DateTime? @map("last_active_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
 
   memberships          Membership[]
   invitesSent          Invite[]              @relation("InviteInvitedBy")
@@ -516,6 +516,22 @@ model Tenant {
   calendarConnection   CalendarConnection?
   bookingSetting       BookingSetting?
   bookings             Booking[]
+  funnels              Funnel[]
+  stages               Stage[]
+  contacts             Contact[]
+  leadLists            LeadList[]
+  leads                Lead[]
+  intakeChannels       IntakeChannel[]
+  importJobs           ImportJob[]
+  importRows           ImportRow[]
+  callQueue            CallQueue[]
+  dialAttempts         DialAttempt[]
+  stageHistory         StageHistory[]
+  leadActivities       LeadActivity[]
+  consentRecords       ConsentRecord[]
+  reviewItems          ReviewItem[]
+  leadTasks            LeadTask[]
+  playbooks            Playbook[]
 
   @@index([planTier])
   @@index([createdAt])
@@ -524,13 +540,13 @@ model Tenant {
 
 /// Joins a user to a workspace with a role. The RLS anchor for cross-user visibility.
 model Membership {
-  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId  String     @map("tenant_id") @db.Uuid
-  userId    String     @map("user_id") @db.Uuid
-  role      MemberRole
-  createdAt DateTime   @default(now()) @map("created_at")
+  id                  String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId            String     @map("tenant_id") @db.Uuid
+  userId              String     @map("user_id") @db.Uuid
+  role                MemberRole
+  createdAt           DateTime   @default(now()) @map("created_at")
   /// §7.2 bell: when this member last opened it; rows created after it are unread (ADR 0041).
-  notificationsSeenAt DateTime? @map("notifications_seen_at")
+  notificationsSeenAt DateTime?  @map("notifications_seen_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -660,6 +676,8 @@ model Agent {
   widgetKey        String?     @unique @map("widget_key")
   widgetEnabled    Boolean     @default(false) @map("widget_enabled")
   widgetOrigins    String[]    @default([]) @map("widget_origins")
+  /// ADR 0053: the funnel an outbound agent works (`lead_followup` / `appointment_outbound`).
+  funnelId         String?     @map("funnel_id") @db.Uuid
   createdAt        DateTime    @default(now()) @map("created_at")
 
   tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -698,6 +716,8 @@ model AgentVersion {
   retellAgentVersion Int?          @map("retell_agent_version")
   /// admin §8 — which agent_stack_configs.version generated this row.
   stackVersion       Int?          @map("stack_version")
+  /// ADR 0053: the `funnels.playbook_version` this version's stage playbook was written from.
+  playbookVersion    Int?          @map("playbook_version")
   /// Who made it. Bookkeeping, not content: the FK sets it NULL when the user is deleted.
   createdBy          String?       @map("created_by") @db.Uuid
   publishedAt        DateTime?     @map("published_at")
@@ -902,74 +922,78 @@ model PhoneNumber {
 /// `id` is the Retell call_id — that is what makes the ledger debit idempotent (§14.2).
 /// Declined rows (§13.9) never reach Retell, so they carry a synthetic `dec_<uuid>` id.
 model Call {
-  id                  String         @id
-  tenantId            String         @map("tenant_id") @db.Uuid
-  agentId             String?        @map("agent_id") @db.Uuid
-  agentVersion        Int?           @map("agent_version")
-  numberId            String?        @map("number_id") @db.Uuid
-  channel             CallChannel
-  direction           CallDirection  @default(inbound)
-  isTest              Boolean        @default(false) @map("is_test")
-  fromNumber          String?        @map("from_number")
-  toNumber            String?        @map("to_number")
-  startedAt           DateTime?      @map("started_at")
-  endedAt             DateTime?      @map("ended_at")
-  durationS           Int?           @map("duration_s")
-  disconnectionReason String?        @map("disconnection_reason")
-  tier                AgentTier      @default(standard)
+  id                     String         @id
+  tenantId               String         @map("tenant_id") @db.Uuid
+  agentId                String?        @map("agent_id") @db.Uuid
+  agentVersion           Int?           @map("agent_version")
+  numberId               String?        @map("number_id") @db.Uuid
+  channel                CallChannel
+  direction              CallDirection  @default(inbound)
+  isTest                 Boolean        @default(false) @map("is_test")
+  fromNumber             String?        @map("from_number")
+  toNumber               String?        @map("to_number")
+  startedAt              DateTime?      @map("started_at")
+  endedAt                DateTime?      @map("ended_at")
+  durationS              Int?           @map("duration_s")
+  disconnectionReason    String?        @map("disconnection_reason")
+  tier                   AgentTier      @default(standard)
   /// Credits per minute, captured at call_started so a mid-call price change never double-bills.
-  rate                Decimal        @default(1.0) @db.Decimal(6, 3)
+  rate                   Decimal        @default(1.0) @db.Decimal(6, 3)
   /// admin §8 — the pricing_configs.version `rate` came from.
-  configVersion       Int?           @map("config_version")
-  creditsCharged      Decimal?       @map("credits_charged") @db.Decimal(12, 2)
+  configVersion          Int?           @map("config_version")
+  creditsCharged         Decimal?       @map("credits_charged") @db.Decimal(12, 2)
   /// COGS only, from call_analyzed. Never bills (§14.2).
-  retellCostCents     Int?           @map("retell_cost_cents")
-  transcriptText      String?        @map("transcript_text")
-  transcriptJson      Json?          @map("transcript_json")
-  recordingUrl        String?        @map("recording_url")
-  analysisJson        Json?          @map("analysis_json")
-  outcome             String?
-  handledAt           DateTime?      @map("handled_at")
-  note                String?
-  status              CallStatus     @default(registered)
-  declineReason       DeclineReason? @map("decline_reason")
+  retellCostCents        Int?           @map("retell_cost_cents")
+  transcriptText         String?        @map("transcript_text")
+  transcriptJson         Json?          @map("transcript_json")
+  recordingUrl           String?        @map("recording_url")
+  analysisJson           Json?          @map("analysis_json")
+  outcome                String?
+  handledAt              DateTime?      @map("handled_at")
+  note                   String?
+  status                 CallStatus     @default(registered)
+  declineReason          DeclineReason? @map("decline_reason")
   /// ADR 0011 §7: when `call-recovery` last asked the platform about this row, and how often.
   /// A row is re-asked on `RECOVER_RECHECK_MS`, an unanalysed one at most `RECOVER_ANALYSIS_MAX_CHECKS` times.
-  recoveryCheckedAt   DateTime?      @map("recovery_checked_at")
-  recoveryChecks      Int            @default(0) @map("recovery_checks")
+  recoveryCheckedAt      DateTime?      @map("recovery_checked_at")
+  recoveryChecks         Int            @default(0) @map("recovery_checks")
   /// Admin §9 call flag: staff marked it for a second look. History is in staff_audit_log.
-  flaggedAt           DateTime?      @map("flagged_at")
-  flaggedBy           String?        @map("flagged_by") @db.Uuid
-  flagNote            String?        @map("flag_note")
+  flaggedAt              DateTime?      @map("flagged_at")
+  flaggedBy              String?        @map("flagged_by") @db.Uuid
+  flagNote               String?        @map("flag_note")
   /// ADR 0050: the agent said "booked" or "confirmed" on a call with no confirmed booking (`BookingFollowUpService`).
-  bookingMismatchAt   DateTime?      @map("booking_mismatch_at")
+  bookingMismatchAt      DateTime?      @map("booking_mismatch_at")
   /// P2 (D16) transfer leg, billed apart from the agent leg at `pricing.rates.transferred_leg_per_min`.
   /// `started` → `bridged` → `ended`, or `cancelled` (never bridged, never billed).
-  transferStatus         String?   @map("transfer_status")
-  transferStartedAt      DateTime? @map("transfer_started_at")
+  transferStatus         String?        @map("transfer_status")
+  transferStartedAt      DateTime?      @map("transfer_started_at")
   /// From the `transfer_bridged` event: the moment the destination answered. The leg is billed from here.
-  transferBridgedAt      DateTime? @map("transfer_bridged_at")
+  transferBridgedAt      DateTime?      @map("transfer_bridged_at")
   /// `transfer_end_timestamp`, else the `transfer_ended` event's time.
-  transferEndedAt        DateTime? @map("transfer_ended_at")
-  transferDurationS      Int?      @map("transfer_duration_s")
+  transferEndedAt        DateTime?      @map("transfer_ended_at")
+  transferDurationS      Int?           @map("transfer_duration_s")
   /// Captured once, from the pricing version the call was rated under (`config_version`).
-  transferRate           Decimal?  @map("transfer_rate") @db.Decimal(6, 3)
+  transferRate           Decimal?       @map("transfer_rate") @db.Decimal(6, 3)
   /// A projection of the `transfer` ledger row, like `credits_charged` is of the `call` row.
-  transferCreditsCharged Decimal?  @map("transfer_credits_charged") @db.Decimal(12, 2)
+  transferCreditsCharged Decimal?       @map("transfer_credits_charged") @db.Decimal(12, 2)
   /// P2 (D16) knowledge use: look-ups the agent made (`latency.knowledge_base.num`), and how many
   /// of them returned something. NULL = the call never consulted what the agent knows.
-  kbRetrievals           Int?      @map("kb_retrievals")
-  kbHits                 Int?      @map("kb_hits")
+  kbRetrievals           Int?           @map("kb_retrievals")
+  kbHits                 Int?           @map("kb_hits")
   /// `{sources: [{source_id, kind, hits}], detail}` — per-source hits; `detail` says whether the
   /// platform's retrieval file was read (`complete`) or only the count is known (`count_only`).
-  kbUsageJson            Json?     @map("kb_usage_json")
+  kbUsageJson            Json?          @map("kb_usage_json")
   /// ADR 0035 §17 retention: set once the transcript, the recording link and the stored webhook
   /// bodies were cleared *and* the platform's delete-call answered. Null = still within retention,
   /// or a purge the platform refused (`purge_attempts` / `purge_error` say how often and why).
-  purgedAt            DateTime?      @map("purged_at")
-  purgeAttempts       Int            @default(0) @map("purge_attempts")
-  purgeError          String?        @map("purge_error")
-  createdAt           DateTime       @default(now()) @map("created_at")
+  purgedAt               DateTime?      @map("purged_at")
+  purgeAttempts          Int            @default(0) @map("purge_attempts")
+  purgeError             String?        @map("purge_error")
+  /// ADR 0053: the lead this call belongs to (a dial, or an inbound caller matched by phone)
+  /// and, for a dial, its attempt.
+  leadId                 String?        @map("lead_id") @db.Uuid
+  dialAttemptId          String?        @map("dial_attempt_id") @db.Uuid
+  createdAt              DateTime       @default(now()) @map("created_at")
 
   tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   agent  Agent?       @relation(fields: [agentId], references: [id], onDelete: SetNull)
@@ -995,8 +1019,11 @@ model OutboundCall {
   tenantId       String             @map("tenant_id") @db.Uuid
   requestedBy    String?            @map("requested_by") @db.Uuid
   idempotencyKey String             @map("idempotency_key") @db.Uuid
-  /// The D2 call being returned.
-  sourceCallId   String             @map("source_call_id")
+  /// `callback` (ADR 0031) or `lead` (a dial, ADR 0053). Each source names what it rings.
+  source         String             @default("callback")
+  /// The D2 call being returned. Null for a dial to a lead.
+  sourceCallId   String?            @map("source_call_id")
+  leadId         String?            @map("lead_id") @db.Uuid
   /// The platform's call id once it answered. Unique: one attempt, one call.
   callId         String?            @unique @map("call_id")
   agentId        String?            @map("agent_id") @db.Uuid
@@ -1017,6 +1044,7 @@ model OutboundCall {
 
   @@unique([tenantId, idempotencyKey])
   @@index([tenantId, localDay])
+  @@index([tenantId, source, localDay])
   @@map("outbound_calls")
 }
 
@@ -1066,17 +1094,17 @@ model CalendarConnection {
 /// ADR 0052: appointment length, buffers and booking hours, one row per workspace.
 /// Absent = nothing saved yet, and nothing is bookable.
 model BookingSetting {
-  tenantId             String   @id @map("tenant_id") @db.Uuid
-  appointmentMinutes   Int      @map("appointment_minutes")
-  bufferBeforeMinutes  Int      @default(0) @map("buffer_before_minutes")
-  bufferAfterMinutes   Int      @default(0) @map("buffer_after_minutes")
-  minNoticeMinutes     Int      @default(60) @map("min_notice_minutes")
-  maxDaysAhead         Int      @default(30) @map("max_days_ahead")
+  tenantId            String   @id @map("tenant_id") @db.Uuid
+  appointmentMinutes  Int      @map("appointment_minutes")
+  bufferBeforeMinutes Int      @default(0) @map("buffer_before_minutes")
+  bufferAfterMinutes  Int      @default(0) @map("buffer_after_minutes")
+  minNoticeMinutes    Int      @default(60) @map("min_notice_minutes")
+  maxDaysAhead        Int      @default(30) @map("max_days_ahead")
   /// `bookingSettings.hours` in `@portal/schemas`: weekly openings in the workspace's zone.
-  hoursJson            Json     @map("hours_json")
-  updatedBy            String?  @map("updated_by") @db.Uuid
-  createdAt            DateTime @default(now()) @map("created_at")
-  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at")
+  hoursJson           Json     @map("hours_json")
+  updatedBy           String?  @map("updated_by") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @default(now()) @updatedAt @map("updated_at")
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
@@ -1207,8 +1235,8 @@ model Purchase {
   createdAt           DateTime       @default(now()) @map("created_at")
   updatedAt           DateTime       @default(now()) @updatedAt @map("updated_at")
 
-  tenant   Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  pack     Pack?       @relation(fields: [packId], references: [id])
+  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  pack     Pack?         @relation(fields: [packId], references: [id])
   fx       ExchangeRate? @relation(fields: [fxRateId], references: [id], onDelete: Restrict)
   lots     CreditLot[]
   refunds  Refund[]
@@ -1225,27 +1253,27 @@ model Purchase {
 /// `last_event_created` guarding against out-of-order delivery. tenant_id is NULL for an
 /// invoice whose customer we cannot map — kept for reconciliation, invisible to customers.
 model Invoice {
-  id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId         String?       @map("tenant_id") @db.Uuid
-  purchaseId       String?       @map("purchase_id") @db.Uuid
-  stripeInvoiceId  String        @unique @map("stripe_invoice_id")
-  stripeCustomerId String?       @map("stripe_customer_id")
-  stripePaymentIntent String?    @map("stripe_payment_intent")
-  number           String?
-  amountCents      Int           @map("amount_cents")
-  amountPaidCents  Int           @default(0) @map("amount_paid_cents")
-  currency         String        @db.Char(3)
-  status           InvoiceStatus
-  hostedUrl        String?       @map("hosted_url")
-  pdfUrl           String?       @map("pdf_url")
+  id                  String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId            String?       @map("tenant_id") @db.Uuid
+  purchaseId          String?       @map("purchase_id") @db.Uuid
+  stripeInvoiceId     String        @unique @map("stripe_invoice_id")
+  stripeCustomerId    String?       @map("stripe_customer_id")
+  stripePaymentIntent String?       @map("stripe_payment_intent")
+  number              String?
+  amountCents         Int           @map("amount_cents")
+  amountPaidCents     Int           @default(0) @map("amount_paid_cents")
+  currency            String        @db.Char(3)
+  status              InvoiceStatus
+  hostedUrl           String?       @map("hosted_url")
+  pdfUrl              String?       @map("pdf_url")
   /// Stripe event id and `created` of the last event applied — the idempotency trail.
-  lastEventId      String?       @map("last_event_id")
-  lastEventCreated Int?          @map("last_event_created")
-  finalizedAt      DateTime?     @map("finalized_at")
-  paidAt           DateTime?     @map("paid_at")
-  voidedAt         DateTime?     @map("voided_at")
-  createdAt        DateTime      @default(now()) @map("created_at")
-  updatedAt        DateTime      @default(now()) @updatedAt @map("updated_at")
+  lastEventId         String?       @map("last_event_id")
+  lastEventCreated    Int?          @map("last_event_created")
+  finalizedAt         DateTime?     @map("finalized_at")
+  paidAt              DateTime?     @map("paid_at")
+  voidedAt            DateTime?     @map("voided_at")
+  createdAt           DateTime      @default(now()) @map("created_at")
+  updatedAt           DateTime      @default(now()) @updatedAt @map("updated_at")
 
   tenant   Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   purchase Purchase? @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
@@ -1287,17 +1315,17 @@ model WebhookEvent {
 
 /// Long operations return 202 {job_id}; the client polls GET /jobs/:id and listens on SSE (§16).
 model Job {
-  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId  String?   @map("tenant_id") @db.Uuid
-  type      String
-  status    JobStatus @default(queued)
-  stepsJson Json?     @map("steps_json")
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String?   @map("tenant_id") @db.Uuid
+  type        String
+  status      JobStatus @default(queued)
+  stepsJson   Json?     @map("steps_json")
   /// D12 SA12: the BullMQ payload the job was enqueued with, so a staff retry re-enqueues
   /// exactly what the customer asked for rather than reconstructing it.
-  payloadJson Json?   @map("payload_json")
-  error     String?
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at")
+  payloadJson Json?     @map("payload_json")
+  error       String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at")
 
   tenant       Tenant?       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   dataRequests DataRequest[]
@@ -1406,29 +1434,29 @@ model ExchangeRate {
 }
 
 model ReconciliationRun {
-  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  windowStart       DateTime @map("window_start")
-  windowEnd         DateTime @map("window_end")
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  windowStart       DateTime  @map("window_start")
+  windowEnd         DateTime  @map("window_end")
   /// ok | drift | provider_error | partial
   status            String
-  providerCalls     Int      @default(0) @map("provider_calls")
-  internalCalls     Int      @default(0) @map("internal_calls")
-  matchedCalls      Int      @default(0) @map("matched_calls")
+  providerCalls     Int       @default(0) @map("provider_calls")
+  internalCalls     Int       @default(0) @map("internal_calls")
+  matchedCalls      Int       @default(0) @map("matched_calls")
   /// Provider call ids we have no row for — every one is a call that was never billed.
-  missingIds        Json?    @map("missing_ids")
+  missingIds        Json?     @map("missing_ids")
   /// Our call ids the provider does not know in this window.
-  extraIds          Json?    @map("extra_ids")
-  providerSeconds   Int      @default(0) @map("provider_seconds")
-  internalSeconds   Int      @default(0) @map("internal_seconds")
-  providerCostCents Int      @default(0) @map("provider_cost_cents")
-  internalCostCents Int      @default(0) @map("internal_cost_cents")
-  driftPct          Decimal  @default(0) @map("drift_pct") @db.Decimal(8, 3)
-  thresholdPct      Decimal  @map("threshold_pct") @db.Decimal(8, 3)
+  extraIds          Json?     @map("extra_ids")
+  providerSeconds   Int       @default(0) @map("provider_seconds")
+  internalSeconds   Int       @default(0) @map("internal_seconds")
+  providerCostCents Int       @default(0) @map("provider_cost_cents")
+  internalCostCents Int       @default(0) @map("internal_cost_cents")
+  driftPct          Decimal   @default(0) @map("drift_pct") @db.Decimal(8, 3)
+  thresholdPct      Decimal   @map("threshold_pct") @db.Decimal(8, 3)
   alertedAt         DateTime? @map("alerted_at")
   error             String?
-  detailsJson       Json?    @map("details_json")
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @default(now()) @updatedAt @map("updated_at")
+  detailsJson       Json?     @map("details_json")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at")
 
   @@unique([windowStart, windowEnd])
   @@index([createdAt(sort: Desc)])
@@ -1714,9 +1742,9 @@ model SupportTicket {
   linkedPurchaseIds   String[]     @default([]) @map("linked_purchase_ids")
   createdAt           DateTime     @default(now()) @map("created_at")
 
-  tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  requester   User?              @relation(fields: [requesterUserId], references: [id], onDelete: SetNull)
-  assignee    StaffUser?         @relation(fields: [assigneeStaffId], references: [id], onDelete: SetNull)
+  tenant       Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  requester    User?              @relation(fields: [requesterUserId], references: [id], onDelete: SetNull)
+  assignee     StaffUser?         @relation(fields: [assigneeStaffId], references: [id], onDelete: SetNull)
   messages     TicketMessage[]
   adjustments  CreditAdjustment[]
   dataRequests DataRequest[]
@@ -1914,4 +1942,571 @@ model DataRequest {
   // unique index written by hand in the migration (Prisma cannot express the WHERE).
   @@index([tenantId])
   @@map("data_requests")
+}
+
+// Leads (CRM spec §12, ADR 0053). The partial and deferrable unique indexes, the checks and
+// the history triggers live in migration 20261204090000_leads_module, not here.
+
+enum FunnelStatus {
+  active
+  archived
+
+  @@map("funnel_status")
+}
+
+enum StageType {
+  open
+  won
+  lost
+
+  @@map("stage_type")
+}
+
+enum LeadStatus {
+  open
+  won
+  lost
+  unreachable
+  bad_number
+
+  @@map("lead_status")
+}
+
+enum CallQueueState {
+  queued
+  dialing
+  done
+  cancelled
+
+  @@map("call_queue_state")
+}
+
+enum DialOutcome {
+  reached
+  no_answer
+  busy
+  voicemail
+  failed
+  wrong_number
+  declined
+
+  @@map("dial_outcome")
+}
+
+/// `entry` = the lead arrived at its first stage; `undo` = a person reversed an automatic move.
+enum StageDecision {
+  entry
+  advance
+  skip
+  stay
+  stuck
+  lost
+  regress
+  manual
+  handoff
+  time_rule
+  undo
+
+  @@map("stage_decision")
+}
+
+/// Global, staff-managed catalogue (admin SA6). Read by every workspace.
+model FunnelTemplate {
+  id                   String   @id
+  name                 String
+  description          String?
+  /// `inbound` (speed-to-lead) or `outbound` (a list worked in order): which default rules apply.
+  funnelType           String   @map("funnel_type")
+  stagesJson           Json     @map("stages_json")
+  defaultRulesJson     Json     @default("{}") @map("default_rules_json")
+  industryVariantsJson Json     @default("[]") @map("industry_variants_json")
+  version              Int      @default(1)
+  active               Boolean  @default(true)
+  updatedBy            String?  @map("updated_by") @db.Uuid
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at")
+
+  funnels Funnel[]
+
+  @@map("funnel_templates")
+}
+
+model Funnel {
+  id                 String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId           String       @map("tenant_id") @db.Uuid
+  name               String
+  description        String?
+  templateId         String?      @map("template_id")
+  templateVersion    Int?         @map("template_version")
+  industry           String?
+  funnelType         String       @default("inbound") @map("funnel_type")
+  /// Where an inbound caller with no lead lands. One per workspace (partial unique index).
+  isDefault          Boolean      @default(false) @map("is_default")
+  status             FunnelStatus @default(active)
+  entryStageId       String?      @map("entry_stage_id") @db.Uuid
+  createFromInbound  Boolean      @default(false) @map("create_from_inbound")
+  autoApplyThreshold Decimal      @default(0.80) @map("auto_apply_threshold") @db.Decimal(3, 2)
+  stuckTouches       Int          @default(2) @map("stuck_touches")
+  stuckDays          Int          @default(7) @map("stuck_days")
+  /// [{from_stage_id, lost_reasons[], after_days, to_funnel_id, to_stage_id}]
+  handoffRulesJson   Json         @default("[]") @map("handoff_rules_json")
+  duplicatePolicy    String       @default("skip") @map("duplicate_policy")
+  targetsJson        Json?        @map("targets_json")
+  /// The funnel's outbound agent (CRM §5.8).
+  agentId            String?      @map("agent_id") @db.Uuid
+  /// Bumped by every stage change the agent's stage playbook is written from.
+  playbookVersion    Int          @default(1) @map("playbook_version")
+  createdBy          String?      @map("created_by") @db.Uuid
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @default(now()) @updatedAt @map("updated_at")
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  template FunnelTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  stages   Stage[]
+  leads    Lead[]
+  lists    LeadList[]
+
+  @@index([tenantId, status])
+  @@map("funnels")
+}
+
+model Stage {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId            String    @map("tenant_id") @db.Uuid
+  funnelId            String    @map("funnel_id") @db.Uuid
+  /// Stable within the funnel; what a CSV's stage column and the model's answer are matched on.
+  key                 String
+  name                String
+  type                StageType @default(open)
+  /// The spec's `order`. Unique per funnel, deferred so a reorder can swap inside a transaction.
+  position            Int
+  description         String?
+  agentGoal           String?   @map("agent_goal")
+  exitCriterion       String?   @map("exit_criterion")
+  /// [{key, type, description, required_to_exit, enum[]}]
+  captureFieldsJson   Json      @default("[]") @map("capture_fields_json")
+  mustNot             String?   @map("must_not")
+  /// auto_call | task | stop | handoff
+  callBehaviour       String    @default("auto_call") @map("call_behaviour")
+  taskTemplate        String?   @map("task_template")
+  cadenceOverrideJson Json?     @map("cadence_override_json")
+  stuckTouches        Int?      @map("stuck_touches")
+  stuckDays           Int?      @map("stuck_days")
+  stuckPlaybookJson   Json?     @map("stuck_playbook_json")
+  timeRuleJson        Json?     @map("time_rule_json")
+  slaDays             Int?      @map("sla_days")
+  alertOnEntry        Boolean   @default(false) @map("alert_on_entry")
+  /// Soft delete: history references a stage for ever.
+  deletedAt           DateTime? @map("deleted_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  funnel Funnel @relation(fields: [funnelId], references: [id], onDelete: Cascade)
+  leads  Lead[]
+
+  @@unique([funnelId, key])
+  @@index([tenantId])
+  @@map("stages")
+}
+
+/// The person behind a lead. Do-not-call is a `dnc_entries` row for the phone, not a column.
+model Contact {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  phoneE164 String   @map("phone_e164")
+  phoneType String?  @map("phone_type")
+  email     String?
+  firstName String?  @map("first_name")
+  lastName  String?  @map("last_name")
+  company   String?
+  timezone  String?
+  language  String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  leads  Lead[]
+
+  @@unique([tenantId, phoneE164])
+  @@map("contacts")
+}
+
+/// One import or one automated feed. Feeds one funnel and carries its own call rules.
+model LeadList {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  name              String
+  funnelId          String    @map("funnel_id") @db.Uuid
+  entryStageId      String?   @map("entry_stage_id") @db.Uuid
+  funnelType        String    @default("outbound") @map("funnel_type")
+  /// Overrides the funnel's agent when set.
+  agentId           String?   @map("agent_id") @db.Uuid
+  /// The number the list dials from.
+  numberId          String?   @map("number_id") @db.Uuid
+  ownerUserId       String?   @map("owner_user_id") @db.Uuid
+  rulesJson         Json      @default("{}") @map("rules_json")
+  creditsCap        Decimal?  @map("credits_cap") @db.Decimal(12, 2)
+  creditsUsed       Decimal   @default(0) @map("credits_used") @db.Decimal(12, 2)
+  /// draft | running | paused | finished | archived
+  status            String    @default("draft")
+  /// Why a paused list is paused: `user`, `no_credits`, `cap`.
+  pausedReason      String?   @map("paused_reason")
+  sourceType        String    @default("manual") @map("source_type")
+  rowCount          Int       @default(0) @map("row_count")
+  dialedCount       Int       @default(0) @map("dialed_count")
+  reachedCount      Int       @default(0) @map("reached_count")
+  advancedCount     Int       @default(0) @map("advanced_count")
+  /// The position the next appended lead takes, read and advanced under the row lock.
+  nextPosition      Int       @default(1) @map("next_position")
+  /// The importer's attestation that these leads consented to be called (CRM §15).
+  consentAttestedBy String?   @map("consent_attested_by") @db.Uuid
+  consentAttestedAt DateTime? @map("consent_attested_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  funnel Funnel @relation(fields: [funnelId], references: [id])
+  leads  Lead[]
+
+  @@index([tenantId, status])
+  @@index([funnelId])
+  @@map("lead_lists")
+}
+
+/// Soft-deleted (`deleted_at`): calls and history reference it. One open lead per contact
+/// per funnel (partial unique index).
+model Lead {
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String     @map("tenant_id") @db.Uuid
+  contactId        String     @map("contact_id") @db.Uuid
+  funnelId         String     @map("funnel_id") @db.Uuid
+  stageId          String     @map("stage_id") @db.Uuid
+  listId           String?    @map("list_id") @db.Uuid
+  /// The row's place in its list; the dialer's order.
+  position         Int?
+  ownerUserId      String?    @map("owner_user_id") @db.Uuid
+  source           String?
+  /// `none` = imported, never dialed.
+  consentSource    String     @default("none") @map("consent_source")
+  consentAt        DateTime?  @map("consent_at")
+  interestLevel    Int?       @map("interest_level") @db.SmallInt
+  status           LeadStatus @default(open)
+  lostReason       String?    @map("lost_reason")
+  value            Decimal?   @db.Decimal(12, 2)
+  stuck            Boolean    @default(false)
+  stuckSince       DateTime?  @map("stuck_since")
+  /// What the lead is stuck on (the stage × blocker report, CRM §5.9).
+  stuckBlocker     String?    @map("stuck_blocker")
+  stuckActionTaken String?    @map("stuck_action_taken")
+  needsReview      Boolean    @default(false) @map("needs_review")
+  dialPaused       Boolean    @default(false) @map("dial_paused")
+  /// A manual move pauses automatic movement until the next touch (CRM §5.5).
+  manualHold       Boolean    @default(false) @map("manual_hold")
+  attempts         Int        @default(0)
+  touches          Int        @default(0)
+  touchesInStage   Int        @default(0) @map("touches_in_stage")
+  enteredStageAt   DateTime   @default(now()) @map("entered_stage_at")
+  lastOutcome      String?    @map("last_outcome")
+  lastCallAt       DateTime?  @map("last_call_at")
+  /// dial | task | none | handoff
+  nextActionType   String     @default("none") @map("next_action_type")
+  nextActionAt     DateTime?  @map("next_action_at")
+  /// {key: {value, origin, confidence, confirmed, updated_at}}
+  fieldsJson       Json       @default("{}") @map("fields_json")
+  tags             String[]   @default([])
+  /// Re-entry: the closed lead this person had before.
+  previousLeadId   String?    @map("previous_lead_id") @db.Uuid
+  mergedIntoId     String?    @map("merged_into_id") @db.Uuid
+  deletedAt        DateTime?  @map("deleted_at")
+  createdAt        DateTime   @default(now()) @map("created_at")
+  updatedAt        DateTime   @default(now()) @updatedAt @map("updated_at")
+
+  tenant  Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  contact Contact   @relation(fields: [contactId], references: [id])
+  funnel  Funnel    @relation(fields: [funnelId], references: [id])
+  stage   Stage     @relation(fields: [stageId], references: [id])
+  list    LeadList? @relation(fields: [listId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, funnelId, stageId])
+  @@index([tenantId, listId, position])
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([contactId])
+  @@index([stageId])
+  @@map("leads")
+}
+
+model IntakeChannel {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  listId         String    @map("list_id") @db.Uuid
+  /// email | fetch | endpoint | form
+  type           String
+  /// Secrets inside are sealed before they are stored.
+  configJson     Json      @default("{}") @map("config_json")
+  mappingJson    Json?     @map("mapping_json")
+  dedupeMode     String    @default("skip") @map("dedupe_mode")
+  /// SHA-256 of the token in the address or the upload link. The token itself is never stored.
+  tokenHash      String?   @map("token_hash")
+  lastRunAt      DateTime? @map("last_run_at")
+  lastResultJson Json?     @map("last_result_json")
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([listId])
+  @@map("intake_channels")
+}
+
+model ImportJob {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  listId         String?  @map("list_id") @db.Uuid
+  channelId      String?  @map("channel_id") @db.Uuid
+  fileName       String?  @map("file_name")
+  /// parsing | mapping | validated | committing | done | failed
+  status         String   @default("parsing")
+  rowCount       Int      @default(0) @map("row_count")
+  validCount     Int      @default(0) @map("valid_count")
+  errorCount     Int      @default(0) @map("error_count")
+  duplicateCount Int      @default(0) @map("duplicate_count")
+  committedCount Int      @default(0) @map("committed_count")
+  headersJson    Json?    @map("headers_json")
+  mappingJson    Json?    @map("mapping_json")
+  dedupeMode     String?  @map("dedupe_mode")
+  /// The wizard's funnel, entry stage, agent and call rules, held until the commit.
+  rulesJson      Json?    @map("rules_json")
+  errorsFileUrl  String?  @map("errors_file_url")
+  error          String?
+  startedBy      String?  @map("started_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  rows   ImportRow[]
+
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@map("import_jobs")
+}
+
+model ImportRow {
+  id             String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String  @map("tenant_id") @db.Uuid
+  importJobId    String  @map("import_job_id") @db.Uuid
+  rowNo          Int     @map("row_no")
+  rawJson        Json    @map("raw_json")
+  normalisedJson Json?   @map("normalised_json")
+  /// ok | fixed | error | duplicate
+  status         String  @default("ok")
+  error          String?
+  /// Set by the commit: a row that has one was already imported (CRM §14.1).
+  leadId         String? @map("lead_id") @db.Uuid
+
+  tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  job    ImportJob @relation(fields: [importJobId], references: [id], onDelete: Cascade)
+
+  @@unique([importJobId, rowNo])
+  @@index([tenantId])
+  @@map("import_rows")
+}
+
+/// Who is due to be called, and in what order. One live entry per lead (partial unique index).
+model CallQueue {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId      String         @map("tenant_id") @db.Uuid
+  listId        String?        @map("list_id") @db.Uuid
+  leadId        String         @map("lead_id") @db.Uuid
+  dueAt         DateTime       @map("due_at")
+  priority      Int            @default(0)
+  /// The lead's position in its list, copied so the order index needs no join.
+  position      Int?
+  attemptNo     Int            @default(1) @map("attempt_no")
+  /// arrival | retry | callback | manual | stuck_retry
+  reason        String         @default("arrival")
+  /// normal | alternate (the stage's other opening, when stuck)
+  approach      String         @default("normal")
+  state         CallQueueState @default(queued)
+  blockedReason String?        @map("blocked_reason")
+  claimedAt     DateTime?      @map("claimed_at")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, listId, state, dueAt, position], map: "call_queue_order_idx")
+  @@map("call_queue")
+}
+
+/// The lead's side of one dial. `outbound_call_id` is the placement record (ADR 0031);
+/// a `declined` attempt never reached the platform and has none.
+model DialAttempt {
+  id                  String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId            String       @map("tenant_id") @db.Uuid
+  leadId              String       @map("lead_id") @db.Uuid
+  listId              String?      @map("list_id") @db.Uuid
+  queueId             String?      @map("queue_id") @db.Uuid
+  outboundCallId      String?      @map("outbound_call_id") @db.Uuid
+  callId              String?      @map("call_id")
+  attemptNo           Int          @map("attempt_no")
+  placedAt            DateTime     @default(now()) @map("placed_at")
+  /// Null until the call settled.
+  outcome             DialOutcome?
+  /// Our refusal code when `outcome = declined`.
+  declinedReason      String?      @map("declined_reason")
+  disconnectionReason String?      @map("disconnection_reason")
+  durationS           Int?         @map("duration_s")
+  credits             Decimal?     @db.Decimal(12, 2)
+  nextRetryAt         DateTime?    @map("next_retry_at")
+  settledAt           DateTime?    @map("settled_at")
+  createdAt           DateTime     @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([leadId, attemptNo])
+  @@index([tenantId, placedAt(sort: Desc)])
+  @@index([listId])
+  @@map("dial_attempts")
+}
+
+/// Append-only. The one change the database allows is clearing `evidence_json` and `reason`
+/// (§17 retention); an undo is a new row.
+model StageHistory {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String        @map("tenant_id") @db.Uuid
+  leadId       String        @map("lead_id") @db.Uuid
+  funnelId     String        @map("funnel_id") @db.Uuid
+  fromStageId  String?       @map("from_stage_id") @db.Uuid
+  toStageId    String        @map("to_stage_id") @db.Uuid
+  decision     StageDecision
+  confidence   Decimal?      @db.Decimal(3, 2)
+  /// Verbatim snippets of the call the decision rests on.
+  evidenceJson Json?         @map("evidence_json")
+  reason       String?
+  lostReason   String?       @map("lost_reason")
+  callId       String?       @map("call_id")
+  /// ai | user | system
+  actorType    String        @map("actor_type")
+  actorUserId  String?       @map("actor_user_id") @db.Uuid
+  createdAt    DateTime      @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt])
+  @@index([tenantId, funnelId, createdAt])
+  @@index([toStageId])
+  @@map("stage_history")
+}
+
+/// The lead's timeline. Append-only; only `payload_json` may be cleared (§17 retention).
+model LeadActivity {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  leadId      String   @map("lead_id") @db.Uuid
+  /// import | rule | dial | call | stage | field_update | note | task | dnc | handoff | stuck | merge
+  type        String
+  payloadJson Json?    @map("payload_json")
+  callId      String?  @map("call_id")
+  /// ai | user | system
+  actorType   String   @map("actor_type")
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([leadId, createdAt(sort: Desc)])
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@map("lead_activities")
+}
+
+/// Append-only, no exception. `kind = withdrawn` is consent taken back; the grant stays.
+model ConsentRecord {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  contactId        String    @map("contact_id") @db.Uuid
+  leadId           String?   @map("lead_id") @db.Uuid
+  /// granted | withdrawn
+  kind             String    @default("granted")
+  /// web_form | phone_optin | written | existing_customer | other | call
+  source           String
+  capturedAt       DateTime? @map("captured_at")
+  evidenceText     String?   @map("evidence_text")
+  importJobId      String?   @map("import_job_id") @db.Uuid
+  callId           String?   @map("call_id")
+  attestedByUserId String?   @map("attested_by_user_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([contactId, createdAt(sort: Desc)])
+  @@index([tenantId])
+  @@map("consent_records")
+}
+
+/// A stage decision the model was not sure enough of to apply. One per call.
+model ReviewItem {
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId              String    @map("tenant_id") @db.Uuid
+  leadId                String    @map("lead_id") @db.Uuid
+  callId                String?   @map("call_id")
+  suggestionJson        Json      @map("suggestion_json")
+  exitCriterionSnapshot String?   @map("exit_criterion_snapshot")
+  /// open | accepted | overridden
+  status                String    @default("open")
+  resolvedBy            String?   @map("resolved_by") @db.Uuid
+  resolvedAt            DateTime? @map("resolved_at")
+  overrideToStageId     String?   @map("override_to_stage_id") @db.Uuid
+  createdAt             DateTime  @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status, createdAt])
+  @@index([leadId])
+  @@map("review_items")
+}
+
+/// Something a person must do for a lead (CRM §3). Table name is the spec's.
+model LeadTask {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  leadId         String    @map("lead_id") @db.Uuid
+  title          String
+  dueAt          DateTime? @map("due_at")
+  assigneeUserId String?   @map("assignee_user_id") @db.Uuid
+  /// stage_rule | stuck | ai | manual | time_rule
+  origin         String    @default("manual")
+  /// open | done | cancelled
+  status         String    @default("open")
+  /// Makes a rule-made task exactly-once. Unique per workspace where set.
+  dedupeKey      String?   @map("dedupe_key")
+  completedAt    DateTime? @map("completed_at")
+  completedBy    String?   @map("completed_by") @db.Uuid
+  createdBy      String?   @map("created_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status, dueAt])
+  @@index([leadId])
+  @@map("tasks")
+}
+
+/// The workspace's default call rules per funnel type (CRM §7.1).
+model Playbook {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  /// inbound | outbound
+  funnelType String   @map("funnel_type")
+  isDefault  Boolean  @default(true) @map("is_default")
+  rulesJson  Json     @map("rules_json")
+  updatedBy  String?  @map("updated_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, funnelType])
+  @@map("playbooks")
 }

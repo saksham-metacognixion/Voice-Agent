@@ -50,6 +50,24 @@ export interface Workspace {
   dncEntryId: string;
   calendarConnectionId: string;
   bookingId: string;
+  /** ADR 0053: one row in every Leads table. */
+  funnelId: string;
+  stageId: string;
+  wonStageId: string;
+  contactId: string;
+  leadListId: string;
+  leadId: string;
+  intakeChannelId: string;
+  importJobId: string;
+  importRowId: string;
+  callQueueId: string;
+  dialAttemptId: string;
+  stageHistoryId: string;
+  leadActivityId: string;
+  consentRecordId: string;
+  reviewItemId: string;
+  leadTaskId: string;
+  playbookId: string;
 }
 
 /** Builds one fully populated workspace on the owner connection, bypassing RLS. */
@@ -137,7 +155,51 @@ export async function createWorkspace(label: string): Promise<Workspace> {
     data: { tenantId: tenant.id, calendarId: 'owner@example.test', status: 'confirmed', startsAt: new Date('2027-01-04T14:00:00Z'), endsAt: new Date('2027-01-04T14:30:00Z'), timezone: 'America/Toronto', callerName: 'Dana Lee' },
   });
 
+  // ADR 0053: a funnel with three stages, one lead on a list, and one row of everything
+  // that hangs off a lead.
+  const funnel = await ownerDb.funnel.create({ data: { tenantId: tenant.id, name: `${label} funnel`, isDefault: true } });
+  const [stage, wonStage] = await Promise.all([
+    ownerDb.stage.create({ data: { tenantId: tenant.id, funnelId: funnel.id, key: 'new', name: 'New', position: 1 } }),
+    ownerDb.stage.create({ data: { tenantId: tenant.id, funnelId: funnel.id, key: 'won', name: 'Won', type: 'won', position: 2 } }),
+    ownerDb.stage.create({ data: { tenantId: tenant.id, funnelId: funnel.id, key: 'lost', name: 'Lost', type: 'lost', position: 3 } }),
+  ]);
+  const contact = await ownerDb.contact.create({ data: { tenantId: tenant.id, phoneE164: '+14165550150', firstName: 'Maria' } });
+  const list = await ownerDb.leadList.create({ data: { tenantId: tenant.id, name: `${label} list`, funnelId: funnel.id } });
+  const lead = await ownerDb.lead.create({
+    data: { tenantId: tenant.id, contactId: contact.id, funnelId: funnel.id, stageId: stage.id, listId: list.id, position: 1, consentSource: 'web_form' },
+  });
+  const channel = await ownerDb.intakeChannel.create({ data: { tenantId: tenant.id, listId: list.id, type: 'email' } });
+  const importJob = await ownerDb.importJob.create({ data: { tenantId: tenant.id, listId: list.id, fileName: 'leads.csv', status: 'done' } });
+  const importRow = await ownerDb.importRow.create({ data: { tenantId: tenant.id, importJobId: importJob.id, rowNo: 1, rawJson: { phone: '416 555 0150' }, leadId: lead.id } });
+  const queued = await ownerDb.callQueue.create({ data: { tenantId: tenant.id, listId: list.id, leadId: lead.id, dueAt: new Date(), position: 1 } });
+  const attempt = await ownerDb.dialAttempt.create({ data: { tenantId: tenant.id, leadId: lead.id, listId: list.id, attemptNo: 1, outcome: 'no_answer' } });
+  const history = await ownerDb.stageHistory.create({
+    data: { tenantId: tenant.id, leadId: lead.id, funnelId: funnel.id, toStageId: stage.id, decision: 'entry', actorType: 'system', evidenceJson: ['imported'], reason: 'Imported' },
+  });
+  const activity = await ownerDb.leadActivity.create({ data: { tenantId: tenant.id, leadId: lead.id, type: 'import', actorType: 'system', payloadJson: { row: 1 } } });
+  const consent = await ownerDb.consentRecord.create({ data: { tenantId: tenant.id, contactId: contact.id, leadId: lead.id, source: 'web_form', importJobId: importJob.id } });
+  const review = await ownerDb.reviewItem.create({ data: { tenantId: tenant.id, leadId: lead.id, callId: call.id, suggestionJson: { decision: 'advance' } } });
+  const task = await ownerDb.leadTask.create({ data: { tenantId: tenant.id, leadId: lead.id, title: 'Send pricing' } });
+  const playbook = await ownerDb.playbook.create({ data: { tenantId: tenant.id, funnelType: 'inbound', rulesJson: { max_attempts: 4 } } });
+
   return {
+    funnelId: funnel.id,
+    stageId: stage.id,
+    wonStageId: wonStage.id,
+    contactId: contact.id,
+    leadListId: list.id,
+    leadId: lead.id,
+    intakeChannelId: channel.id,
+    importJobId: importJob.id,
+    importRowId: importRow.id,
+    callQueueId: queued.id,
+    dialAttemptId: attempt.id,
+    stageHistoryId: history.id,
+    leadActivityId: activity.id,
+    consentRecordId: consent.id,
+    reviewItemId: review.id,
+    leadTaskId: task.id,
+    playbookId: playbook.id,
     tenantId: tenant.id,
     userId: user.id,
     agentId: agent.id,

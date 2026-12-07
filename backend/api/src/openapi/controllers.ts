@@ -31,6 +31,7 @@ import { AgentWidgetController, PublicWidgetController } from '../modules/calls/
 import { CallbackController, DncController, OutboundSettingsController } from '../modules/outbound/outbound.controller';
 import { BookingToolsController } from '../modules/booking/booking-tools.controller';
 import { BookingController } from '../modules/booking/booking.controller';
+import { FunnelsController } from '../modules/leads/funnels.controller';
 import { CalendarController, GoogleCallbackController } from '../modules/calendar/calendar.controller';
 import { ConfigController } from '../modules/config/config.controller';
 import { EventsController } from '../modules/events/events.controller';
@@ -79,6 +80,7 @@ export const CONTROLLERS = [
   OutboundSettingsController,
   DncController,
   BookingController,
+  FunnelsController,
   BookingToolsController,
   CalendarController,
   GoogleCallbackController,
