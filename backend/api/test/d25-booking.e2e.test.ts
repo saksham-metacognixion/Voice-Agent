@@ -453,11 +453,15 @@ describe('double-booking protection', () => {
 
   it('never answers confirmed for a row someone else wrote off while its event was on its way', async () => {
     const { ws } = await bookable('db-displaced');
-    google.insertDelayMs = 300;
+    google.insertDelayMs = 800;
     const first = bookings.book(request(ws, at(MONDAY, '09:00'), { name: 'Slow' }));
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    // Waited for, not timed: on a slow CI runner the claim was not written 150 ms in (7 Dec).
+    let open = (await rows(ws))[0];
+    for (let waited = 0; !open && waited < 5000; waited += 20) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      open = (await rows(ws))[0];
+    }
     // What a second booking would do had the lock been lost: write the open attempt off and take the time.
-    const [open] = await rows(ws);
     expect(open).toMatchObject({ status: 'pending' });
     await adminDb.booking.update({ where: { id: open!.id }, data: { status: 'failed', failureReason: 'abandoned' } });
     await adminDb.booking.create({ data: { tenantId: ws.workspaceId, calendarId: BOOKINGS, status: 'confirmed', startsAt: at(MONDAY, '09:00'), endsAt: at(MONDAY, '09:30'), timezone: TORONTO, callerName: 'Got in' } });
@@ -469,10 +473,13 @@ describe('double-booking protection', () => {
 
   it('puts back a row written off while its event was on its way, when the time is still its own', async () => {
     const { ws } = await bookable('db-restored');
-    google.insertDelayMs = 300;
+    google.insertDelayMs = 800;
     const first = bookings.book(request(ws, at(MONDAY, '09:00')));
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    const [open] = await rows(ws);
+    let open = (await rows(ws))[0];
+    for (let waited = 0; !open && waited < 5000; waited += 20) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      open = (await rows(ws))[0];
+    }
     await adminDb.booking.update({ where: { id: open!.id }, data: { status: 'failed', failureReason: 'abandoned' } });
     expect(await first).toMatchObject({ status: 'confirmed', bookingId: open!.id });
     expect(await rows(ws)).toMatchObject([{ status: 'confirmed', failureReason: null }]);
