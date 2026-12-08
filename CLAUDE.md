@@ -1790,11 +1790,11 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   `useDeleteFunnelStage` hook drops the query: call `deleteFunnelStage(api, params, query)`.
   Only a stage's "hand off" call behaviour carries the "Saved, not running yet" notice
   (`NotRunningYet`): it waits for the rules engine. "Create agent" only explains.
-- **Other CRMs are in P1 (ADR 0054, proposed 8 Dec, nothing built)**: an open layer first (the
-  signed intake endpoint taking JSON, signed outgoing webhooks from an outbox), then a gateway per
-  provider, HubSpot first. This overrides the CRM spec's "no integrations" constraint and owes the
-  owner's sign-off. A connector is an intake channel: it creates leads, never a dial, and a lead
-  without consent evidence is never dialed.
+- **Other CRMs (ADR 0054) are a proposal waiting on Pramod's sign-off; do not start them.** The
+  CRM spec's "no integrations" constraint stands until he confirms the scope. The proposal: an
+  open layer first (the signed intake endpoint taking JSON, signed outgoing webhooks from an
+  outbox), then a gateway per provider, HubSpot first. A connector would be an intake channel: it
+  creates leads, never a dial, and a lead without consent evidence is never dialed.
 - **Not built yet**: the `lead-postcall` job and the review routes, the rules engine (a stage's call behaviour), the same-objection stuck rule, the console's inputs for a pack's Leads limits,
   `POST /leads/:id/call-now`, the C1 board and C2 lead card, and the three-locale copy for
   the leads routes' error codes (the funnels ones are in the catalogue). Every departure from the CRM spec is

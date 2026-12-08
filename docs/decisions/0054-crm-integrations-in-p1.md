@@ -1,10 +1,11 @@
 # 0054 — Leads (CRM): connecting other CRMs, in P1 (8 Dec 2026)
 
-Status: proposed. Saksham decided on 8 Dec 2026 that Oraly must connect to other CRMs
-(HubSpot, Salesforce and others) and that this is part of P1. **This overrides a hard
-constraint of the spec and is owed the spec owner's sign-off** (`docs/oraly-crm-spec.md`
-v0.2, header: "No integrations with external products"; §1 lists HubSpot, Salesforce,
-Google Sheets and Zapier as out of scope). Nothing here is built. Amends ADR 0053.
+Status: proposed, waiting on Pramod's sign-off. Written on 8 Dec 2026 from Pramod's request
+that Oraly connect to other CRMs (HubSpot, Salesforce and others) as part of P1. **This
+would override a hard constraint of the spec** (`docs/oraly-crm-spec.md` v0.2, header: "No
+integrations with external products"; §1 lists HubSpot, Salesforce, Google Sheets and Zapier
+as out of scope), so no work starts until he confirms the scope. Nothing here is built.
+Would amend ADR 0053.
 
 ## Problem
 
@@ -61,7 +62,7 @@ is no validated intake path to send rows through and no call result to send back
 
 - **Connectors only.** Refused: "any CRM" would mean a new build for each one.
 - **A unified vendor** (one integration, many CRMs). Refused for now, see §3 row 5.
-- **Leave it to P3's "public API for intake".** Refused by the 8 Dec decision.
+- **Leave it to P3's "public API for intake".** Not what the 8 Dec request asks for.
 
 ## Consequences
 
