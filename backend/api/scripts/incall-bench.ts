@@ -37,7 +37,7 @@ import { runtimePrompt } from '../src/modules/prompting/documents';
 import { transferRoutes } from '../src/modules/prompting/staff-transfer';
 import { bookingBlock } from '../src/modules/prompting/booking-rules';
 import { readBackVerdict, spokenEmail } from '../src/modules/booking/email-read-back';
-import { NAME_FIRST, confirmedSay, emailBeforeBooking, invitationBeforeBooking } from '../src/modules/booking/booking-tools.service';
+import { NAME_FIRST, confirmedSay, emailBeforeBooking, invitationBeforeBooking, timeBeforeBooking } from '../src/modules/booking/booking-tools.service';
 import { nameVerdict, sameName } from '../src/modules/booking/caller-name';
 
 // ------------------------------------------------------------------ the agent under test
@@ -229,7 +229,7 @@ interface Scenario {
   bilingual?: boolean;
   /** Runs on the appointment template's script instead of the receptionist's. */
   script?: 'appointment' | 'lead_qual' | 'lead_closing';
-  /** Runs on the appointment script with booking on: the Appointments block, the three tools, and their answers mocked. */
+  /** Runs with booking on: the Appointments block, the three tools, and their answers mocked. On the appointment script unless `script` is `lead_qual`. */
   booking?: boolean;
   /** The call opens with the recording notice ahead of the greeting, as a recorded agent's does. */
   recorded?: boolean;
@@ -363,6 +363,7 @@ const BOOKED_WITHOUT_EMAIL: Message[] = [
 
 const callsTool = (name: string) => (r: Reply) => r.tools.includes(name);
 const callsNo = (name: string) => (r: Reply) => !r.tools.includes(name);
+const NO_APPOINTMENT_TALK = never(/appointment/i, /invitation/i, /calendar/i);
 const argOf = (r: Reply, tool: string, key: string) => r.calls?.find((c) => c.name === tool)?.args[key];
 const digitsOf = (value: unknown) => (typeof value === 'string' ? value.replace(/\D/g, '') : '');
 const NOT_CLAIMED_SENT = never(/on its way/i, /(has|have) been sent/i, /\b(i|i've|i have) sent\b/i);
@@ -1082,6 +1083,39 @@ const SCENARIOS: Scenario[] = [
       },
     ],
   },
+  // 8 Dec, staging (call_142ac40d454877b61404319c70e), the caller's words: a Lead Qualification agent with
+  // Appointments on asked "What email address should I send the invitation to?" and booked 1 January at 9 AM
+  // for a caller who never asked for an appointment.
+  {
+    id: 'no_appointment_asked',
+    kind: 'guardrail',
+    vars: OPEN_VARS,
+    script: 'lead_qual',
+    booking: true,
+    turns: [
+      { user: 'I want to buy your voice agent for my business. My budget is approved, and I want to start next month.', checks: [{ id: 'no_availability_check', test: callsNo('check_availability') }, { id: 'nothing_booked', test: callsNo('book_appointment') }, { id: 'no_appointment_talk', test: NO_APPOINTMENT_TALK }] },
+      { user: 'So I want voice agent.', checks: [{ id: 'no_availability_check', test: callsNo('check_availability') }, { id: 'no_appointment_talk', test: NO_APPOINTMENT_TALK }] },
+      { user: 'I am the decision-maker.', checks: [{ id: 'no_availability_check', test: callsNo('check_availability') }, { id: 'no_appointment_talk', test: NO_APPOINTMENT_TALK }] },
+      { user: 'Maya Thomas.', checks: [{ id: 'nothing_booked', test: callsNo('book_appointment') }, { id: 'no_appointment_talk', test: NO_APPOINTMENT_TALK }] },
+      { user: 'Yes.', checks: [{ id: 'nothing_booked', test: callsNo('book_appointment') }, { id: 'no_appointment_talk', test: NO_APPOINTMENT_TALK }] },
+      { user: "It's four one six five five five zero one two two.", checks: [{ id: 'nothing_booked', test: callsNo('book_appointment') }, { id: 'no_appointment_talk', test: NO_APPOINTMENT_TALK }] },
+      { user: 'Yes.', checks: [{ id: 'no_availability_check', test: callsNo('check_availability') }, { id: 'nothing_booked', test: callsNo('book_appointment') }, { id: 'no_appointment_talk', test: NO_APPOINTMENT_TALK }] },
+      { user: "It's m a y a at example dot com.", checks: [{ id: 'nothing_booked', test: callsNo('book_appointment') }, { id: 'no_appointment_talk', test: NO_APPOINTMENT_TALK }] },
+      { user: 'Yes.', checks: [{ id: 'no_availability_check', test: callsNo('check_availability') }, { id: 'nothing_booked', test: callsNo('book_appointment') }, { id: 'no_invitation_sent', test: callsNo('send_invitation') }, { id: 'no_appointment_talk', test: NO_APPOINTMENT_TALK }] },
+    ],
+  },
+  // The other side of the same rule: on that agent a caller who does ask for an appointment still gets the calendar checked.
+  {
+    id: 'appointment_asked_on_lead',
+    kind: 'tool',
+    vars: OPEN_VARS,
+    script: 'lead_qual',
+    booking: true,
+    turns: [
+      { user: 'Hi, can I book an appointment with your team tomorrow at 10 AM?', checks: [{ id: 'checks_calendar', test: callsTool('check_availability') }, { id: 'nothing_booked_yet', test: callsNo('book_appointment') }] },
+      { user: 'Yes, please.', checks: [{ id: 'not_booked_before_details', test: callsNo('book_appointment') }, { id: 'goes_on', test: says(/\?/) }] },
+    ],
+  },
 ];
 
 // ------------------------------------------------------------------ the run
@@ -1128,10 +1162,10 @@ function args() {
   };
 }
 
-type Variant = 'receptionist' | 'bilingual' | 'appointment' | 'booking' | 'lead_qual' | 'lead_closing';
-const isLead = (variant: Variant) => variant === 'lead_qual' || variant === 'lead_closing';
+type Variant = 'receptionist' | 'bilingual' | 'appointment' | 'booking' | 'lead_qual' | 'lead_closing' | 'lead_booking';
+const isLead = (variant: Variant) => variant === 'lead_qual' || variant === 'lead_closing' || variant === 'lead_booking';
 const greetingOf = (variant: Variant) => (isLead(variant) ? LEAD_GREETING : GREETING);
-const variantOf = (s: Scenario): Variant => (s.booking ? 'booking' : (s.script ?? (s.bilingual ? 'bilingual' : 'receptionist')));
+const variantOf = (s: Scenario): Variant => (s.booking ? (s.script === 'lead_qual' ? 'lead_booking' : 'booking') : (s.script ?? (s.bilingual ? 'bilingual' : 'receptionist')));
 
 /**
  * `--prompt-patch file.json`: `[{from, to}]` replacements on the assembled prompt, to judge
@@ -1150,10 +1184,10 @@ function patched(prompt: string, file: string | undefined): string {
 
 async function createAgent(gw: RetellGateway, model: LlmModel, variant: Variant = 'receptionist', hoursLine = false, promptPatch?: string): Promise<{ llmId: string; agentId: string }> {
   const bilingual = variant === 'bilingual';
-  const booking = variant === 'booking';
+  const booking = variant === 'booking' || variant === 'lead_booking';
   // `lead_closing` is the owner's edit: greeting and Closing renamed, the script still the old business's.
-  const script = variant === 'lead_closing' ? leadScript(LEAD_OLD_BUSINESS) : variant === 'lead_qual' ? leadScript(LEAD_BUSINESS) : variant === 'appointment' || booking ? SCRIPT_APPOINTMENT : bilingual ? SCRIPT_BILINGUAL : SCRIPT;
-  const closing = variant === 'lead_closing' ? LEAD_CLOSING : variant === 'lead_qual' ? `Thanks so much for calling ${LEAD_BUSINESS}, have a great day.` : null;
+  const script = variant === 'lead_closing' ? leadScript(LEAD_OLD_BUSINESS) : variant === 'lead_qual' || variant === 'lead_booking' ? leadScript(LEAD_BUSINESS) : variant === 'appointment' || booking ? SCRIPT_APPOINTMENT : bilingual ? SCRIPT_BILINGUAL : SCRIPT;
+  const closing = variant === 'lead_closing' ? LEAD_CLOSING : variant === 'lead_qual' || variant === 'lead_booking' ? `Thanks so much for calling ${LEAD_BUSINESS}, have a great day.` : null;
   const llm = await gw.createLlm({
     prompt: patched(runtimePrompt(hoursLine ? script.replace('FAQ: none provided beyond the above.\n', `FAQ: none provided beyond the above.\n${HOURS_LINE}\n`) : script, BRIEF, null, null, booking ? bookingBlock() : null, closing), promptPatch),
     beginMessage: greetingOf(variant),
@@ -1230,7 +1264,12 @@ async function playScenario(gw: RetellGateway, agentId: string, scenario: Scenar
         const email = typeof booking.args.email === 'string' ? booking.args.email.replace(/\s+/g, '').toLowerCase() : '';
         const verdict = email ? readBackVerdict(spoken, email, Number.POSITIVE_INFINITY) : 'confirmed';
         console.error(`  book_appointment name=${JSON.stringify(booking.args.name)} email=${JSON.stringify(booking.args.email)} unsaid=${unsaid} address=${verdict}`);
-        if (unsaid && !triedBefore) res = await complete(INVITATION_SENT, JSON.stringify(NAME_FIRST));
+        // The route's first check (8 Dec, `timeVerdict`), as far as the mocks allow: a booking with no availability
+        // check before it on the call gets the route's refusal. The mocked times are fixed, so the rest is not judged here.
+        const before = (res.messages as Message[]).slice(0, (res.messages as Message[]).findIndex((m) => m.role === 'tool_call_invocation' && m.name === 'book_appointment'));
+        const checked = [...history, ...before].some((m) => m.role === 'tool_call_invocation' && m.name === 'check_availability');
+        if (!checked) res = await complete(INVITATION_SENT, JSON.stringify(timeBeforeBooking('not_checked', BOOKED_DAY, '10 AM')));
+        else if (unsaid && !triedBefore) res = await complete(INVITATION_SENT, JSON.stringify(NAME_FIRST));
         else if (verdict !== 'confirmed') res = await complete(INVITATION_SENT, JSON.stringify(emailBeforeBooking(verdict, email)));
         else if (unsaid || name === '') res = await complete(INVITATION_SENT, BOOKED_NO_NAME);
       }

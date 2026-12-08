@@ -34,6 +34,10 @@ describe('bookingTools', () => {
     expect(book.properties.email!.description).toMatch(/Ask for it before you call this tool/);
     expect(book.properties.email!.description).toMatch(/An empty string only when you asked and the caller has no email address/);
     expect(tools[1]!.description).toMatch(/has been asked for an email address/);
+    // 8 Dec: booked with no check before it, for a caller who had not asked.
+    expect(tools[0]!.description).toMatch(/Never call it for a caller who has not asked for an appointment/);
+    expect(tools[1]!.description).toMatch(/only for a caller who asked for one/);
+    expect(tools[1]!.description).toMatch(/Never call it with a date or a time you chose yourself/);
   });
 
   it('keeps the caller\'s details out of the sentence said while booking (3 Dec: name, number and email read out again)', () => {
@@ -90,7 +94,30 @@ describe('toolCallFacts', () => {
       turns: [{ role: 'agent', content: 'Booking.' }],
       // What this tool was asked before on the call: the request's own invocation is not among them.
       earlier: [{}],
+      // Every earlier call of any tool, with its answer where the transcript has one.
+      calls: expect.any(Array),
     });
+  });
+
+  it('lists every earlier tool call with the answer the transcript holds for it (8 Dec: a booking with no availability check before it)', () => {
+    const body = {
+      name: 'book_appointment',
+      args: { date: '2026-12-07', time: '09:00' },
+      call: {
+        call_id: 'call_1',
+        transcript_with_tool_calls: [
+          { ...invocation('check_availability', 'c1'), arguments: JSON.stringify({ date: '2026-12-07' }) },
+          { role: 'tool_call_result', tool_call_id: 'c1', content: JSON.stringify({ status: 'ok', date: '2026-12-07', times: ['09:00', '09:30'] }) },
+          { ...invocation('check_availability', 'c2'), arguments: JSON.stringify({ date: '2026-12-08' }) },
+          { role: 'tool_call_result', tool_call_id: 'c2', content: 'not json' },
+          { ...invocation('book_appointment', 'b1'), arguments: JSON.stringify({ date: '2026-12-07', time: '09:00' }) },
+        ],
+      },
+    };
+    expect(toolCallFacts(body, 'book_appointment')?.calls).toEqual([
+      { name: 'check_availability', args: { date: '2026-12-07' }, result: { status: 'ok', date: '2026-12-07', times: ['09:00', '09:30'] } },
+      { name: 'check_availability', args: { date: '2026-12-08' }, result: null },
+    ]);
   });
 
   it('takes the invocation made with this request\'s arguments when one turn made two', () => {

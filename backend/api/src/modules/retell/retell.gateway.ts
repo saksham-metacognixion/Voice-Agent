@@ -742,7 +742,7 @@ export function bookingTools(urlOf: (tool: BookingToolName) => string): Retell.L
       name: 'check_availability',
       url: urlOf('check_availability'),
       description:
-        'Returns two or three free appointment times on one date, near the time the caller asked for, and whether that time is free. Call it before you offer any time, and again for each new date or time the caller asks about.',
+        'Returns two or three free appointment times on one date, near the time the caller asked for, and whether that time is free. Call it only when the caller has asked for an appointment, before you offer any time, and again for each new date or time the caller asks about. Never call it for a caller who has not asked for an appointment.',
       execution_message_description: 'One short sentence telling the caller you are checking the calendar. Say the day the way people say it, such as "Thursday", never the date as numbers.',
       timeout_ms: BOOKING_TOOL_TIMEOUT_MS.check_availability,
       max_retry: 1,
@@ -760,7 +760,7 @@ export function bookingTools(urlOf: (tool: BookingToolName) => string): Retell.L
       name: 'book_appointment',
       url: urlOf('book_appointment'),
       description:
-        'Books one appointment. Call it once, only after the caller has agreed to a time that check_availability returned, has given their name and has been asked for an email address. Never call it again for an appointment that is already confirmed.',
+        'Books one appointment, only for a caller who asked for one. Call it once, only after the caller has agreed to a time that check_availability returned on this call and that you offered, has given their name and has been asked for an email address. Never call it with a date or a time you chose yourself. Never call it again for an appointment that is already confirmed.',
       execution_message_description:
         'One short sentence telling the caller you are booking the appointment, such as "One moment while I book that." Never say it is booked or confirmed here, never say a date or a time as numbers, and do not repeat the name, the phone number or the email address.',
       timeout_ms: BOOKING_TOOL_TIMEOUT_MS.book_appointment,

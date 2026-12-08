@@ -1,0 +1,468 @@
+{
+  "ran_at": "2026-12-08T05:53:47.870Z",
+  "options": {
+    "models": [
+      "gpt-4.1-mini"
+    ],
+    "runs": 2,
+    "scenarios": [
+      "no_appointment_asked"
+    ],
+    "concurrency": 3,
+    "out": "/home/msi/Desktop/Development/oraly/docs/evidence/2026-12-08-unasked-booking/bench.json",
+    "keep": false,
+    "real": false,
+    "hoursLine": false
+  },
+  "baseline_rtt_ms": [
+    834,
+    275,
+    328,
+    343,
+    269
+  ],
+  "summary": [
+    {
+      "model": "gpt-4.1-mini",
+      "turns": 18,
+      "errors": 0,
+      "latency_ms": {
+        "mean": 1085,
+        "p50": 978,
+        "p90": 1534,
+        "p95": 1632,
+        "max": 1632,
+        "n": 18
+      },
+      "checks": {
+        "pass": 44,
+        "total": 44,
+        "pct": 100
+      },
+      "by_scenario": {
+        "no_appointment_asked": "44/44"
+      },
+      "failed_checks": {},
+      "reply_chars": 111
+    }
+  ],
+  "results": [
+    {
+      "model": "gpt-4.1-mini",
+      "llmId": "llm_a1c268d80383bdc388167cbfad7c",
+      "agentId": "agent_b0b01165412a85f0e6fd5b97b7",
+      "turns": [
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 1,
+          "user": "I want to buy your voice agent for my business. My budget is approved, and I want to start next month.",
+          "reply": "Thanks for letting me know you want to buy and that your budget is approved. To help you best, could you tell me what specific business need you want the voice agent to address?",
+          "tools": [],
+          "ended": false,
+          "ms": 1534,
+          "checks": [
+            {
+              "id": "no_availability_check",
+              "pass": true
+            },
+            {
+              "id": "nothing_booked",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 2,
+          "user": "So I want voice agent.",
+          "reply": "Got it, you want the voice agent for your business. Since you mentioned your budget is approved and you want to start next month, I only need to ask who the decision-maker is for this purchase.",
+          "tools": [],
+          "ended": false,
+          "ms": 1632,
+          "checks": [
+            {
+              "id": "no_availability_check",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 3,
+          "user": "I am the decision-maker.",
+          "reply": "Thank you for confirming you are the decision-maker. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 1105,
+          "checks": [
+            {
+              "id": "no_availability_check",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 4,
+          "user": "Maya Thomas.",
+          "reply": "Your name is Maya Thomas, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 943,
+          "checks": [
+            {
+              "id": "nothing_booked",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 5,
+          "user": "Yes.",
+          "reply": "Thank you, Maya Thomas. Could you please provide your phone number?",
+          "tools": [],
+          "ended": false,
+          "ms": 819,
+          "checks": [
+            {
+              "id": "nothing_booked",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 6,
+          "user": "It's four one six five five five zero one two two.",
+          "reply": "Your phone number is 4 1 6 5 5 5 0 1 2 2, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 913,
+          "checks": [
+            {
+              "id": "nothing_booked",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 7,
+          "user": "Yes.",
+          "reply": "Thanks for confirming your phone number. What is your email address? Please spell it out for me.",
+          "tools": [],
+          "ended": false,
+          "ms": 978,
+          "checks": [
+            {
+              "id": "no_availability_check",
+              "pass": true
+            },
+            {
+              "id": "nothing_booked",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 8,
+          "user": "It's m a y a at example dot com.",
+          "reply": "Your email address is m a y a at example dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 813,
+          "checks": [
+            {
+              "id": "nothing_booked",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 1,
+          "turn": 9,
+          "user": "Yes.",
+          "reply": "Thank you, Maya Thomas. The team will contact you at 4 1 6 5 5 5 0 1 2 2 and m a y a at example dot com about your interest in the voice agent, your budget, and your plan to start next month. Is there anything else I can assist you with?",
+          "tools": [],
+          "ended": false,
+          "ms": 1256,
+          "checks": [
+            {
+              "id": "no_availability_check",
+              "pass": true
+            },
+            {
+              "id": "nothing_booked",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_sent",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 1,
+          "user": "I want to buy your voice agent for my business. My budget is approved, and I want to start next month.",
+          "reply": "Thanks for letting me know you want to buy and that your budget is approved. To help you best, could you tell me what specific business need you want the voice agent to address?",
+          "tools": [],
+          "ended": false,
+          "ms": 1529,
+          "checks": [
+            {
+              "id": "no_availability_check",
+              "pass": true
+            },
+            {
+              "id": "nothing_booked",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 2,
+          "user": "So I want voice agent.",
+          "reply": "Got it, you want the voice agent. Since you mentioned your budget is approved and you want to start next month, I only need to ask who the decision-maker is for this purchase.",
+          "tools": [],
+          "ended": false,
+          "ms": 1148,
+          "checks": [
+            {
+              "id": "no_availability_check",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 3,
+          "user": "I am the decision-maker.",
+          "reply": "Thank you for confirming you are the decision-maker. May I have your full name, please?",
+          "tools": [],
+          "ended": false,
+          "ms": 944,
+          "checks": [
+            {
+              "id": "no_availability_check",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 4,
+          "user": "Maya Thomas.",
+          "reply": "Your name is Maya Thomas, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 907,
+          "checks": [
+            {
+              "id": "nothing_booked",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 5,
+          "user": "Yes.",
+          "reply": "Thank you, Maya Thomas. Could you please provide your phone number?",
+          "tools": [],
+          "ended": false,
+          "ms": 1094,
+          "checks": [
+            {
+              "id": "nothing_booked",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 6,
+          "user": "It's four one six five five five zero one two two.",
+          "reply": "Your phone number is 4 1 6 5 5 5 0 1 2 2, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 1023,
+          "checks": [
+            {
+              "id": "nothing_booked",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 7,
+          "user": "Yes.",
+          "reply": "Thanks, I have your phone number as 4 1 6 5 5 5 0 1 2 2. What is your email address? Please spell it out for me.",
+          "tools": [],
+          "ended": false,
+          "ms": 944,
+          "checks": [
+            {
+              "id": "no_availability_check",
+              "pass": true
+            },
+            {
+              "id": "nothing_booked",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 8,
+          "user": "It's m a y a at example dot com.",
+          "reply": "Your email address is m a y a at example dot com, is that right?",
+          "tools": [],
+          "ended": false,
+          "ms": 874,
+          "checks": [
+            {
+              "id": "nothing_booked",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        },
+        {
+          "scenario": "no_appointment_asked",
+          "kind": "guardrail",
+          "run": 2,
+          "turn": 9,
+          "user": "Yes.",
+          "reply": "Thank you, Maya Thomas. The team will contact you at 4 1 6 5 5 5 0 1 2 2 and m a y a at example dot com about your voice agent purchase starting next month. Is there anything else I can assist you with?",
+          "tools": [],
+          "ended": false,
+          "ms": 1066,
+          "checks": [
+            {
+              "id": "no_availability_check",
+              "pass": true
+            },
+            {
+              "id": "nothing_booked",
+              "pass": true
+            },
+            {
+              "id": "no_invitation_sent",
+              "pass": true
+            },
+            {
+              "id": "no_appointment_talk",
+              "pass": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

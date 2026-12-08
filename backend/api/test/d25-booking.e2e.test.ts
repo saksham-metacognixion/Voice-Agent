@@ -735,7 +735,7 @@ describe("the agent's booking tools", () => {
   type ToolBody = { status: string; spoken_email?: string; date?: string; time?: string; day?: string; spoken_time?: string; times?: string[]; spoken_times?: string[]; requested_free?: boolean; more?: boolean; say: string };
 
   /** The envelope the platform posts: the call, the tool's name, the model's arguments (ADR 0050, findings 1 to 5). */
-  const envelope = (ws: TestWorkspace | null, tool: string, args: Record<string, unknown>, over: { callId?: string; toolCallId?: string | null; platformAgentId?: string; callerNumber?: string; turns?: { role: 'agent' | 'user'; content: string }[]; earlier?: Record<string, unknown>[] } = {}) => ({
+  const envelope = (ws: TestWorkspace | null, tool: string, args: Record<string, unknown>, over: { callId?: string; toolCallId?: string | null; platformAgentId?: string; callerNumber?: string; turns?: { role: 'agent' | 'user'; content: string }[]; earlier?: Record<string, unknown>[]; offered?: boolean } = {}) => ({
     name: tool,
     args,
     call: {
@@ -746,6 +746,15 @@ describe("the agent's booking tools", () => {
       access_token: 'join-credential',
       transcript_with_tool_calls: [
         { role: 'agent', content: 'Let me check.' },
+        // What a booking needs to have happened first: the time returned by check_availability and said by the caller.
+        ...(tool === 'book_appointment' && over.offered !== false && typeof args.date === 'string' && typeof args.time === 'string'
+          ? [
+              { role: 'tool_call_invocation', tool_call_id: 'check_1', name: 'check_availability', arguments: JSON.stringify({ date: args.date }), type: 'custom' },
+              { role: 'tool_call_result', tool_call_id: 'check_1', content: JSON.stringify({ status: 'ok', date: args.date, times: [args.time] }) },
+              // The caller says the time and no word: a word here would be read by the name check of every test.
+              { role: 'user', content: args.time },
+            ]
+          : []),
         ...(over.earlier ?? []).map((made) => ({ role: 'tool_call_invocation', tool_call_id: `call_${randomUUID()}`, name: tool, arguments: JSON.stringify(made), type: 'custom' })),
         ...(over.turns ?? []),
         ...(over.toolCallId === null ? [] : [{ role: 'tool_call_invocation', tool_call_id: over.toolCallId ?? `call_${randomUUID()}`, name: tool, arguments: '{}', type: 'custom' }]),
@@ -826,6 +835,44 @@ describe("the agent's booking tools", () => {
     expect((await post('book_appointment', envelope(ws, 'book_appointment', { ...args, email: 'skytest411@gmail.com' }, { callId, turns: later }))).body.status).toBe('confirmed');
     expect(await rows(ws)).toMatchObject([{ status: 'confirmed', callerEmail: 'skytest411@gmail.com', callerName: '' }]);
     expect(google.inserts[0]!.body.summary).not.toMatch(/:/);
+  });
+
+  it('books nothing at a time that was not offered and agreed to: 8 Dec, an appointment the caller never asked for', async () => {
+    const { ws } = await bookable('tl-time-gate');
+    const callId = `call_${randomUUID()}`;
+    const args = { date: MONDAY, time: '09:30', name: 'Maya Thomas', email: '', phone: '' };
+    const said = [
+      { role: 'user' as const, content: 'I want to buy your voice agent. My budget is approved and I want to start next month.' },
+      { role: 'agent' as const, content: 'May I have your full name, please?' },
+      { role: 'user' as const, content: 'Maya Thomas.' },
+    ];
+    const check = (times: string[]) => [
+      { role: 'tool_call_invocation', tool_call_id: 'own_check', name: 'check_availability', arguments: JSON.stringify({ date: MONDAY }), type: 'custom' },
+      { role: 'tool_call_result', tool_call_id: 'own_check', content: JSON.stringify({ status: 'ok', date: MONDAY, times }) },
+    ];
+    const withCheck = (times: string[], turns: { role: 'agent' | 'user'; content: string }[]) => {
+      const body = envelope(ws, 'book_appointment', args, { callId, turns, offered: false });
+      body.call.transcript_with_tool_calls.splice(1, 0, ...(check(times) as never[]));
+      return body;
+    };
+
+    // The call as it happened: no availability check before the booking.
+    const unchecked = await post('book_appointment', envelope(ws, 'book_appointment', args, { callId, turns: said, offered: false }));
+    expect(unchecked).toMatchObject({ status: 200, body: { status: 'time_first' } });
+    expect(unchecked.body.say).toMatch(/If the caller has not asked for an appointment on this call, do not book one/);
+    // The agent checked on its own for a date it chose and offered nothing.
+    const unoffered = await post('book_appointment', withCheck(['09:30', '10:00'], said));
+    expect(unoffered.body).toMatchObject({ status: 'time_first', spoken_time: '9:30 AM' });
+    expect(unoffered.body.say).toMatch(/has not picked or agreed to that time/);
+    // A time the check did not return.
+    expect((await post('book_appointment', withCheck(['10:00'], [...said, { role: 'agent', content: 'I have 10 AM.' }, { role: 'user', content: 'Okay.' }]))).body.say).toMatch(/did not return that time/);
+    expect(await rows(ws)).toEqual([]);
+    expect(google.inserts).toHaveLength(0);
+
+    // Offered and agreed to: booked.
+    const agreedTo = await post('book_appointment', withCheck(['09:30', '10:00'], [...said, { role: 'agent', content: 'On Monday I have 9:30 AM or 10 AM. Which suits?' }, { role: 'user', content: 'The first one.' }]));
+    expect(agreedTo.body.status).toBe('confirmed');
+    expect(await rows(ws)).toMatchObject([{ status: 'confirmed', callerName: 'Maya Thomas' }]);
   });
 
   it('asks once for a name the caller never said, then books without it: 7 Dec, a name made from the email address', async () => {

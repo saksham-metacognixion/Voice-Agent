@@ -25,6 +25,7 @@ import { TimeoutError, withTimeout } from '../../common/timeout';
 import type { ToolCallFacts } from '../retell';
 import { AvailabilityService } from './availability.service';
 import { BookingSettingsService } from './booking-settings.service';
+import { type TimeVerdict, timeVerdict } from './agreed-time';
 import { BookingService } from './booking.service';
 import { nameVerdict, sameName } from './caller-name';
 import { readBackVerdict, spokenEmail } from './email-read-back';
@@ -100,6 +101,21 @@ export function emailBeforeBooking(verdict: Exclude<ReturnType<typeof readBackVe
     say: `${NOT_BOOKED_YET} The caller has not said yes to this email address. Say it back now exactly as spoken_email gives it, "${spokenEmail(email)}", and ask whether it is right; when the caller asked you to repeat or spell it, that is the answer to give. When the caller corrects it, say the corrected address back the same way first. ${then}`,
   };
 }
+const NO_APPOINTMENT_ASKED = 'If the caller has not asked for an appointment on this call, do not book one: say nothing about an appointment or an invitation, and carry on with the steps of your instructions.';
+const DETAILS_KEPT = 'Do not ask again for the name, the phone number or the email address you already have.';
+/**
+ * 8 Dec QA (call_142ac40d454877b61404319c70e): a caller who never asked for an appointment was booked for
+ * 1 January at 9 AM, a day and time nobody had said, with no check_availability before it.
+ */
+export function timeBeforeBooking(verdict: Exclude<TimeVerdict, 'agreed'>, day: string, at: string): BookAppointmentAnswer {
+  if (verdict === 'not_checked') {
+    return { status: 'time_first', say: `${NOT_BOOKED_YET} No free time was offered for that date on this call, so there is no time to book. ${NO_APPOINTMENT_ASKED} If the caller did ask for one, ask which day they would like, call check_availability, offer the times it returns, and call book_appointment again only for the time the caller picks. ${DETAILS_KEPT}` };
+  }
+  if (verdict === 'not_offered') {
+    return { status: 'time_first', say: `${NOT_BOOKED_YET} check_availability did not return that time on this call. ${NO_APPOINTMENT_ASKED} If the caller did ask for that time, call check_availability with that date and time, offer what it returns, and call book_appointment again only for the time the caller picks. ${DETAILS_KEPT}` };
+  }
+  return { status: 'time_first', day, spoken_time: at, say: `${NOT_BOOKED_YET} The caller has not picked or agreed to that time on this call. ${NO_APPOINTMENT_ASKED} If the caller did ask for an appointment, tell them ${day} at ${at} is free and ask whether they would like it, and call book_appointment again only after they say yes. ${DETAILS_KEPT}` };
+}
 /** 7 Dec QA: "May I have your full name?" / "Yeah.", and the appointment was booked under the first part of the email address. */
 export const NAME_FIRST: BookAppointmentAnswer = {
   status: 'name_first',
@@ -169,6 +185,12 @@ export class BookingToolsService {
       return notConfirmed(NOT_CONFIRMED);
     }
     const { date, time, email, notes } = args.data;
+    const language = callLanguage(facts);
+    const timing = timeVerdict(facts.calls, facts.turns, date, time, language);
+    if (timing !== 'agreed') {
+      this.log.log(`book_appointment ${facts.callId ?? 'no call id'}: held back, time ${timing}`);
+      return timeBeforeBooking(timing, spokenDay(date, language), spokenTime(Number(time.slice(0, 2)) * 60 + Number(time.slice(3)), language));
+    }
     // A name the caller never said is asked for once; passed again, the appointment is booked without it.
     const unsaid = args.data.name !== '' && nameVerdict(facts.turns, args.data.name) === 'not_said';
     if (unsaid && !facts.earlier.some((made) => sameName(made.name, args.data.name))) {

@@ -593,3 +593,38 @@ the caller had not said, and "Can you spell it again?" was answered by booking w
   title, the caller's follow-up email and the two screens that list appointments handle it.
 - Measured on `bench:incall` (`docs/evidence/2026-12-07-reopened-batch/`), not on a voice call.
 
+
+## Addendum, 8 Dec 2026: the route books only a time that was returned and agreed to
+
+Staging, `call_142ac40d454877b61404319c70e` (Lead Qualification agent, Appointments on): the caller wanted
+to buy, said "I want to start next month" and never asked for an appointment. The agent asked "What email
+address should I send the invitation to?" and called `book_appointment` for 1 January at 09:00 with no
+`check_availability` before it. The time was a real free slot, so it was booked and the invitation sent.
+The Appointments block never said when booking starts, and "Always ask for the email address before you
+book" was followed on a call with nothing to book (`docs/evidence/2026-12-08-unasked-booking/`).
+
+- `book_appointment` checks the time first (`timeVerdict`, `modules/booking/agreed-time.ts`, pure, on the
+  request's own transcript): `check_availability` was called for that date on this call; where its answers
+  are in the transcript, one of them holds the time; and the caller said the time, or answered an agent
+  turn that said it with anything but a "no". Otherwise the answer is status `time_first`, nothing is
+  booked, and the `say` tells the agent to book nothing for a caller who did not ask and, for one who did,
+  to check, offer and book the time the caller picks. A check whose answer is not in the transcript, and a
+  call in a language whose times the check cannot read (anything but English and French), refuse nothing
+  on that point; the availability check is required in every language.
+- `ToolCallFacts.calls` is every earlier tool call of the call with the answer the transcript holds for it.
+- The Appointments block has a second rule: book only when the caller asks for an appointment or says yes
+  to a step that offers one; "next month" is not a day or a time; the agent never chooses either. The
+  name and email step now begins "Once the caller has picked or agreed to a time, and never before". The
+  two tool descriptions say the same.
+- Known gap: the agreement check accepts any reply that does not open with "no" to an agent turn that
+  named the time, so a time the agent stated, rather than offered, and the caller did not object to still
+  books.
+
+Tests: `agreed-time.test.ts` (10), `d25-booking.e2e.test.ts` (the reported call, 75 in the file),
+`retell.booking-tools.test.ts`, `booking-rules.test.ts`. Measured on `bench:incall`, GPT-4.1 mini, the lead
+script with booking on (`docs/evidence/2026-12-08-unasked-booking/`), not on a voice call:
+`no_appointment_asked` 4 runs, no booking tool called and no invitation asked for in any of them, 87 of 88
+checks (one reply in the first two runs used one of the words "appointment", "invitation" or "calendar";
+that run's transcript was not kept); `appointment_asked_on_lead` 2 runs, 8 of 8, the calendar is still
+checked for a caller who asks. A live agent takes the rules and the tool descriptions at its
+next publish (`agents:republish --apply`); the route's check holds from the deploy.

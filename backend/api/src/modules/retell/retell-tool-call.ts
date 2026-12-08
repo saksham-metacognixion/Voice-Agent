@@ -5,7 +5,7 @@ import { z } from 'zod';
  * The body carries the transcript and a web call's join credential, so it is never kept whole.
  */
 
-const toolCallEntry = z.object({ role: z.string().nullish(), tool_call_id: z.string().nullish(), name: z.string().nullish(), arguments: z.unknown() }).passthrough();
+const toolCallEntry = z.object({ role: z.string().nullish(), tool_call_id: z.string().nullish(), name: z.string().nullish(), arguments: z.unknown(), content: z.unknown() }).passthrough();
 
 const toolCallContext = z
   .object({
@@ -42,6 +42,15 @@ export interface ToolCallFacts {
   turns: ToolCallTurn[];
   /** The arguments of this tool's earlier invocations on the call, oldest first: what the model already tried. */
   earlier: Array<Record<string, unknown>>;
+  /** Every tool the agent called on the call before this request, oldest first, each with the answer it was given. */
+  calls: ToolCallMade[];
+}
+
+export interface ToolCallMade {
+  name: string;
+  args: Record<string, unknown>;
+  /** The tool's answer as the transcript holds it; null when it is not there or is not a JSON object. */
+  result: Record<string, unknown> | null;
 }
 
 const spokenEntry = z.object({ role: z.enum(['agent', 'user']), content: z.string() }).passthrough();
@@ -94,6 +103,18 @@ export function toolCallFacts(body: unknown, tool: string): ToolCallFacts | null
     const made = argsOf(entry.data.arguments);
     if (made) earlier.push(made);
   }
+  const results = new Map<string, Record<string, unknown> | null>();
+  const calls: ToolCallMade[] = [];
+  for (const raw of entries) {
+    const entry = toolCallEntry.safeParse(raw);
+    if (!entry.success || !entry.data.tool_call_id) continue;
+    if (entry.data.role === 'tool_call_result') results.set(entry.data.tool_call_id, argsOf(entry.data.content));
+  }
+  for (const raw of entries) {
+    const entry = toolCallEntry.safeParse(raw);
+    if (!entry.success || entry.data.role !== 'tool_call_invocation' || !entry.data.name || entry.data.tool_call_id === toolCallId) continue;
+    calls.push({ name: entry.data.name, args: argsOf(entry.data.arguments) ?? {}, result: (entry.data.tool_call_id && results.get(entry.data.tool_call_id)) || null });
+  }
   const turns: ToolCallTurn[] = [];
   for (const raw of entries) {
     const spoken = spokenEntry.safeParse(raw);
@@ -108,5 +129,6 @@ export function toolCallFacts(body: unknown, tool: string): ToolCallFacts | null
     toolCallId,
     turns,
     earlier,
+    calls,
   };
 }

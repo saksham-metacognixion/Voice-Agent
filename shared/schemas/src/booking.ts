@@ -418,13 +418,15 @@ export const bookAppointmentAnswer = z.object({
   /**
    * `confirm_first` = nothing was booked: the caller has not said yes to the email address as
    * the agent said it back. `name_first` = nothing was booked: the caller has not said the name.
+   * `time_first` = nothing was booked: check_availability did not return this time on the call,
+   * or the caller has not agreed to it.
    */
-  status: z.enum(['confirmed', 'not_confirmed', 'confirm_first', 'name_first']),
+  status: z.enum(['confirmed', 'not_confirmed', 'confirm_first', 'name_first', 'time_first']),
   /** With `confirm_first`: the address as it is said back, one character at a time. */
   spoken_email: z.string().optional(),
   date: z.string().optional(),
   time: z.string().optional(),
-  /** The booked date and time as they are said aloud in the call's language. */
+  /** The booked date and time as they are said aloud in the call's language; with `time_first`, the time to offer. */
   day: z.string().optional(),
   spoken_time: z.string().optional(),
   say: z.string(),

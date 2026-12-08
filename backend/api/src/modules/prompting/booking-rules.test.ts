@@ -106,6 +106,17 @@ describe('the booking rules in the runtime prompt', () => {
     expect(block).toMatch(/Only a "yes" to the address as you said it back lets you book with it: when the caller asks you to repeat or spell it instead, say it back again and ask whether it is right/);
     expect(block).toMatch(/"yes" or "yeah" to "May I have your full name\?" is not a name, so ask for it once more, and never take a name from an email address/);
     expect(block).toMatch(/When you asked for the name twice and the caller gave none, pass an empty name/);
-    expect(block).toMatch(/status "name_first" or "confirm_first", nothing is booked yet and nothing has gone wrong: do what the result says/);
+    expect(block).toMatch(/status "name_first", "confirm_first" or "time_first", nothing is booked yet and nothing has gone wrong: do what the result says/);
+  });
+
+  it('start only when the caller asks for an appointment, at a time offered and agreed to (8 Dec: 1 January at 9 AM for a caller who wanted to buy)', () => {
+    const block = bookingBlock();
+    expect(block).toMatch(/Book only when the caller asks for an appointment, or says yes when a step of your instructions offers one/);
+    expect(block).toMatch(/has not asked for an appointment: on that call never call check_availability or book_appointment, never ask for an email address for an invitation, never mention an appointment/);
+    expect(block).toMatch(/\("next month", "soon", "in the new year"\), that is not a day or a time for an appointment/);
+    expect(block).toMatch(/Never choose the day or the time yourself: an appointment is only ever at a time check_availability returned on this call, that you offered to the caller, and that the caller picked or agreed to/);
+    // The email step no longer stands alone: it follows a settled time.
+    expect(block).toMatch(/Once the caller has picked or agreed to a time, and never before, you need the caller's name and their answer about an email address/);
+    expect(block).not.toMatch(/- Before you call book_appointment you need/);
   });
 });
