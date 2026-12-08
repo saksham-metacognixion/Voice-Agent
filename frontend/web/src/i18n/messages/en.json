@@ -3956,8 +3956,7 @@
       },
       "notRunning": {
         "title": "Saved, not running yet",
-        "timeRule": "Time rules are saved with the stage. Nothing acts on them yet, so no task is created and no lead is moved.",
-        "handoff": "Hand-off rules are saved with the funnel. Nothing acts on them yet, so no lead is handed to another funnel on its own."
+        "callBehaviour": "This choice is saved with the stage. Nothing acts on it yet. To hand a lead off on its own, use the funnel’s hand-off rules or this stage’s stuck rule."
       },
       "strip": {
         "label": "Stages",
@@ -4027,7 +4026,7 @@
             "auto_call": "Agent calls",
             "task": "Create a task",
             "stop": "Do nothing",
-            "handoff": "Hand to a person"
+            "handoff": "Hand off to another funnel"
           },
           "task": "Task",
           "taskHint": "What your team is asked to do."
@@ -4076,12 +4075,12 @@
         },
         "time": {
           "title": "Time rule",
-          "on": "Act when a detail stays unknown",
-          "onHint": "For example: no budget after 48 hours creates a task.",
+          "on": "Act a set time after a date on the card",
+          "onHint": "For example: 2 hours after the appointment time, create a task to mark a no-show. The detail must hold a date, or a date and a time.",
           "notInPlan": "Your plan does not include time rules.",
-          "needsField": "Add a detail to capture first. A time rule waits on one.",
-          "field": "Detail",
-          "hours": "Hours to wait",
+          "needsField": "Add a detail that holds a date first. A time rule counts from one.",
+          "field": "Date detail",
+          "hours": "Hours after it",
           "then": "Then",
           "actions": {
             "task": "Create a task",

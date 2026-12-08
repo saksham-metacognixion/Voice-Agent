@@ -7,7 +7,6 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
 import { type SettingsDraft, numberOrNull, orderedStages } from '@/src/dashboard/funnels-view';
-import { NotRunningYet } from './funnel-bits';
 
 const DUPLICATE_POLICIES = ['skip', 'update_empty', 'overwrite', 'new_if_closed'] as const;
 /** `unreachable` and `dnc` end a lead for good: nothing is handed off from them (CRM §5.8). */
@@ -162,7 +161,6 @@ function HandoffRules({
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <p className="text-sm text-muted-foreground">{t('intro')}</p>
-        {rules.length > 0 || allowed ? <NotRunningYet what="handoff" /> : null}
         {!allowed ? <p className="text-sm text-muted-foreground">{t('notInPlan')}</p> : null}
         {allowed && otherFunnels.length === 0 ? <p className="text-sm text-muted-foreground">{t('needsFunnel')}</p> : null}
         <ul className="flex flex-col gap-3">

@@ -34,6 +34,7 @@ import type { WorkspaceContext } from '../auth';
 import { PlatformConfigService } from '../config';
 import { EventsService } from '../events';
 import { FunnelsService, STORED_LEAD } from './funnels.service';
+import { createHandedOffLead } from './lead-handoff';
 import { assertLeadsEnabled } from './leads-flag';
 import {
   LEAD_INCLUDE,
@@ -544,26 +545,7 @@ export class LeadsService {
     const live = await db.lead.findFirst({ where: { contactId: lead.contactId, funnelId: funnel.id, deletedAt: null, status: { in: [...LIVE_STATUSES] } }, select: { id: true } });
     if (live) throw leadExists('funnel_id');
 
-    const created = await db.lead.create({
-      data: {
-        tenantId: ctx.workspaceId,
-        contactId: lead.contactId,
-        funnelId: funnel.id,
-        stageId: stage.id,
-        ownerUserId: lead.ownerUserId,
-        source: lead.source,
-        consentSource: lead.consentSource,
-        consentAt: lead.consentAt,
-        interestLevel: lead.interestLevel,
-        tags: lead.tags,
-        fieldsJson: json(readFields(lead.fieldsJson)),
-        previousLeadId: lead.id,
-        enteredStageAt: new Date(),
-      },
-    });
-    await db.stageHistory.create({ data: { tenantId: ctx.workspaceId, leadId: created.id, funnelId: funnel.id, toStageId: stage.id, decision: 'handoff', reason: input.note ?? null, actorType: 'user', actorUserId: ctx.userId } });
-    await this.activity(db, ctx, created.id, 'handoff', { from_lead_id: lead.id, from_funnel_id: lead.funnelId, to_stage_id: stage.id, note: input.note ?? null });
-    await this.activity(db, ctx, lead.id, 'handoff', { to_lead_id: created.id, to_funnel_id: funnel.id, note: input.note ?? null });
+    const created = { id: await createHandedOffLead(db, { lead, funnelId: funnel.id, stageId: stage.id, actor: { type: 'user', userId: ctx.userId }, note: input.note }) };
     await this.audit(db, ctx, 'lead.handed_off', lead.id, { to_lead_id: created.id, to_funnel_id: funnel.id });
     return created.id;
   }

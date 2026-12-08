@@ -116,7 +116,7 @@ export function StageEditor({
                 </SelectContent>
               </Select>
             </Field>
-            {draft.call_behaviour === 'handoff' ? <NotRunningYet what="handoff" /> : null}
+            {draft.call_behaviour === 'handoff' ? <NotRunningYet /> : null}
             {draft.call_behaviour === 'task' ? (
               <Field id={id('task')} label={t('calling.task')} description={t('calling.taskHint')}>
                 <Input id={id('task')} value={draft.task_template ?? ''} maxLength={200} disabled={off} dir="auto" onChange={(e) => set('task_template', e.target.value)} />
@@ -414,7 +414,6 @@ function StuckPlaybookFields({
       ) : null}
       {action === 'handoff' ? (
         <>
-          <NotRunningYet what="handoff" />
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id={`${id}-funnel`} label={t('toFunnel')} description={otherFunnels.length ? undefined : t('noOtherFunnel')}>
               <Select value={value?.handoff_funnel_id ?? NONE} onValueChange={(v) => patch({ handoff_funnel_id: v === NONE ? null : v })} disabled={off || otherFunnels.length === 0}>
@@ -465,7 +464,8 @@ function TimeRuleFields({
 }) {
   const t = useTranslations('dashboard.funnels.stage.time');
   const fields = funnelFields(funnel);
-  const targets = orderedStages(funnel).filter((s) => s.key !== stageKey);
+  // A clock moves a lead between open stages only (ADR 0053 §15); a stored Won or Lost target stays visible.
+  const targets = orderedStages(funnel).filter((s) => s.key !== stageKey && (s.type === 'open' || s.key === stored?.to_stage_key));
   // A plan without time rules keeps one it already stored, and may only switch it off.
   const locked = !allowed && stored === null;
   return (
@@ -481,7 +481,6 @@ function TimeRuleFields({
       {value === null && fields.length === 0 && !locked ? <p className="text-sm text-muted-foreground">{t('needsField')}</p> : null}
       {value ? (
         <>
-          <NotRunningYet what="timeRule" />
           <div className="grid gap-4 sm:grid-cols-3">
             <Field id={`${id}-field`} label={t('field')}>
               <Select value={value.field} onValueChange={(v) => onChange({ ...value, field: v })} disabled={off}>

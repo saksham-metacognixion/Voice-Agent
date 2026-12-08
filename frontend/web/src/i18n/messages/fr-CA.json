@@ -3956,8 +3956,7 @@
       },
       "notRunning": {
         "title": "Enregistré, pas encore en fonction",
-        "timeRule": "Les règles de délai sont enregistrées avec l’étape. Rien ne les applique pour l’instant : aucune tâche n’est créée et aucun client potentiel n’est déplacé.",
-        "handoff": "Les règles de transfert sont enregistrées avec l’entonnoir. Rien ne les applique pour l’instant : aucun client potentiel n’est transféré automatiquement vers un autre entonnoir."
+        "callBehaviour": "Ce choix est enregistré avec l’étape. Rien ne l’applique pour l’instant. Pour transférer un client potentiel automatiquement, utilisez les règles de transfert de l’entonnoir ou la règle de blocage de cette étape."
       },
       "strip": {
         "label": "Étapes",
@@ -4027,7 +4026,7 @@
             "auto_call": "L’agent appelle",
             "task": "Créer une tâche",
             "stop": "Ne rien faire",
-            "handoff": "Confier à une personne"
+            "handoff": "Transférer vers un autre entonnoir"
           },
           "task": "Tâche",
           "taskHint": "Ce qui est demandé à votre équipe."
@@ -4076,12 +4075,12 @@
         },
         "time": {
           "title": "Règle de délai",
-          "on": "Agir quand un renseignement reste inconnu",
-          "onHint": "Par exemple : aucun budget après 48 heures crée une tâche.",
+          "on": "Agir un certain temps après une date de la fiche",
+          "onHint": "Par exemple : 2 heures après l’heure du rendez-vous, créer une tâche pour noter une absence. Le renseignement doit contenir une date, ou une date et une heure.",
           "notInPlan": "Votre formule ne comprend pas les règles de délai.",
-          "needsField": "Ajoutez d’abord un renseignement à recueillir. Une règle de délai en attend un.",
-          "field": "Renseignement",
-          "hours": "Heures d’attente",
+          "needsField": "Ajoutez d’abord un renseignement qui contient une date. Une règle de délai compte à partir de celle-ci.",
+          "field": "Renseignement de date",
+          "hours": "Heures après la date",
           "then": "Ensuite",
           "actions": {
             "task": "Créer une tâche",

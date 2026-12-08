@@ -38,15 +38,16 @@ export function StageTypeBadge({ type }: { type: 'open' | 'won' | 'lost' }) {
 }
 
 /**
- * Time rules and automatic hand-offs are saved by this screen and run by jobs that do not
- * exist yet (ADR 0053 §14). Said wherever one is edited, so a saved rule is never read as a
- * working one.
+ * A stage's "hand off" call behaviour is saved by this screen and run by the rules engine,
+ * which does not exist yet (CRM §14.2). Said where it is chosen, so a saved choice is never
+ * read as a working one. Time rules, funnel hand-off rules and a stuck rule's hand-off run
+ * (ADR 0053 §15).
  */
-export function NotRunningYet({ what }: { what: 'timeRule' | 'handoff' }) {
+export function NotRunningYet() {
   const t = useTranslations('dashboard.funnels.notRunning');
   return (
     <Alert variant="warning" title={t('title')}>
-      {t(what)}
+      {t('callBehaviour')}
     </Alert>
   );
 }

@@ -92,6 +92,10 @@ export const SCHEDULED_JOBS = {
   fxRefresh: 'fx-refresh',
   /** CRM §14.5: flags leads stuck at a stage and runs the stage's stuck playbook once (StuckLeadsService, ADR 0053 §12). */
   stuckDetector: 'stuck-detector',
+  /** CRM §14.5: stage time rules, hourly: a task, or a move to another open stage (LeadRulesService, ADR 0053 §15). */
+  timeRules: 'time-rules',
+  /** CRM §14.5: funnel hand-off rules and stuck-playbook hand-offs whose days have passed, daily (LeadRulesService, ADR 0053 §15). */
+  handoffs: 'handoffs',
 } as const;
 export type ScheduledJobName = (typeof SCHEDULED_JOBS)[keyof typeof SCHEDULED_JOBS];
 
@@ -142,6 +146,8 @@ export const SCHEDULES: readonly ScheduleSpec[] = [
   // failed refresh is retried on the next tick instead of a day later.
   { name: SCHEDULED_JOBS.fxRefresh, pattern: '20 * * * *', status: 'live', lockTtlS: 10 * 60 },
   { name: SCHEDULED_JOBS.stuckDetector, pattern: '50 * * * *', status: 'live', lockTtlS: 50 * 60 },
+  { name: SCHEDULED_JOBS.timeRules, pattern: '55 * * * *', status: 'live', lockTtlS: 50 * 60 },
+  { name: SCHEDULED_JOBS.handoffs, pattern: '45 4 * * *', status: 'live' },
 ];
 
 /** The lock TTL for one tick of a schedule (see ScheduleSpec.lockTtlS). */

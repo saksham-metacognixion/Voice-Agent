@@ -286,8 +286,8 @@ needs it too, which is what saves both modules from a `forwardRef`.
 Jobs: `modules/jobs` owns the BullMQ plumbing — five queues (`webhooks`, `calls`, `prompting`,
 `provisioning`, `scheduled`), a handler registry every feature module registers into at module init, the worker
 runtime, the §13.11 schedulers (plus `job-sweeper`, which writes off `jobs` rows whose queue
-job is gone) — plus the `jobs` table behind `202 {job_id}` and `GET /jobs/:id` (§16). Seventeen
-of the eighteen schedules are live (`kb-sync` is the skeleton; `call-recovery` joined on 24 Sep, `data-retention` on 3 Nov, `fx-refresh` on 18 Nov, `stuck-detector` on 7 Dec); each is upserted by
+job is gone) — plus the `jobs` table behind `202 {job_id}` and `GET /jobs/:id` (§16). Nineteen
+of the twenty schedules are live (`kb-sync` is the skeleton; `call-recovery` joined on 24 Sep, `data-retention` on 3 Nov, `fx-refresh` on 18 Nov, `stuck-detector` on 7 Dec, `time-rules` and `handoffs` on 8 Dec); each is upserted by
 id on worker boot, strangers are removed, and **every tick runs under
 `lock:schedule:{name}`** — a tick that outlives its interval is skipped on the second worker,
 not run twice (ADR 0014 §1). The lock waits 2 s for Redis, and the third consecutive skip
@@ -1683,7 +1683,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
 - Exit check for the schema: `pnpm --filter @portal/db test:e2e` (`test/leads.e2e.test.ts`,
   and the Leads rows of `test/rls.e2e.test.ts`).
 - **The module is `modules/leads`, behind the `leads` flag** (off, rollout 0; `403
-  LEADS_DISABLED`). It imports `config`, `events`, `notifications` and `prompting` (the provider, for the transcript test); only `scheduled` imports it (for the stuck detector). Funnels so far
+  LEADS_DISABLED`). It imports `config`, `events`, `notifications` and `prompting` (the provider, for the transcript test); only `scheduled` imports it (for the stuck detector, time rules and hand-offs). Funnels so far
   (`FunnelsService`, tag `leads`): `GET /funnels/templates`, `GET|POST /funnels`,
   `GET|PATCH /funnels/:id`, `POST /funnels/:id/archive`, `POST /funnels/:id/stages`,
   `PUT /funnels/:id/stages/order`, `PATCH|DELETE /funnels/:id/stages/:stageId`. Any member
@@ -1717,7 +1717,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   pure): a funnel already over a limit stays editable. `400 PLAN_LIMIT` with the field.
   Fields are counted by distinct key across the funnel. A stored time rule or automatic
   hand-off is kept whatever the plan, a new or changed one is refused, and **the jobs that
-  run them must ask `leadLimitsFor()` per workspace as they run** (not built yet). The
+  run them ask `leadLimitsFor()` per workspace as they run**. The
   card's manual hand-off has no gate. New funnels count under `funnels:<ws>`, new leads
   under `leads:<ws>` (advisory locks); the first funnel is never refused. `GET /funnels`
   answers `limits` and `usage`. Dev: `pnpm --filter @portal/api leads:plan <workspace_id> <tier>`.
@@ -1732,7 +1732,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   playbook and the `lead_activities` `stuck` row), so a second run does nothing. Only the
   stage's own playbook runs, once: `task` (one `tasks` row, `origin: stuck`), `mark_lost`
   (Lost as `other`, the words in `stage_history.reason`, actor `system`), `handoff` (the
-  date only; the `handoffs` job, not built, makes the lead and asks the plan again;
+  date only; the `handoffs` job makes the lead and asks the plan again;
   `handoff_not_in_plan` on a plan without the rules), `retry_alternate` (a note, nothing
   queued). No playbook = flag only. One `leads_stuck` `in_app` row per workspace per hour,
   no email; `leads_stuck` is a `notificationKind` with a bell row. A workspace with the flag off is
@@ -1740,6 +1740,17 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   with `manual_hold` or with no conversation at the stage** (`lostWithheld()`, 8 Dec; flag only,
   `mark_lost_withheld` on the activity row; days alone closing a lead is owed the spec owner).
   Exit check: `test/d28-stuck-leads.e2e.test.ts` (17).
+- **Time rules and hand-offs run (ADR 0053 §15)**: `LeadRulesService`, schedules `time-rules`
+  (hourly) and `handoffs` (daily), each asking `leadLimitsFor()` per workspace. A time rule is
+  due at the card field's instant plus its hours (`timeRuleDue()` in
+  `shared/schemas/src/lead-rules.ts`; a date with no zone is the workspace's, words are never a
+  date), acts once per lead, stage and date (task `dedupe_key`, or the `time_rule` history row),
+  moves a lead to an **open** stage only, and ignores `manual_hold`. A hand-off (funnel rule, or
+  a stuck playbook's once its date passes) goes through one `handOff` with the card's checks under
+  `leads:<ws>`; `createHandedOffLead()` makes the lead for the job and the route alike; a lead
+  with any successor (`previous_lead_id`) is never handed off again. A stuck lead handed off
+  stays open at its stage with `dial_paused`. A stage's `call_behaviour: handoff` still runs
+  nothing (rules engine). Exit check: `test/d30-lead-rules.e2e.test.ts` (13).
 - **A stage decision is the model's suggestion judged by code** (CRM §5.6, ADR 0053 §13):
   `modelCallReading` (each part repaired or emptied alone) then the pure `judgeDecision()`
   in `shared/schemas/src/lead-decision.ts`. An unanswered call decides nothing; a
@@ -1777,14 +1788,14 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   with a history row each, at most `STAGE_MOVE_MAX` = 5,000 a request) and `PATCH …/stages/:stageId {type: won | lost}` (the swap; `409
   STAGE_HAS_HISTORY` when either stage ever held a lead). The generated
   `useDeleteFunnelStage` hook drops the query: call `deleteFunnelStage(api, params, query)`.
-  Time rules and hand-off rules carry a "Saved, not running yet" notice (`NotRunningYet`)
-  until their jobs exist; remove it with the jobs. "Create agent" only explains.
+  Only a stage's "hand off" call behaviour carries the "Saved, not running yet" notice
+  (`NotRunningYet`): it waits for the rules engine. "Create agent" only explains.
 - **Other CRMs are in P1 (ADR 0054, proposed 8 Dec, nothing built)**: an open layer first (the
   signed intake endpoint taking JSON, signed outgoing webhooks from an outbox), then a gateway per
   provider, HubSpot first. This overrides the CRM spec's "no integrations" constraint and owes the
   owner's sign-off. A connector is an intake channel: it creates leads, never a dial, and a lead
   without consent evidence is never dialed.
-- **Not built yet**: the `lead-postcall` job and the review routes, the `handoffs` and `time-rules` jobs, the same-objection stuck rule, the console's inputs for a pack's Leads limits,
+- **Not built yet**: the `lead-postcall` job and the review routes, the rules engine (a stage's call behaviour), the same-objection stuck rule, the console's inputs for a pack's Leads limits,
   `POST /leads/:id/call-now`, the C1 board and C2 lead card, and the three-locale copy for
   the leads routes' error codes (the funnels ones are in the catalogue). Every departure from the CRM spec is
   reviewed in ADR 0053 §9 and owes the owner's sign-off.

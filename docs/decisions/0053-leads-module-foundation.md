@@ -175,8 +175,14 @@ Seventeen tables, as CRM §12 names them: `funnel_templates` (global, staff-mana
    Canadian leads are dialed from a customer's own SIP number only, and the import says so
    before it starts. Not yet run: it is a real call and needs spend approval.
 7. **The dial queue and the caps are Postgres rows** (§3 above); Redis holds live lines only.
-8. **The companion specs** (portal v0.4, admin v0.2) are not in the repo. Appendix D is
-   treated as the whole delta until the owner supplies them.
+8. **The companion specs** (portal v0.4, admin v0.2) are on the developer's machine
+   (`docs/voice-agent-portal-spec.md`, `docs/super-admin-spec.md`) and not committed to the
+   shared repo; an earlier version of this line said they were missing (corrected 8 Dec).
+   Checked against Appendix D, admin SA5 holds three things Appendix D does not list, each
+   owed with the dialer: the outbound policy settings (default cadence and attempts, stuck
+   thresholds, the auto-apply default, the outbound share of concurrency), the per-dial
+   attempt fee, and the inbound reserve on outbound concurrency. The admin spec's header
+   cites CRM spec v0.1; the repo holds v0.2.
 
 ### 8. Funnels and stages (built 4 Dec)
 
@@ -264,7 +270,7 @@ CRM §5.10 and §11 "Leads stored", enforced by the API.
   `inbound_lead` carries a no-show time rule (Appendix A.1) and Starter has none: the rule
   stays on the stage, a new or changed one is refused, and the `time-rules` and `handoffs`
   jobs must ask `leadLimitsFor()` for each workspace as they run and skip a workspace whose
-  plan has none. Those jobs are not built yet; the rule is theirs to keep.
+  plan has none. Both jobs do (§15).
 - **"Hand-off rules" means the automatic ones**: a funnel's `handoff_rules`, a stage's
   `call_behaviour: handoff`, a stuck playbook's `action: handoff`. The card's manual
   "Hand off" is not a rule and has no gate.
@@ -447,8 +453,9 @@ The CRM spec is the source of truth for C6. Decisions taken with the owner befor
   a goal and an exit criterion first (422 on `type`), because it becomes an open stage.
 - **"Leads" in the nav opens the funnels list until the C1 board exists**; the board takes
   `/app/leads` when it is built, and the nav item must be repointed then.
-- Time rules and hand-off rules are editable in C6 and labelled as not running until the
-  `time-rules` and `handoffs` jobs exist.
+- Time rules and hand-off rules are editable in C6. They were labelled as not running until
+  the `time-rules` and `handoffs` jobs existed (§15, 8 Dec); only a stage's "hand off" call
+  behaviour still carries the label.
 
 **Built 7–8 Dec** (portal `/app/leads/funnels/`, `?id=&stage=` through `funnelPath()`):
 
@@ -475,6 +482,57 @@ The CRM spec is the source of truth for C6. Decisions taken with the owner befor
   and has a row in the bell, linking to the funnels list until the board exists.
 - **"Create agent" explains, it does not create**: the dialog says outbound agents are not
   available yet. When the outbound-agent step lands it becomes the real action.
+
+### 15. Time rules and hand-offs run (8 Dec)
+
+Two schedules, both in `LeadRulesService` on `adminDb`: `time-rules` hourly (`55 * * * *`)
+and `handoffs` daily (`45 4 * * *`), CRM §14.5. Each asks `leadLimitsFor()` per workspace as
+it runs and skips a workspace whose plan has no such rules or whose Leads is off.
+
+**Time rules (CRM §5.4, §5.5).**
+
+- A rule is due at the card field's instant plus `after_hours` (`timeRuleDue()`, pure,
+  `shared/schemas/src/lead-rules.ts`). A date alone is the start of that day in the
+  workspace's zone; a time with no offset is the workspace's wall clock; anything else
+  ("Friday at 3") is not a date and the rule does nothing. Never guessed.
+- "Unless the lead moved on" is read as: the lead is still open at the rule's stage.
+- **Once per lead, stage and date.** A task carries `time_rule:<lead>:<stage>:<due>` as its
+  `dedupe_key`; a move is found again by its `stage_history` row (`decision: time_rule`, the
+  due instant in `reason`). A new date on the card is a new turn.
+- A task is for the lead's owner, due now, `origin: time_rule`, titled by `ruleTaskTitle()`.
+- **A move goes to an open stage only.** CRM §5.5 gives Won to an explicit confirmation and
+  Lost to a refusal, a disqualifying fact or a person; a clock is none of them. A rule naming
+  Won, Lost or a stage the funnel no longer has does nothing, and the builder no longer
+  offers them. *Reading, owed the owner.*
+- **A time rule moves a lead placed by hand.** `manual_hold` pauses the AI's judgement
+  (§5.5); a time rule is the workspace's own rule, and until the post-call job exists every
+  lead is placed by hand. *Reading, owed the owner.*
+- No notification: tasks have no screen yet (C9).
+
+**Hand-offs (CRM §5.5, §5.7).** Two sources, one path (`handOff`), which makes the checks
+of the card's "Hand off" under the same `leads:<ws>` lock: target funnel active and another
+funnel, not on `dnc_entries`, no live lead for the person there, room under `max_leads`.
+The new lead is made by `createHandedOffLead()`, which the card's route now uses too.
+
+- **Funnel rules**: a Won or Lost lead at `from_stage_id`, its `lost_reason` among the
+  rule's (none named = any), `after_days` since it entered the stage (`dueHandoffRule()`,
+  the first rule that fits). It starts at the rule's stage when that is still an open stage
+  of the target, else the target's entry stage.
+- **A lead that already has a successor is finished with** (any lead whose
+  `previous_lead_id` is this one): handed off before, or the person came back in the same
+  funnel. That is also what makes a second run a no-op.
+- **A stuck playbook's hand-off**: leads the detector left at `handoff_scheduled` whose date
+  has passed, to the funnel the stage's playbook names today.
+- **The stuck lead is not closed.** §5.7 says "move to", and Lost means a person decided
+  (§7). The source keeps its stage and status, gets `stuck_action_taken: handed_off`,
+  `dial_paused` and its queued calls cancelled, so the person is called from one funnel
+  only. *Reading, owed the owner: whether the source should close, and as what.*
+- A refusal (`dnc`, `lead_exists`, `no_room`, `target_gone`, `changed`, `already`) writes
+  nothing and is counted in the tick; the lead is looked at again the next day.
+- **Not run**: a stage's `call_behaviour: handoff`. It has no target of its own and belongs
+  to the rules engine (CRM §14.2). The builder says so where it is chosen.
+
+Exit check: `test/d30-lead-rules.e2e.test.ts` (13), `shared/schemas/src/lead-rules.test.ts` (12).
 
 ## Alternatives considered
 

@@ -64,6 +64,8 @@ export class ScheduledModule implements OnModuleInit {
       [SCHEDULED_JOBS.dataRetention]: () => this.jobs.dataRetention(),
       [SCHEDULED_JOBS.fxRefresh]: () => this.jobs.fxRefresh(),
       [SCHEDULED_JOBS.stuckDetector]: () => this.jobs.stuckDetector(),
+      [SCHEDULED_JOBS.timeRules]: () => this.jobs.timeRules(),
+      [SCHEDULED_JOBS.handoffs]: () => this.jobs.handoffs(),
     };
     for (const spec of SCHEDULES) {
       const handler = live[spec.name];
