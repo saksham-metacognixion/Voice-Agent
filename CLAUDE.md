@@ -286,8 +286,8 @@ needs it too, which is what saves both modules from a `forwardRef`.
 Jobs: `modules/jobs` owns the BullMQ plumbing — five queues (`webhooks`, `calls`, `prompting`,
 `provisioning`, `scheduled`), a handler registry every feature module registers into at module init, the worker
 runtime, the §13.11 schedulers (plus `job-sweeper`, which writes off `jobs` rows whose queue
-job is gone) — plus the `jobs` table behind `202 {job_id}` and `GET /jobs/:id` (§16). Fifteen
-of the sixteen schedules are live (`kb-sync` is the skeleton; `call-recovery` joined on 24 Sep, `data-retention` on 3 Nov, `fx-refresh` on 18 Nov); each is upserted by
+job is gone) — plus the `jobs` table behind `202 {job_id}` and `GET /jobs/:id` (§16). Seventeen
+of the eighteen schedules are live (`kb-sync` is the skeleton; `call-recovery` joined on 24 Sep, `data-retention` on 3 Nov, `fx-refresh` on 18 Nov, `stuck-detector` on 7 Dec); each is upserted by
 id on worker boot, strangers are removed, and **every tick runs under
 `lock:schedule:{name}`** — a tick that outlives its interval is skipped on the second worker,
 not run twice (ADR 0014 §1). The lock waits 2 s for Redis, and the third consecutive skip
@@ -1683,7 +1683,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
 - Exit check for the schema: `pnpm --filter @portal/db test:e2e` (`test/leads.e2e.test.ts`,
   and the Leads rows of `test/rls.e2e.test.ts`).
 - **The module is `modules/leads`, behind the `leads` flag** (off, rollout 0; `403
-  LEADS_DISABLED`). It imports `config` only and nothing imports it. Funnels so far
+  LEADS_DISABLED`). It imports `config`, `events`, `notifications` and `prompting` (the provider, for the transcript test); only `scheduled` imports it (for the stuck detector). Funnels so far
   (`FunnelsService`, tag `leads`): `GET /funnels/templates`, `GET|POST /funnels`,
   `GET|PATCH /funnels/:id`, `POST /funnels/:id/archive`, `POST /funnels/:id/stages`,
   `PUT /funnels/:id/stages/order`, `PATCH|DELETE /funnels/:id/stages/:stageId`. Any member
@@ -1709,13 +1709,88 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   changed: that is the "republish the agent" signal.
 - A funnel is archived only when it is not the default and holds no open or parked lead
   (`409 FUNNEL_HAS_LEADS`); an archived funnel refuses every change.
-- **Not built yet**: plan limits on funnels, stages and stored leads (CRM §5.10, §11), the
-  playbook preview and test-decision routes, C6's "move leads to…" before a stage delete,
-  `POST /leads/:id/call-now`, the portal screens and the three-locale copy for the new error
-  codes. Every departure from the CRM spec is
+- **Plan limits (CRM §5.10, §11, ADR 0053 §11)** ride on the pack: `pricingPack.leads` /
+  `trial.leads` (`leadLimits`), and a pack without the block takes `DEFAULT_LEAD_LIMITS` for
+  the workspace's own tier. Read through `PlatformConfigService.leadLimitsFor()`, which
+  reads the tenant row every time and is never cached per workspace: a downgrade binds the
+  next request. **Only growth is refused** (`funnelLimitProblems(limits, before, after)`,
+  pure): a funnel already over a limit stays editable. `400 PLAN_LIMIT` with the field.
+  Fields are counted by distinct key across the funnel. A stored time rule or automatic
+  hand-off is kept whatever the plan, a new or changed one is refused, and **the jobs that
+  run them must ask `leadLimitsFor()` per workspace as they run** (not built yet). The
+  card's manual hand-off has no gate. New funnels count under `funnels:<ws>`, new leads
+  under `leads:<ws>` (advisory locks); the first funnel is never refused. `GET /funnels`
+  answers `limits` and `usage`. Dev: `pnpm --filter @portal/api leads:plan <workspace_id> <tier>`.
+  **Before the dialer ships**: `DEFAULT_OUTBOUND_DAILY_CAPS` holds ADR 0031's callback
+  figures, not CRM §11's lead-dial caps.
+- **Stuck detection (CRM §5.7, ADR 0053 §12)** is the hourly `stuck-detector` schedule →
+  `StuckLeadsService.detect()` on `adminDb`. The verdict is the pure `stuckVerdict()` in
+  `@portal/schemas`: a required field unknown after two conversations at the stage, then the
+  stage's touches, then its days (the funnel's defaults where the stage sets none).
+  **`stuck_blocker` is `missing_field:<key>` or null, never a guess.** The flag is the claim
+  (conditional update on `stuck = false` at the same stage, one transaction with the
+  playbook and the `lead_activities` `stuck` row), so a second run does nothing. Only the
+  stage's own playbook runs, once: `task` (one `tasks` row, `origin: stuck`), `mark_lost`
+  (Lost as `other`, the words in `stage_history.reason`, actor `system`), `handoff` (the
+  date only; the `handoffs` job, not built, makes the lead and asks the plan again;
+  `handoff_not_in_plan` on a plan without the rules), `retry_alternate` (a note, nothing
+  queued). No playbook = flag only. One `leads_stuck` `in_app` row per workspace per hour,
+  no email; `leads_stuck` is a `notificationKind` with a bell row. A workspace with the flag off is
+  skipped, and one that throws is logged and skipped. **`mark_lost` closes nothing for a lead
+  with `manual_hold` or with no conversation at the stage** (`lostWithheld()`, 8 Dec; flag only,
+  `mark_lost_withheld` on the activity row; days alone closing a lead is owed the spec owner).
+  Exit check: `test/d28-stuck-leads.e2e.test.ts` (17).
+- **A stage decision is the model's suggestion judged by code** (CRM §5.6, ADR 0053 §13):
+  `modelCallReading` (each part repaired or emptied alone) then the pure `judgeDecision()`
+  in `shared/schemas/src/lead-decision.ts`. An unanswered call decides nothing; a
+  do-not-call request is Lost `dnc` over everything; **a quote not in the transcript is not
+  evidence** (`quotedInTranscript`: the caller's turns only where the transcript has speaker
+  labels, whole words, never right after a negation) and none left means review; an advance
+  needs each left stage's required fields, **a field update counting only when its own quote
+  is the caller's**, and **stops at the first stage missing one**; Lost needs a §5.5
+  reason; **a move back and a move to Won always go to review**; the rest applies only at
+  `auto_apply_threshold`. Skipped stages come from stage order, never from the model. No
+  job moves a lead with it yet: the §16 bar (85 % on 20 labelled transcripts) is owed first.
+- **`POST /funnels/:id/test-decision {transcript, stage_id}`** (C6 "Test with a transcript",
+  `TestDecisionService`, owner/admin/editor, verified email) reads a pasted transcript
+  through `PromptProvider.readCall()` and answers the judged decision. Stateless like
+  `brief/from-answers`: no lead read or written, nothing stored, transcript never logged,
+  `pause_generation` and a paused workspace refused, 20/h per workspace counted only when
+  the model answered, a `503` in our words for any provider failure. No `call_id` (P2).
+  About 1 cent a call on `claude-sonnet-5` (`pnpm --filter @portal/api verify:test-decision`,
+  dev only, spends about 6 cents). Exit check: `shared/schemas/src/lead-decision.test.ts`
+  (23), `test/d29-test-decision.e2e.test.ts` (10).
+- **A funnel's answer carries the C6 list row** (ADR 0053 §14): `list_count` (archived lists
+  left out), `agent` (`funnelAgent`: the published version, else the newest draft with
+  `published: false`; null for none or a deleted one) and `conversion` (`conversionOf`: leads
+  created in the last `FUNNEL_CONVERSION_DAYS` that ever reached Won, null when none entered).
+  Read once per request in `FunnelsService.facts()`. **The agent is read through
+  `funnels.agent_id` and nothing writes it or `agents.funnel_id`**: which of the two decides
+  is owed the spec owner, so do not build a picker or a write on either. When the C1 board is
+  built, the Leads nav item moves from the funnels list to `/app/leads`.
+- **The C6 screens are `/app/leads/funnels/`** (list, and the builder at `?id=&stage=` via
+  `funnelPath()`; ADR 0053 §14). The nav item is shown only with the `leads` flag
+  (`visibleNav`). The builder edits drafts and Save sends only what changed (`stagePatch` /
+  `settingsPatch` in `src/dashboard/funnels-view.ts`, pure, tested). Three routes exist for
+  it: `GET /funnels/:id/playbook` (`stagePlaybook()`, pure, no model call),
+  `DELETE /funnels/:id/stages/:stageId?move_to=` (held leads moved to another **open** stage
+  with a history row each, at most `STAGE_MOVE_MAX` = 5,000 a request) and `PATCH …/stages/:stageId {type: won | lost}` (the swap; `409
+  STAGE_HAS_HISTORY` when either stage ever held a lead). The generated
+  `useDeleteFunnelStage` hook drops the query: call `deleteFunnelStage(api, params, query)`.
+  Time rules and hand-off rules carry a "Saved, not running yet" notice (`NotRunningYet`)
+  until their jobs exist; remove it with the jobs. "Create agent" only explains.
+- **Other CRMs are in P1 (ADR 0054, proposed 8 Dec, nothing built)**: an open layer first (the
+  signed intake endpoint taking JSON, signed outgoing webhooks from an outbox), then a gateway per
+  provider, HubSpot first. This overrides the CRM spec's "no integrations" constraint and owes the
+  owner's sign-off. A connector is an intake channel: it creates leads, never a dial, and a lead
+  without consent evidence is never dialed.
+- **Not built yet**: the `lead-postcall` job and the review routes, the `handoffs` and `time-rules` jobs, the same-objection stuck rule, the console's inputs for a pack's Leads limits,
+  `POST /leads/:id/call-now`, the C1 board and C2 lead card, and the three-locale copy for
+  the leads routes' error codes (the funnels ones are in the catalogue). Every departure from the CRM spec is
   reviewed in ADR 0053 §9 and owes the owner's sign-off.
 - Exit check for funnels: `pnpm --filter @portal/api test:e2e test/d26-funnels.e2e.test.ts`
-  (16) and `shared/schemas/src/leads.test.ts` (9). Needs `pnpm db:seed` for the templates.
+  (30) and `shared/schemas/src/leads.test.ts` (29); the screens' pure logic is
+  `frontend/web/src/dashboard/funnels-view.test.ts` (13). Needs `pnpm db:seed` for the templates.
   By hand: `docs/tools/postman/d26-leads-funnels.postman_collection.json` (33 requests, local
   only) after `pnpm --filter @portal/api leads:flag <workspace_id> on` (dev only; writes the
   workspace's flag override and drops its cached flags).
@@ -1752,7 +1827,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
 - **No call-now yet**: nothing reads `call_queue`, and a row written today would ring the
   person whenever the dialer ships. Pausing, closing, deleting or a DNC still cancels a lead's
   `queued` rows so the dialer starts clean.
-- Exit check for leads: `pnpm --filter @portal/api test:e2e test/d27-leads.e2e.test.ts` (22)
+- Exit check for leads: `pnpm --filter @portal/api test:e2e test/d27-leads.e2e.test.ts` (24)
   and `shared/schemas/src/lead-records.test.ts` (15).
 
 **Booking (ADR 0052; the tool call is ADR 0050)**
@@ -2125,6 +2200,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
 | `ratelimit:data-export:{ws}` | D6 "Export all data" zips this hour, 5 max (ADR 0032)                                                                    |
 | `lock:booking:{ws}`          | the one booking being made on the workspace's calendar: `SET NX`, the holder's token, 60 s; not acquired in 4 s (or Redis down) = refused `busy` (ADR 0052) |
 | `calendar:connect:{state}`   | who started a Google Calendar connection and the hash of their browser's cookie key, read once by the callback, 10 min (ADR 0051) |
+| `ratelimit:test-decision:{ws}` | "Test with a transcript" runs sent to the generation model this hour, 20 max (ADR 0053 §13)                           |
 | `ratelimit:brief-answers:{ws}` | W2 guided answers sent to the generation model this hour, 30 max (ADR 0047)                                          |
 | `ratelimit:verify-email:{user}` / `…:{hour}` | A2 "Resend": the 60 s cooldown (value = when it started) / sends in one clock hour, 5 max (ADR 0036) |
 | `ratelimit:widget:{key}` / `ratelimit:widget-ip:{key}:{ip}` | website widget calls per widget per hour / per visitor address per 10 min (D17)          |
@@ -2371,6 +2447,7 @@ blocklists, fraud_reviews, data_requests, staff_audit_log`.
 (v2 web-call creation loses support 30 Sep 2026 and the legacy list endpoints were removed 15 Jun 2026 — every list is a `{items, has_more, pagination_key}` page, walked by `pageThrough()` (ADR 0003, 3 Nov addendum); retell-sdk 6 already posts to the replacements, pinned by
 `retell.endpoints.test.ts`. The browser uses `RetellClient` with a `fetch` that answers
 create-web-call from our API — never a public key; `RetellWebClient` is gone in SDK 4.)
+**An LLM's model is sent as `model_config: {type: 'cascading', primary: {model}}`** (8 Dec, retell-sdk 6.2.27): the top-level `model`, `model_temperature`, `model_high_priority` and their siblings lose support on 31 Jan 2027, and `RetellGateway.llmBody` is the one place that sets it (pinned in `retell.gateway.test.ts`). The `multi` language scalar is gone from the platform's API too; we never sent it (ADR 0003 §6).
 Events in: `call_started`, `call_ended`, `call_analyzed`, `transfer_*`, plus the per-number inbound webhook.
 
 **Stripe**: Checkout Session, Customer Portal, `checkout.session.completed`,

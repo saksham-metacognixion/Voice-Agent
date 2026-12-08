@@ -195,8 +195,7 @@ Seventeen tables, as CRM §12 names them: `funnel_templates` (global, staff-mana
   no separate "Reached"; appointment: "Showed" is the renamed Won stage, since an open stage
   needs a goal and "Showed" has none).
 - **The module is behind the `leads` flag** (`403 LEADS_DISABLED`).
-- Plan limits on funnels, stages and fields (CRM §5.10) are not enforced yet; they arrive
-  with the plan-limits work, in the pricing config.
+- Plan limits on funnels, stages and fields (CRM §5.10): §11 below (7 Dec).
 
 ### 9. The departures from the spec, reviewed (7 Dec)
 
@@ -232,10 +231,250 @@ flag. Decided while building it, each owed the spec owner's sign-off like §9:
 | `dnc_entries.source` `lead_request/manual/admin` (§12) | `call / manual / lead` | §3 kept our list; `lead` is a number marked from a lead's card. |
 | a manual move of a parked lead (unspecified) | it stays parked between open stages; Won and Lost close it; a move out of Won or Lost reopens | Parked means the number did not answer or does not work (§7 #2). Moving the card is not evidence it now does. |
 | bulk actions (C1), no semantics for a partial failure | each lead in its own transaction, judged as its single route judges it; refusals come back in `skipped` | One lead that needs a reason, or already has a lead in the target funnel, must not undo or block the other 499. |
-| plan "Leads stored" (§11) | **not enforced yet** | With the funnel limits (§8), in the pricing config. |
+| plan "Leads stored" (§11) | enforced on create and hand-off since 7 Dec (§11 below) | With the funnel limits, on the pack. |
 
 A viewer reads every lead with the phone masked, and a viewer's search never matches phone
 digits: a masked column that can be searched would just be a slower way to read the number.
+
+### 11. Plan limits (built 7 Dec)
+
+CRM §5.10 and §11 "Leads stored", enforced by the API.
+
+- **The limits ride on the pack**, as the spec's "SA5 Packs" says: `pricingPack.leads` and
+  `trial.leads`, a `leadLimits` block (`max_funnels`, `max_stages_per_funnel`,
+  `max_capture_fields_per_funnel`, `max_leads`, `handoff_rules`, `time_rules`). The two
+  gates are booleans in that block and not `feature_gates` entries: a gate missing from a
+  list reads as "off", and every pricing version published before today would have switched
+  hand-offs and time rules off for Growth and above.
+- **A pack without the block takes `DEFAULT_LEAD_LIMITS` for the workspace's own tier**:
+  the spec's two tables as written. A published pricing version is never rewritten, so this
+  is what applies until staff publish a version that carries the block. Trial (= Starter's
+  row) and Volume (= Pro's row) are not in the spec: a proposal, the owner's to confirm.
+- **Read for the tier the workspace is on now**: `PlatformConfigService.leadLimitsFor()`
+  reads the tenant row on every call and caches nothing per workspace. A downgrade binds
+  the next request, and the next tick of a job that asks.
+- **Only growth is refused** (`funnelLimitProblems(limits, before, after)`, pure, in
+  `@portal/schemas`): a funnel over a limit, after a downgrade or because its template came
+  that way, can be edited, shrunk and saved. `400 PLAN_LIMIT` with the field, the status
+  every other plan limit of the API answers.
+- **Fields are counted by distinct key across the funnel.** `inbound_lead` has eleven
+  entries and ten keys (`location` sits on two stages and is one field of the card); counted
+  by entry the funnel every workspace is given would be over Starter's ten.
+- **A time rule or an automatic hand-off is gated when it would run, not when it is stored.**
+  `inbound_lead` carries a no-show time rule (Appendix A.1) and Starter has none: the rule
+  stays on the stage, a new or changed one is refused, and the `time-rules` and `handoffs`
+  jobs must ask `leadLimitsFor()` for each workspace as they run and skip a workspace whose
+  plan has none. Those jobs are not built yet; the rule is theirs to keep.
+- **"Hand-off rules" means the automatic ones**: a funnel's `handoff_rules`, a stage's
+  `call_behaviour: handoff`, a stuck playbook's `action: handoff`. The card's manual
+  "Hand off" is not a rule and has no gate.
+- **Counts are taken under a lock**: `funnels:<ws>` for a new funnel (active funnels only;
+  archived ones are history), `leads:<ws>` for a new lead (every stored lead, closed ones
+  too; deleted and merged ones are gone). The workspace's first funnel is never refused.
+- `GET /funnels` answers `limits` and `usage` for the builder.
+- **Not in this step**: the console's pack editor has no inputs for the block (a pricing
+  draft keeps it when it is there), per-workspace overrides for a custom deal, the import's
+  row cap (§6.1) and the intake-channel gates (§11), which arrive with the things they limit.
+- **Owed before the dialer ships**: `DEFAULT_OUTBOUND_DAILY_CAPS` is ADR 0031's callback
+  figures (Starter 20, Growth 50, Scale 150, Pro 400). CRM §11 and §5 #7 above say
+  100 / 500 / 2,000 / 10,000 for lead dials. The dialer must not go out on the callback
+  figures by accident: one cap or two is a decision to take then.
+- Dev: `pnpm --filter @portal/api leads:plan <workspace_id> <tier>` puts a workspace on a
+  tier (a new one is on trial, one funnel).
+- Exit check: `shared/schemas/src/leads.test.ts`, `config.resolve.test.ts`, and the
+  "plan limits" / "leads stored" cases of `test/d26-funnels.e2e.test.ts` and
+  `test/d27-leads.e2e.test.ts`.
+
+### 12. Stuck detection (built 7 Dec)
+
+CRM §5.7 and §14.5 `stuck-detector`, hourly (`50 * * * *`, under `lock:schedule:stuck-detector`).
+
+- **The verdict is one pure function**, `stuckVerdict()` in `@portal/schemas`, in the spec's
+  order of usefulness: a required field still unknown after two conversations at the stage
+  (`missing_field`), then the stage's `stuck_touches` (the funnel's where the stage sets
+  none), then its `stuck_days`. The spec's fourth rule, the same objection in two calls,
+  needs the calls read and belongs to the step that reads them.
+- **A blocker is never invented.** `leads.stuck_blocker` is `missing_field:<key>` or null.
+  A lead that sat for days with no conversation is stuck on nothing that can be named, and
+  the stage × blocker report (§5.9) must not be fed a guess. The New stage is in the days
+  rule like every other open stage.
+- **The flag is the claim**: a conditional update on `stuck = false` at the same stage, in
+  one transaction with the playbook's writes and the `lead_activities` row (`type: stuck`).
+  A tick run twice, or two workers past the schedule lock, flag a lead once and run its
+  playbook once. One lead that cannot be written is logged and tried again next hour.
+- **The playbook runs once, as the flag is raised**, and only the stage's own
+  (`stages.stuck_playbook_json`). A stage without one is flagged and nothing more: the
+  spec's `default_rules` has no playbook, so none is assumed.
+  - `task`: one `tasks` row for the lead's owner (`origin: stuck`, deduped on lead, stage
+    and the moment the lead entered it), titled by `stuckTaskTitle()` from `{{lead_name}}`,
+    `{{stage}}` and `{{blocker}}`; an empty blocker takes the joining word before it along.
+  - `mark_lost`: the funnel's Lost stage with `lost_reason: other` for every verdict, the
+    words ("Stuck: 8 days at this stage") in `stage_history.reason`, actor `system`, queued
+    `call_queue` rows cancelled, the flag cleared. §5.5 has no reason for "went quiet", and
+    `not_interested` would put words in the person's mouth.
+  - `handoff`: only `next_action_type = handoff` and the date (`after_days`) are kept. The
+    daily `handoffs` job makes the new lead and asks the plan again when it does. A plan
+    without hand-off rules (asked now, `leadLimitsFor()`) is `handoff_not_in_plan`: flagged,
+    nothing scheduled.
+  - `retry_alternate`: the approach is kept on the activity row. Nothing is queued: there is
+    no dialer, and a `call_queue` row written today would ring the person the day it ships.
+- **One bell row per workspace per hour** (`leads_stuck:<ws>:<hour>`, `in_app`, `{count}`),
+  through `NotificationsFeedService.record()`. No email. The kind is not in
+  `notificationKind` yet, so the bell does not list it until the Leads screens give it words.
+- A workspace with the `leads` flag off is skipped and keeps its rows. Parked, closed,
+  deleted and merged leads, and leads of an archived funnel, are never examined.
+- A manual move already clears the flag (§10); the lead can be flagged again at the new stage.
+- The `leads` module now imports `notifications`, and `scheduled` imports `leads`.
+- **Not in this step**: `stuck_since` shown anywhere, the C3 stuck filter's screen, the
+  `handoffs` job, the same-objection rule, an email.
+- **`mark_lost` closes nothing in two cases** (8 Dec, review; `lostWithheld()`): a lead with
+  `manual_hold` set (CRM §5.5: a manual move pauses automatic movement until the next touch)
+  and a lead with no conversation at the stage (`touches_in_stage = 0`). The second is a
+  departure from §5.7 as written, which counts days alone: with no dialer every lead at such
+  a stage would be closed after `stuck_days` without anyone having spoken to it, and "lost"
+  means a person decided (§7). Both are flagged with action `none` and
+  `mark_lost_withheld` on the activity row. **Owed the spec owner**: whether days alone may
+  close a lead once the dialer exists.
+- **A workspace that fails is logged and skipped** (8 Dec): the flag read, the scan and the
+  bell row are caught per workspace, and leads flagged before a failure still get their bell row.
+- Exit check: `pnpm --filter @portal/api test:e2e test/d28-stuck-leads.e2e.test.ts` (17) and
+  the `stuckVerdict` / `stuckBlocker` / `stuckTaskTitle` cases of `shared/schemas/src/leads.test.ts`.
+
+### 13. The stage decision's guard rails, and "Test with a transcript" (built 7 Dec)
+
+CRM §5.5, §5.6, Appendix C and C6's "Test with a transcript". No lead is moved by a call
+yet: this is the judgement the post-call processor will use, and the one route that shows it.
+
+- **The model suggests, `judgeDecision()` decides** (`shared/schemas/src/lead-decision.ts`,
+  pure). The model's answer first passes `modelCallReading`, which repairs or empties each
+  part alone. Then, in order:
+  - a call nobody answered decides nothing and writes no field (§9.3);
+  - a do-not-call request is Lost with reason `dnc`, whatever else was decided;
+  - **a quote that is not in the transcript is not evidence** (`quotedInTranscript`: words
+    compared, case and punctuation ignored, at least two words). With none left the
+    decision waits for a person. The spec asks for "verbatim snippets"; this is what holds
+    the model to it;
+  - an advance needs every required-to-exit field of each stage the lead leaves, from the
+    card or this call. Missing at the lead's own stage: it stays. Missing at a later one:
+    **the move stops at that stage** rather than being cancelled (the spec says only when a
+    skip is allowed);
+  - a stage key that is not a live stage of the funnel, or lies the wrong way, is no move;
+  - Lost needs a reason of §5.5's list, else it waits for a person;
+  - **a move back and a move to Won always wait for a person** (§17 #6 for the first; the
+    second decided 7 Dec: code cannot check that a purchase was "explicitly confirmed");
+  - anything left is applied only at or above `funnels.auto_apply_threshold`.
+  A field update is kept only for a capture field of the funnel, in that field's type, and
+  is "unconfirmed" below the threshold or without its quote.
+- **The model is asked only for what the decision needs**: outcome, summary, sentiment,
+  field updates, objections, the do-not-call flag and the stage decision. Appendix C's
+  commitments, callback and next action are the processor's and are added with it. Skipped
+  stages are worked out by code from the stages' order, never taken from the model.
+  `unreachable` and `dnc` are not reasons the model may give: attempts and the flag set them.
+- `PromptProvider.readCall()`: the generation model (ADR 0009's scope as amended in §2),
+  one structured call, 20 s, every schema property required and empty meaning "nothing".
+  The scripted provider reads a transcript by three fixed rules.
+- **`POST /funnels/:id/test-decision {transcript, stage_id}`** (`TestDecisionService`):
+  owner, admin or editor with a verified email; behind the `leads` flag; refused under
+  `pause_generation` and for a paused workspace; a transcript of 20 to 30,000 characters;
+  20 an hour per workspace (`ratelimit:test-decision:{ws}`), counted only when the model
+  answered; every provider failure a `503` in our words. It reads the funnel, closes the
+  connection, asks the model, and writes nothing. The transcript is never logged or stored.
+  The card is taken as empty, so only what the transcript gives counts.
+- **Past calls are not offered** (`call_id` in CRM §13): §16 puts "on past calls" in P2.
+- The `leads` module now imports `prompting` for the provider.
+- **Measured on the real model, 7 Dec** (`pnpm --filter @portal/api verify:test-decision`,
+  six fictional calls against `inbound_lead`, `claude-sonnet-5`): all six judged as a person
+  would, about 3,300 tokens in and 200 to 600 out, 2.8 to 6.1 s, about 1 cent a call
+  ($0.058 for the run). Six calls are a smoke test of the schema and the wording, not the
+  §16 bar: 85 % agreement with a person on 20 labelled transcripts is still owed before
+  anything moves a lead by itself.
+- **Not in this step**: the `lead-postcall` job, the review queue's routes, "Undo", the
+  same-objection stuck rule, `GET /funnels/:id/playbook`, the screen.
+- **What counts as evidence, tightened 8 Dec** (review, before `lead-postcall` uses it):
+  a quote is looked for in the caller's turns only when the transcript has an agent label
+  (`callerWords`; unlabelled text is read whole), on whole words, never across two turns, and
+  not where the word before it is a negation ("want to go ahead" in "I don't want to go
+  ahead"). A field update opens a stage's exit only when its own quote passes that check; a
+  low confidence still counts as present (§5.6). An `attempt_outcome` that is not one of
+  ours is read as `failed`, which decides nothing, where it used to be read as `reached`.
+- Exit check: `shared/schemas/src/lead-decision.test.ts` (23) and
+  `pnpm --filter @portal/api test:e2e test/d29-test-decision.e2e.test.ts` (10).
+
+### 14. The funnels screens (C6): what was settled before building (7 Dec)
+
+8 Dec, review: deleting a stage with `move_to` moves at most 5,000 leads in one request
+(`STAGE_MOVE_MAX`, in chunks, its own 30 s transaction timeout; more is `409
+STAGE_HAS_LEADS` asking for some to be moved from the list first) and sends each moved lead's
+`stage_changed` frame after the commit. A funnel's counts, lists and conversion are read for
+the funnels asked about, not the workspace.
+
+The CRM spec is the source of truth for C6. Decisions taken with the owner before any screen:
+
+- **The funnels list says what the spec's row says** ("6 stages · 2 lists · agent Sophie v4 ·
+  11% conv"). `funnelResponse` gained `list_count`, `agent` and `conversion`, on every route
+  that answers a funnel. Nothing was removed.
+  - `list_count`: the funnel's `lead_lists` rows, archived ones left out. The spec does not
+    say whether an archived list counts; a funnel's own archive is "history, not active"
+    (§5.1), and the same reading is used here. **An assumption.**
+  - `agent`: `{id, name, version_no, published, playbook_version}` or null. The version is
+    the published one, because that is the one the dialer rings leads with (§14.3
+    `latest_published`); before a first publish it is the newest draft with
+    `published: false`. A deleted agent reads as none.
+  - `conversion`: CRM §5.9 "leads reaching Won ÷ leads entered" over the leads created in
+    the last 30 days (`FUNNEL_CONVERSION_DAYS`; C1's header names the same figure "Conv.
+    30d"), cohort by entry date as §5.9 does for stage conversion. "Reached Won" is a
+    `stage_history` row into a Won stage or `status = won`, so a deal reopened later still
+    counts. Deleted and merged leads are not counted. No lead entered = `null`, never 0 %.
+    One SQL aggregate per request, not one per funnel.
+- **Which column links an agent to its funnel is not decided.** CRM §12 names both
+  `funnels.agent_id` and `agents.funnel_id` and does not say which is the source of truth,
+  whether the agent can be changed or removed, or what a deleted agent leaves behind. The
+  list *reads* `funnels.agent_id`, which `funnelResponse.agent_id` already answered; nothing
+  writes either column. **Owed the spec owner before the outbound-agent work.**
+- **No agent picker.** §8: one outbound agent per funnel, made in the wizard from
+  `lead_followup` / `appointment_outbound`; §5.8: an inbound receptionist is never attached
+  to a funnel. Those templates, the wizard link and `POST /agents/:id/generate {mode:
+  stage_playbook}` are the outbound-agent step, not this one. Until then the list says "No
+  agent yet" and "Create agent" explains that the setup is not available.
+- **"Set type (one won, one lost)" is a swap** (C6, read with §5.1), not the contradiction
+  §9 above called it: an open stage becomes the Won (or Lost) stage and the old one becomes
+  open. Allowed only while the old terminal stage has never held a lead or a history row;
+  otherwise `409 STAGE_HAS_HISTORY` "This stage has lead history and cannot be changed. You
+  can rename it instead." No lead is moved and no history rewritten. Built 7 Dec as
+  `PATCH /funnels/:id/stages/:stageId {type: won | lost}` (`swapTerminal`). **Stricter than
+  the decision in one way:** the *chosen* stage must have no lead or history either, or
+  leads that once sat in an ordinary stage would read as won. The old terminal stage needs
+  a goal and an exit criterion first (422 on `type`), because it becomes an open stage.
+- **"Leads" in the nav opens the funnels list until the C1 board exists**; the board takes
+  `/app/leads` when it is built, and the nav item must be repointed then.
+- Time rules and hand-off rules are editable in C6 and labelled as not running until the
+  `time-rules` and `handoffs` jobs exist.
+
+**Built 7–8 Dec** (portal `/app/leads/funnels/`, `?id=&stage=` through `funnelPath()`):
+
+- **"Move leads to…" before a stage delete** is `DELETE /funnels/:id/stages/:stageId?move_to=`.
+  The target must be another *open* stage of the funnel (422 on `move_to`): moving held
+  leads into Won or Lost would close them without a decision or a lost reason. **An
+  assumption**; C6 says only "move leads to…". Each lead gets a `stage_history` row
+  (`manual`, reason "The stage "X" was removed.") and a timeline row; status and
+  `manual_hold` are left alone. Without `move_to`, a stage holding leads is still
+  `409 STAGE_HAS_LEADS`.
+- **"Preview agent playbook"** is `GET /funnels/:id/playbook` → `stagePlaybook()`
+  (`modules/prompting/stage-playbook.ts`, pure): the open stages in order with goal, exit
+  criterion, details to capture and must-not. It prints the exit criterion as written; the
+  rewording into agent instructions is the generation step's job (§5.8), which is the
+  outbound-agent work. No model call, nothing stored.
+- **The screens**: the list (`FunnelsList`, the C6 row, archive, make default, new from a
+  template) and the builder (`FunnelBuilder`: the stage strip with drag by `@dnd-kit` and
+  step buttons, every §5.4 stage field, the funnel settings, playbook preview, "Test with a
+  transcript", "Create agent" or "Publish agent" with the changed-stages warning). Edits are
+  drafts until Save, which sends only what changed (`stagePatch`, `settingsPatch` in
+  `src/dashboard/funnels-view.ts`). Checked in a browser at desktop width, at 390 px and in
+  Arabic; "Test with a transcript" was opened but not run there (it costs a model call).
+- **The stuck-leads notification** is a real kind now (`leads_stuck` in `notificationKind`)
+  and has a row in the bell, linking to the funnels list until the board exists.
+- **"Create agent" explains, it does not create**: the dialog says outbound agents are not
+  available yet. When the outbound-agent step lands it becomes the real action.
 
 ## Alternatives considered
 

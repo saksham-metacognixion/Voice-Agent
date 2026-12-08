@@ -5,14 +5,17 @@ import {
   type BriefPatch,
   type GeneratedPatch,
   type GeneratedPrompt,
+  type ModelCallReading,
   generatedPatch,
   generatedPrompt,
   modelBriefPatch,
+  modelCallReading,
 } from '@portal/schemas';
 import type { z } from 'zod';
-import { BRIEF_FROM_ANSWERS_JSON_SCHEMA, GENERATED_PATCH_JSON_SCHEMA, GENERATED_PROMPT_JSON_SCHEMA } from './output-schema';
+import { BRIEF_FROM_ANSWERS_JSON_SCHEMA, CALL_READING_JSON_SCHEMA, GENERATED_PATCH_JSON_SCHEMA, GENERATED_PROMPT_JSON_SCHEMA } from './output-schema';
 import {
   type BriefAnswersRequest,
+  type CallReadingRequest,
   type ImageTranscriptionRequest,
   type PromptProvider,
   ProviderError,
@@ -129,6 +132,11 @@ export class AnthropicPromptProvider implements PromptProvider {
    */
   briefFromAnswers(request: BriefAnswersRequest): Promise<ProviderResult<BriefPatch>> {
     return this.call<BriefPatch>(request, BRIEF_FROM_ANSWERS_JSON_SCHEMA, modelBriefPatch({ answered: request.answered, country: request.country }), { quoteOutput: false });
+  }
+
+  /** ADR 0053 §13. The output quotes the caller, so an error never quotes it. */
+  readCall(request: CallReadingRequest): Promise<ProviderResult<ModelCallReading>> {
+    return this.call<ModelCallReading>(request, CALL_READING_JSON_SCHEMA, modelCallReading, { quoteOutput: false });
   }
 
   /**

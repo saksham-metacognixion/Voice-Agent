@@ -8,7 +8,7 @@ import { z } from 'zod';
  * verbatim (model and voice ids, which are configuration, not code).
  */
 
-export type LlmModel = NonNullable<Retell.LlmCreateParams['model']>;
+export type LlmModel = Retell.LlmCreateParams.CascadingModelConfig.Primary['model'];
 export type VoiceModel = NonNullable<Retell.AgentCreateParams['voice_model']>;
 
 /**
@@ -205,13 +205,11 @@ export interface AgentSpec {
   voiceSpeed?: number;
   voiceTemperature?: number;
   /**
-   * A customer-chosen locale, `multi` when they picked an "also speaks" (W3), or an
-   * explicit list. The array form is what the D2 spike established against the live API
-   * and what `scripts/retell-spike.ts` still sends, so it stays supported; the product
-   * path sends a scalar. Narrowed to our own validated locale list rather than the SDK's,
-   * so an unvalidated string still cannot reach the wire.
+   * A customer-chosen locale or an explicit list (ADR 0003 §6); the platform's `multi`
+   * scalar is gone from its API. Narrowed to our own validated locale list rather than
+   * the SDK's, so an unvalidated string still cannot reach the wire.
    */
-  language: RetellLanguage | 'multi' | RetellLanguage[];
+  language: RetellLanguage | RetellLanguage[];
   maxCallDurationMs: number;
   postCallAnalysis?: PostCallAnalysisField[];
   /** From the tier stack; Retell bills post-call analysis per call (ADR 0003 §21). */

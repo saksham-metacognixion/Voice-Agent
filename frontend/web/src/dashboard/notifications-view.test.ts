@@ -20,6 +20,7 @@ describe('notificationHref (§7.2 bell)', () => {
     expect(notificationHref(item('number_active'))).toBe('/app/numbers/');
     expect(notificationHref(item('number_released'))).toBe('/app/numbers/');
     expect(notificationHref(item('member_joined'))).toBe('/app/settings/?tab=team');
+    expect(notificationHref(item('leads_stuck', { count: 3 }))).toBe('/app/leads/funnels/');
   });
   it('drops a kind this build does not know', () => {
     const odd = { ...item('low_balance'), kind: 'surprise' as NotificationItemResponse['kind'] };

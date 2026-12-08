@@ -1,7 +1,7 @@
-import { pricingConfig } from '@portal/schemas';
+import { DEFAULT_LEAD_LIMITS, pricingConfig } from '@portal/schemas';
 import { describe, expect, it } from 'vitest';
 import fixture from '../../../test/fixtures/pricing/config-v1.json';
-import { killSwitchActive, packForTier, purchasablePackIn, resolveCaps, resolveFlags, rolloutBucket, tierCapsFor } from './config.resolve';
+import { killSwitchActive, packForTier, purchasablePackIn, resolveCaps, resolveFlags, resolveLeadLimits, rolloutBucket, tierCapsFor } from './config.resolve';
 
 const config = pricingConfig.parse(fixture);
 const ws = '11111111-1111-4111-8111-111111111111';
@@ -74,6 +74,29 @@ describe('resolveCaps', () => {
 
   it('keeps the trial caps for the trial tier even though starter sits above it', () => {
     expect(tierCapsFor(config, 'trial')).toBe(config.trial);
+  });
+});
+
+describe('resolveLeadLimits (CRM §5.10, §11)', () => {
+  const custom = { max_funnels: 3, max_stages_per_funnel: 9, max_capture_fields_per_funnel: 12, max_leads: 750, handoff_rules: true, time_rules: false };
+
+  it('falls back to the spec table of the workspace tier for a config published before the block existed', () => {
+    expect(resolveLeadLimits(config, 'starter')).toEqual(DEFAULT_LEAD_LIMITS.starter);
+    expect(resolveLeadLimits(config, 'trial')).toEqual(DEFAULT_LEAD_LIMITS.trial);
+    // No volume pack: the caps come from pro's pack, the fallback is still volume's own row.
+    const noVolume = { ...config, packs: config.packs.filter((p) => p.plan_tier !== 'volume') };
+    expect(resolveLeadLimits(noVolume, 'volume')).toEqual(DEFAULT_LEAD_LIMITS.volume);
+  });
+
+  it('reads the pack once staff publish one, and the trial block for a workspace that bought nothing', () => {
+    const published = pricingConfig.parse({
+      ...fixture,
+      packs: fixture.packs.map((p) => (p.id === 'starter' ? { ...p, leads: custom } : p)),
+      trial: { ...fixture.trial, leads: { ...custom, max_leads: 50 } },
+    });
+    expect(resolveLeadLimits(published, 'starter')).toEqual(custom);
+    expect(resolveLeadLimits(published, 'trial').max_leads).toBe(50);
+    expect(resolveLeadLimits(published, 'growth')).toEqual(DEFAULT_LEAD_LIMITS.growth);
   });
 });
 

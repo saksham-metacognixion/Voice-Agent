@@ -39,6 +39,7 @@ describe('queue and job names', () => {
       'daily-digest',
       'data-retention',
       'fx-refresh',
+      'stuck-detector',
     ]);
     // ADR 0049: hourly, so the refresh interval is a setting and a failure retries within the hour.
     expect(SCHEDULES.find((s) => s.name === 'fx-refresh')?.pattern).toMatch(/^\d+ \* \* \* \*$/);

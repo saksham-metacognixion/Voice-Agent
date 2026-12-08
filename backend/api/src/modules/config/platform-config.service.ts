@@ -3,6 +3,7 @@ import { Prisma, adminDb } from '@portal/db';
 import {
   type FlagsResponse,
   type KillSwitchKey,
+  type LeadLimits,
   type OutboundPolicy,
   type PricingConfig,
   type PricingPack,
@@ -21,7 +22,7 @@ import {
 import { AppError } from '../../common/errors/app-error';
 import { RedisCache, redisKeys } from '../redis';
 import { type ResolvedSettings, resolveSettings } from './platform-settings';
-import { type FeatureFlagRow, type KillSwitchRow, isKillSwitchKey, killSwitchActive, purchasablePackIn, resolveCaps, resolveFlags } from './config.resolve';
+import { type FeatureFlagRow, type KillSwitchRow, isKillSwitchKey, killSwitchActive, purchasablePackIn, resolveCaps, resolveFlags, resolveLeadLimits } from './config.resolve';
 
 /** The current pricing_configs row, parsed. */
 export interface CurrentPricing {
@@ -335,6 +336,16 @@ export class PlatformConfigService {
       adminDb.tenantOverride.findUnique({ where: { tenantId: workspaceId } }),
     ]);
     return resolveCaps(current.config, current.version, tenant, override);
+  }
+
+  /**
+   * What the workspace's plan allows in Leads, for the tier it is on **now**: the tenant row
+   * is read on every call and never cached, so a downgrade binds the next request and the
+   * next tick of a scheduled job, not the one after a TTL.
+   */
+  async leadLimitsFor(workspaceId: string): Promise<LeadLimits> {
+    const [current, tenant] = await Promise.all([this.currentPricing(), this.tenant(workspaceId)]);
+    return resolveLeadLimits(current.config, tenant.planTier);
   }
 
   private async tenant(workspaceId: string) {

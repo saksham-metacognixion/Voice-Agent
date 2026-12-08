@@ -3,10 +3,12 @@ import {
   type FeatureGate,
   type FlagsResponse,
   type KillSwitchKey,
+  type LeadLimits,
   type PlanTier,
   type PricingConfig,
   type PricingPack,
   type WorkspaceCaps,
+  DEFAULT_LEAD_LIMITS,
   featureGate,
   killSwitchKey,
   planTier as planTierEnum,
@@ -73,7 +75,7 @@ export function purchasablePackIn(config: PricingConfig, packId: string): Pricin
 }
 
 /** The per-tier half of a workspace's caps — whatever the tier's pack would have said. */
-export type TierCaps = Pick<PricingPack, 'max_agents' | 'max_numbers' | 'feature_gates'>;
+export type TierCaps = Pick<PricingPack, 'max_agents' | 'max_numbers' | 'feature_gates' | 'leads'>;
 
 /**
  * The caps and gates a plan tier carries.
@@ -96,6 +98,14 @@ export function tierCapsFor(config: PricingConfig, tier: PlanTier): TierCaps {
     if (pack) return pack;
   }
   return config.trial;
+}
+
+/**
+ * What a tier allows in Leads (CRM §5.10, §11): its pack's `leads` block, and for a pricing
+ * version published before that block existed, the spec's table for the workspace's own tier.
+ */
+export function resolveLeadLimits(config: PricingConfig, tier: PlanTier): LeadLimits {
+  return tierCapsFor(config, tier).leads ?? DEFAULT_LEAD_LIMITS[tier];
 }
 
 export function resolveCaps(

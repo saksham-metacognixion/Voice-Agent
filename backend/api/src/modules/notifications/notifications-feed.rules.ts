@@ -17,7 +17,7 @@ export const FEED_CHANNELS = ['email', 'in_app'] as const;
  * The payload keys the bell may read. The outbox row also carries the email's `text` and
  * `html`, which are the member's own mail and never go into a list every member sees.
  */
-const META_KEYS = ['balance', 'pct', 'number_id', 'e164', 'days_overdue', 'call_id', 'from_number', 'email', 'role', 'name'] as const;
+const META_KEYS = ['balance', 'pct', 'number_id', 'e164', 'days_overdue', 'call_id', 'from_number', 'email', 'role', 'name', 'count'] as const;
 
 export function feedMeta(payload: unknown): Record<string, unknown> | null {
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return null;

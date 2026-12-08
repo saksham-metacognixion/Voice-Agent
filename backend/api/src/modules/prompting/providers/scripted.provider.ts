@@ -3,14 +3,17 @@ import {
   type BriefPatch,
   type GeneratedPatch,
   type GeneratedPrompt,
+  type ModelCallReading,
   type Weekday,
   generatedPatch,
   generatedPrompt,
   modelBriefPatch,
+  modelCallReading,
 } from '@portal/schemas';
 import { answersFromPrompt } from '../brief-answers';
 import {
   type BriefAnswersRequest,
+  type CallReadingRequest,
   type ImageTranscriptionRequest,
   type PromptProvider,
   ProviderError,
@@ -41,6 +44,7 @@ export type ScriptedBehaviour =
   | { kind: 'ok'; value?: Partial<GeneratedPrompt> }
   | { kind: 'ok_patch'; value?: Partial<GeneratedPatch> }
   | { kind: 'ok_brief'; value: Record<string, unknown> }
+  | { kind: 'ok_reading'; value: Record<string, unknown> }
   | { kind: 'raw'; text: string }
   | { kind: 'fail'; error: ProviderErrorKind; message?: string }
   | { kind: 'delay'; ms: number };
@@ -57,6 +61,7 @@ export class ScriptedPromptProvider implements PromptProvider {
     | { kind: 'generate' | 'patch'; request: ProviderRequest }
     | { kind: 'transcribe'; request: ImageTranscriptionRequest }
     | { kind: 'brief'; request: BriefAnswersRequest }
+    | { kind: 'read_call'; request: CallReadingRequest }
   > = [];
 
   /** Queues one answer. Consumed in order; when the queue is empty the default is used. */
@@ -127,6 +132,19 @@ export class ScriptedPromptProvider implements PromptProvider {
     const raw = next?.kind === 'raw' ? next.text : JSON.stringify(next?.kind === 'ok_brief' ? next.value : defaultBrief(request));
     request.onFirstToken?.();
     return this.finish<BriefPatch>(modelBriefPatch({ answered: request.answered, country: request.country }), raw, started);
+  }
+
+  /**
+   * ADR 0053 §13. The default reads the transcript by fixed rules (see `defaultReading`);
+   * `ok_reading` replaces it and `raw` is whatever a model might have said. All pass the real gate.
+   */
+  async readCall(request: CallReadingRequest): Promise<ProviderResult<ModelCallReading>> {
+    this.calls.push({ kind: 'read_call', request });
+    const started = Date.now();
+    const next = this.script.shift();
+    await this.applyFailures(next);
+    const raw = next?.kind === 'raw' ? next.text : JSON.stringify(next?.kind === 'ok_reading' ? next.value : defaultReading(request));
+    return this.finish<ModelCallReading>(modelCallReading, raw, started);
   }
 
   private async applyFailures(next: ScriptedBehaviour | undefined): Promise<void> {
@@ -319,4 +337,37 @@ function readMessageRules(user: string): string[] {
 
 function firstMatch(text: string, pattern: RegExp): string | null {
   return text.match(pattern)?.[1] ?? null;
+}
+
+/**
+ * A call read without a model: "do not call" is a do-not-call request, "not interested" is
+ * a lost lead, anything else moves the lead one stage on. The evidence is the caller's
+ * first line, so it is always in the transcript.
+ */
+function defaultReading(request: CallReadingRequest): Record<string, unknown> {
+  const text = request.transcript.toLowerCase();
+  const said = request.transcript
+    .split('\n')
+    .map((line) => /^\s*(?:user|caller|customer)\s*:\s*(.+)$/i.exec(line)?.[1]?.trim())
+    .find((line): line is string => !!line);
+  const next = request.stageKeys[request.stageKeys.indexOf(request.currentStageKey) + 1] ?? '';
+  const dnc = text.includes('do not call');
+  const lost = !dnc && text.includes('not interested');
+  return {
+    attempt_outcome: 'reached',
+    summary: 'A scripted reading of the call.',
+    sentiment: lost || dnc ? 'negative' : 'neutral',
+    field_updates: [],
+    objections: [],
+    dnc_requested: dnc,
+    stage_decision: {
+      decision: lost ? 'lost' : 'advance',
+      to_stage: lost ? '' : next,
+      confidence: 0.9,
+      evidence: said ? [said] : [],
+      reason: 'Scripted.',
+      lost_reason: lost ? 'not_interested' : '',
+      stuck_blocker: '',
+    },
+  };
 }

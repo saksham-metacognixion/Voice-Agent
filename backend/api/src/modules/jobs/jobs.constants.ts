@@ -90,6 +90,8 @@ export const SCHEDULED_JOBS = {
   kbSync: 'kb-sync',
   /** ADR 0049: the USD/CAD exchange rate. Hourly tick; the configured interval decides whether a tick asks the source (ExchangeRatesService.refreshIfDue). */
   fxRefresh: 'fx-refresh',
+  /** CRM §14.5: flags leads stuck at a stage and runs the stage's stuck playbook once (StuckLeadsService, ADR 0053 §12). */
+  stuckDetector: 'stuck-detector',
 } as const;
 export type ScheduledJobName = (typeof SCHEDULED_JOBS)[keyof typeof SCHEDULED_JOBS];
 
@@ -139,6 +141,7 @@ export const SCHEDULES: readonly ScheduleSpec[] = [
   // Hourly on purpose: the refresh interval is a platform setting (24 h by default), and a
   // failed refresh is retried on the next tick instead of a day later.
   { name: SCHEDULED_JOBS.fxRefresh, pattern: '20 * * * *', status: 'live', lockTtlS: 10 * 60 },
+  { name: SCHEDULED_JOBS.stuckDetector, pattern: '50 * * * *', status: 'live', lockTtlS: 50 * 60 },
 ];
 
 /** The lock TTL for one tick of a schedule (see ScheduleSpec.lockTtlS). */

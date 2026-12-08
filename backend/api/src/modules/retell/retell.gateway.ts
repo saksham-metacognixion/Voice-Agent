@@ -93,7 +93,9 @@ export class RetellGateway {
 
   private llmBody(spec: LlmSpec): Retell.LlmCreateParams {
     return {
-      model: spec.model,
+      // The model lives in `model_config` since the platform retired the top-level `model`
+      // field (support ends 31 Jan 2027). Temperature and a backup model are left unset.
+      model_config: { type: 'cascading', primary: { model: spec.model } },
       general_prompt: spec.prompt,
       begin_message: spec.beginMessage ?? undefined,
       start_speaker: 'agent',

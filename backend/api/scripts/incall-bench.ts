@@ -1314,6 +1314,11 @@ function summarise(result: ModelResult) {
   };
 }
 
+/** The model an LLM object runs: `model_config.primary.model`, whatever the config's type. */
+function modelOf(config: { primary?: { model?: string } } | undefined): string | undefined {
+  return config?.primary?.model;
+}
+
 /** In-call LLM latency the platform measured on this workspace's completed calls, per model. */
 async function realCallLatency(gw: RetellGateway) {
   const models = new Map<string, string>();
@@ -1331,7 +1336,7 @@ async function realCallLatency(gw: RetellGateway) {
           const eng = a.response_engine as { type: string; llm_id?: string; version?: number | null };
           if (eng.type === 'retell-llm' && eng.llm_id) {
             const l = await gw.client.llm.retrieve(eng.llm_id, eng.version == null ? undefined : { version: eng.version });
-            models.set(k, l.model ?? 'unknown');
+            models.set(k, modelOf(l.model_config) ?? 'unknown');
           } else models.set(k, `engine:${eng.type}`);
         } catch {
           models.set(k, 'deleted');

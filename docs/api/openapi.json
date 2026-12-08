@@ -5070,6 +5070,47 @@
                       "minimum": 0,
                       "type": "integer"
                     },
+                    "leads": {
+                      "properties": {
+                        "handoff_rules": {
+                          "type": "boolean"
+                        },
+                        "max_capture_fields_per_funnel": {
+                          "exclusiveMinimum": false,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "max_funnels": {
+                          "exclusiveMinimum": false,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "max_leads": {
+                          "exclusiveMinimum": false,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "max_stages_per_funnel": {
+                          "exclusiveMaximum": false,
+                          "exclusiveMinimum": false,
+                          "maximum": 12,
+                          "minimum": 3,
+                          "type": "integer"
+                        },
+                        "time_rules": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "max_funnels",
+                        "max_stages_per_funnel",
+                        "max_capture_fields_per_funnel",
+                        "max_leads",
+                        "handoff_rules",
+                        "time_rules"
+                      ],
+                      "type": "object"
+                    },
                     "max_agents": {
                       "exclusiveMinimum": false,
                       "minimum": 0,
@@ -5246,6 +5287,47 @@
                     "exclusiveMinimum": false,
                     "minimum": 0,
                     "type": "integer"
+                  },
+                  "leads": {
+                    "properties": {
+                      "handoff_rules": {
+                        "type": "boolean"
+                      },
+                      "max_capture_fields_per_funnel": {
+                        "exclusiveMinimum": false,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "max_funnels": {
+                        "exclusiveMinimum": false,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "max_leads": {
+                        "exclusiveMinimum": false,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "max_stages_per_funnel": {
+                        "exclusiveMaximum": false,
+                        "exclusiveMinimum": false,
+                        "maximum": 12,
+                        "minimum": 3,
+                        "type": "integer"
+                      },
+                      "time_rules": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "max_funnels",
+                      "max_stages_per_funnel",
+                      "max_capture_fields_per_funnel",
+                      "max_leads",
+                      "handoff_rules",
+                      "time_rules"
+                    ],
+                    "type": "object"
                   },
                   "max_agents": {
                     "exclusiveMinimum": false,
@@ -5760,6 +5842,47 @@
                       "minimum": 0,
                       "type": "integer"
                     },
+                    "leads": {
+                      "properties": {
+                        "handoff_rules": {
+                          "type": "boolean"
+                        },
+                        "max_capture_fields_per_funnel": {
+                          "exclusiveMinimum": false,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "max_funnels": {
+                          "exclusiveMinimum": false,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "max_leads": {
+                          "exclusiveMinimum": false,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "max_stages_per_funnel": {
+                          "exclusiveMaximum": false,
+                          "exclusiveMinimum": false,
+                          "maximum": 12,
+                          "minimum": 3,
+                          "type": "integer"
+                        },
+                        "time_rules": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "max_funnels",
+                        "max_stages_per_funnel",
+                        "max_capture_fields_per_funnel",
+                        "max_leads",
+                        "handoff_rules",
+                        "time_rules"
+                      ],
+                      "type": "object"
+                    },
                     "max_agents": {
                       "exclusiveMinimum": false,
                       "minimum": 0,
@@ -5936,6 +6059,47 @@
                     "exclusiveMinimum": false,
                     "minimum": 0,
                     "type": "integer"
+                  },
+                  "leads": {
+                    "properties": {
+                      "handoff_rules": {
+                        "type": "boolean"
+                      },
+                      "max_capture_fields_per_funnel": {
+                        "exclusiveMinimum": false,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "max_funnels": {
+                        "exclusiveMinimum": false,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "max_leads": {
+                        "exclusiveMinimum": false,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "max_stages_per_funnel": {
+                        "exclusiveMaximum": false,
+                        "exclusiveMinimum": false,
+                        "maximum": 12,
+                        "minimum": 3,
+                        "type": "integer"
+                      },
+                      "time_rules": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "max_funnels",
+                      "max_stages_per_funnel",
+                      "max_capture_fields_per_funnel",
+                      "max_leads",
+                      "handoff_rules",
+                      "time_rules"
+                    ],
+                    "type": "object"
                   },
                   "max_agents": {
                     "exclusiveMinimum": false,
@@ -6893,6 +7057,47 @@
                       "minimum": 0,
                       "type": "integer"
                     },
+                    "leads": {
+                      "properties": {
+                        "handoff_rules": {
+                          "type": "boolean"
+                        },
+                        "max_capture_fields_per_funnel": {
+                          "exclusiveMinimum": false,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "max_funnels": {
+                          "exclusiveMinimum": false,
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "max_leads": {
+                          "exclusiveMinimum": false,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "max_stages_per_funnel": {
+                          "exclusiveMaximum": false,
+                          "exclusiveMinimum": false,
+                          "maximum": 12,
+                          "minimum": 3,
+                          "type": "integer"
+                        },
+                        "time_rules": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "max_funnels",
+                        "max_stages_per_funnel",
+                        "max_capture_fields_per_funnel",
+                        "max_leads",
+                        "handoff_rules",
+                        "time_rules"
+                      ],
+                      "type": "object"
+                    },
                     "max_agents": {
                       "exclusiveMinimum": false,
                       "minimum": 0,
@@ -7069,6 +7274,47 @@
                     "exclusiveMinimum": false,
                     "minimum": 0,
                     "type": "integer"
+                  },
+                  "leads": {
+                    "properties": {
+                      "handoff_rules": {
+                        "type": "boolean"
+                      },
+                      "max_capture_fields_per_funnel": {
+                        "exclusiveMinimum": false,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "max_funnels": {
+                        "exclusiveMinimum": false,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "max_leads": {
+                        "exclusiveMinimum": false,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "max_stages_per_funnel": {
+                        "exclusiveMaximum": false,
+                        "exclusiveMinimum": false,
+                        "maximum": 12,
+                        "minimum": 3,
+                        "type": "integer"
+                      },
+                      "time_rules": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "max_funnels",
+                      "max_stages_per_funnel",
+                      "max_capture_fields_per_funnel",
+                      "max_leads",
+                      "handoff_rules",
+                      "time_rules"
+                    ],
+                    "type": "object"
                   },
                   "max_agents": {
                     "exclusiveMinimum": false,
@@ -18215,8 +18461,59 @@
         ],
         "type": "object"
       },
+      "funnelPlaybookResponse": {
+        "properties": {
+          "funnel_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "playbook_version": {
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "funnel_id",
+          "playbook_version",
+          "text"
+        ],
+        "type": "object"
+      },
       "funnelResponse": {
         "properties": {
+          "agent": {
+            "nullable": true,
+            "properties": {
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "playbook_version": {
+                "nullable": true,
+                "type": "integer"
+              },
+              "published": {
+                "type": "boolean"
+              },
+              "version_no": {
+                "nullable": true,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "version_no",
+              "published",
+              "playbook_version"
+            ],
+            "type": "object"
+          },
           "agent_id": {
             "format": "uuid",
             "nullable": true,
@@ -18224,6 +18521,30 @@
           },
           "auto_apply_threshold": {
             "type": "number"
+          },
+          "conversion": {
+            "nullable": true,
+            "properties": {
+              "entered": {
+                "type": "integer"
+              },
+              "pct": {
+                "type": "integer"
+              },
+              "window_days": {
+                "type": "integer"
+              },
+              "won": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "window_days",
+              "entered",
+              "won",
+              "pct"
+            ],
+            "type": "object"
           },
           "create_from_inbound": {
             "type": "boolean"
@@ -18319,6 +18640,9 @@
           },
           "is_default": {
             "type": "boolean"
+          },
+          "list_count": {
+            "type": "integer"
           },
           "name": {
             "type": "string"
@@ -18637,6 +18961,9 @@
           "duplicate_policy",
           "agent_id",
           "playbook_version",
+          "list_count",
+          "agent",
+          "conversion",
           "stages",
           "created_at",
           "updated_at"
@@ -19019,6 +19346,37 @@
           "funnels": {
             "items": {
               "properties": {
+                "agent": {
+                  "nullable": true,
+                  "properties": {
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "playbook_version": {
+                      "nullable": true,
+                      "type": "integer"
+                    },
+                    "published": {
+                      "type": "boolean"
+                    },
+                    "version_no": {
+                      "nullable": true,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "version_no",
+                    "published",
+                    "playbook_version"
+                  ],
+                  "type": "object"
+                },
                 "agent_id": {
                   "format": "uuid",
                   "nullable": true,
@@ -19026,6 +19384,30 @@
                 },
                 "auto_apply_threshold": {
                   "type": "number"
+                },
+                "conversion": {
+                  "nullable": true,
+                  "properties": {
+                    "entered": {
+                      "type": "integer"
+                    },
+                    "pct": {
+                      "type": "integer"
+                    },
+                    "window_days": {
+                      "type": "integer"
+                    },
+                    "won": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "window_days",
+                    "entered",
+                    "won",
+                    "pct"
+                  ],
+                  "type": "object"
                 },
                 "create_from_inbound": {
                   "type": "boolean"
@@ -19121,6 +19503,9 @@
                 },
                 "is_default": {
                   "type": "boolean"
+                },
+                "list_count": {
+                  "type": "integer"
                 },
                 "name": {
                   "type": "string"
@@ -19439,6 +19824,9 @@
                 "duplicate_policy",
                 "agent_id",
                 "playbook_version",
+                "list_count",
+                "agent",
+                "conversion",
                 "stages",
                 "created_at",
                 "updated_at"
@@ -19446,10 +19834,68 @@
               "type": "object"
             },
             "type": "array"
+          },
+          "limits": {
+            "properties": {
+              "handoff_rules": {
+                "type": "boolean"
+              },
+              "max_capture_fields_per_funnel": {
+                "exclusiveMinimum": false,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "max_funnels": {
+                "exclusiveMinimum": false,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "max_leads": {
+                "exclusiveMinimum": false,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "max_stages_per_funnel": {
+                "exclusiveMaximum": false,
+                "exclusiveMinimum": false,
+                "maximum": 12,
+                "minimum": 3,
+                "type": "integer"
+              },
+              "time_rules": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "max_funnels",
+              "max_stages_per_funnel",
+              "max_capture_fields_per_funnel",
+              "max_leads",
+              "handoff_rules",
+              "time_rules"
+            ],
+            "type": "object"
+          },
+          "usage": {
+            "properties": {
+              "funnels": {
+                "type": "integer"
+              },
+              "leads": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "funnels",
+              "leads"
+            ],
+            "type": "object"
           }
         },
         "required": [
-          "funnels"
+          "funnels",
+          "limits",
+          "usage"
         ],
         "type": "object"
       },
@@ -22241,7 +22687,8 @@
                     "auto_topup_failed",
                     "member_joined",
                     "rental_overdue",
-                    "number_released"
+                    "number_released",
+                    "leads_stuck"
                   ],
                   "type": "string"
                 },
@@ -25907,6 +26354,229 @@
         ],
         "type": "object"
       },
+      "testDecisionRequest": {
+        "properties": {
+          "stage_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "transcript": {
+            "maxLength": 30000,
+            "minLength": 20,
+            "type": "string"
+          }
+        },
+        "required": [
+          "transcript",
+          "stage_id"
+        ],
+        "type": "object"
+      },
+      "testDecisionResponse": {
+        "properties": {
+          "attempt_outcome": {
+            "enum": [
+              "reached",
+              "no_answer",
+              "busy",
+              "voicemail",
+              "failed",
+              "wrong_number"
+            ],
+            "type": "string"
+          },
+          "decision": {
+            "properties": {
+              "adjustments": {
+                "items": {
+                  "properties": {
+                    "fields": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "kind": {
+                      "enum": [
+                        "not_reached",
+                        "dnc_requested",
+                        "unknown_stage",
+                        "missing_required_fields",
+                        "skip_stopped",
+                        "lost_reason_missing",
+                        "regress_to_review",
+                        "won_to_review",
+                        "evidence_not_in_transcript",
+                        "no_evidence",
+                        "below_threshold",
+                        "unknown_field"
+                      ],
+                      "type": "string"
+                    },
+                    "stage_id": {
+                      "format": "uuid",
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "stage_id",
+                    "fields"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "confidence": {
+                "type": "number"
+              },
+              "decision": {
+                "enum": [
+                  "advance",
+                  "won",
+                  "stay",
+                  "stuck",
+                  "lost",
+                  "regress"
+                ],
+                "type": "string"
+              },
+              "evidence": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "lost_reason": {
+                "enum": [
+                  "not_interested",
+                  "not_now",
+                  "no_budget",
+                  "chose_competitor",
+                  "unreachable",
+                  "wrong_number",
+                  "disqualified",
+                  "dnc",
+                  "other"
+                ],
+                "nullable": true,
+                "type": "string"
+              },
+              "outcome": {
+                "enum": [
+                  "apply",
+                  "review",
+                  "nothing"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "skipped_stage_ids": {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "stuck_blocker": {
+                "nullable": true,
+                "type": "string"
+              },
+              "to_stage_id": {
+                "format": "uuid",
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "decision",
+              "to_stage_id",
+              "skipped_stage_ids",
+              "lost_reason",
+              "stuck_blocker",
+              "confidence",
+              "evidence",
+              "reason",
+              "adjustments"
+            ],
+            "type": "object"
+          },
+          "field_updates": {
+            "items": {
+              "properties": {
+                "confidence": {
+                  "type": "number"
+                },
+                "confirmed": {
+                  "type": "boolean"
+                },
+                "evidence": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "value": {
+                  "oneOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "value",
+                "confidence",
+                "evidence",
+                "confirmed"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "objections": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sentiment": {
+            "enum": [
+              "positive",
+              "neutral",
+              "negative"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "threshold": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "attempt_outcome",
+          "summary",
+          "sentiment",
+          "objections",
+          "field_updates",
+          "decision",
+          "threshold"
+        ],
+        "type": "object"
+      },
       "testPhoneCallRequest": {
         "properties": {
           "to": {
@@ -26667,6 +27337,13 @@
               "action"
             ],
             "type": "object"
+          },
+          "type": {
+            "enum": [
+              "won",
+              "lost"
+            ],
+            "type": "string"
           }
         },
         "type": "object"
@@ -47147,8 +47824,9 @@
                 }
               }
             },
-            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "description": "Error envelope; `code` ∈ {PLAN_LIMIT, WORKSPACE_REQUIRED}",
             "x-error-codes": [
+              "PLAN_LIMIT",
               "WORKSPACE_REQUIRED"
             ]
           },
@@ -47440,8 +48118,9 @@
                 }
               }
             },
-            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "description": "Error envelope; `code` ∈ {PLAN_LIMIT, WORKSPACE_REQUIRED}",
             "x-error-codes": [
+              "PLAN_LIMIT",
               "WORKSPACE_REQUIRED"
             ]
           },
@@ -47646,6 +48325,102 @@
         ]
       }
     },
+    "/funnels/{id}/playbook": {
+      "get": {
+        "description": "Spec CRM §10 C6, §8, ADR 0053.",
+        "operationId": "getFunnelPlaybook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/funnelPlaybookResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "C6 \"Preview agent playbook\": the stage playbook an outbound agent of this funnel is given, written from the stages as they are now",
+        "tags": [
+          "leads"
+        ],
+        "x-auth": "workspace"
+      }
+    },
     "/funnels/{id}/stages": {
       "post": {
         "description": "Spec CRM §13, ADR 0053.",
@@ -47692,8 +48467,9 @@
                 }
               }
             },
-            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "description": "Error envelope; `code` ∈ {PLAN_LIMIT, WORKSPACE_REQUIRED}",
             "x-error-codes": [
+              "PLAN_LIMIT",
               "WORKSPACE_REQUIRED"
             ]
           },
@@ -47942,6 +48718,15 @@
             }
           },
           {
+            "in": "query",
+            "name": "move_to",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "$ref": "#/components/parameters/WorkspaceId"
           }
         ],
@@ -48045,7 +48830,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Remove an open stage that holds no leads",
+        "summary": "Remove an open stage; with move_to, its open and parked leads go to that open stage first",
         "tags": [
           "leads"
         ],
@@ -48108,8 +48893,9 @@
                 }
               }
             },
-            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "description": "Error envelope; `code` ∈ {PLAN_LIMIT, WORKSPACE_REQUIRED}",
             "x-error-codes": [
+              "PLAN_LIMIT",
               "WORKSPACE_REQUIRED"
             ]
           },
@@ -48164,9 +48950,10 @@
                 }
               }
             },
-            "description": "Error envelope; `code` ∈ {CONFLICT}",
+            "description": "Error envelope; `code` ∈ {CONFLICT, STAGE_HAS_HISTORY}",
             "x-error-codes": [
-              "CONFLICT"
+              "CONFLICT",
+              "STAGE_HAS_HISTORY"
             ]
           },
           "422": {
@@ -48188,7 +48975,7 @@
             "bearerAuth": []
           }
         ],
-        "summary": "Change a stage: name, goal, exit criterion, fields, call behaviour",
+        "summary": "Change a stage: name, goal, exit criterion, fields, call behaviour; `type` makes an open stage the funnel’s Won or Lost stage while neither has lead history",
         "tags": [
           "leads"
         ],
@@ -48196,6 +48983,173 @@
         "x-roles": [
           "owner",
           "admin"
+        ]
+      }
+    },
+    "/funnels/{id}/test-decision": {
+      "post": {
+        "description": "Spec CRM §5.6, §10 C6, ADR 0053 §13.",
+        "operationId": "testFunnelDecision",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/testDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/testDecisionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {EMAIL_UNVERIFIED, FORBIDDEN_ROLE, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "EMAIL_UNVERIFIED",
+              "FORBIDDEN_ROLE",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {GENERATION_PAUSED}",
+            "x-error-codes": [
+              "GENERATION_PAUSED"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {RATE_LIMITED}",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_CONFIGURED, UPSTREAM_UNAVAILABLE}",
+            "x-error-codes": [
+              "NOT_CONFIGURED",
+              "UPSTREAM_UNAVAILABLE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "C6 \"Test with a transcript\": a pasted transcript read against the funnel by the generation model, and the stage decision the guard rails make of it; no lead is touched and nothing is stored",
+        "tags": [
+          "leads"
+        ],
+        "x-auth": "workspace",
+        "x-email-verified": true,
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor"
         ]
       }
     },
@@ -49721,8 +50675,9 @@
                 }
               }
             },
-            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "description": "Error envelope; `code` ∈ {PLAN_LIMIT, WORKSPACE_REQUIRED}",
             "x-error-codes": [
+              "PLAN_LIMIT",
               "WORKSPACE_REQUIRED"
             ]
           },
@@ -50808,8 +51763,9 @@
                 }
               }
             },
-            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "description": "Error envelope; `code` ∈ {PLAN_LIMIT, WORKSPACE_REQUIRED}",
             "x-error-codes": [
+              "PLAN_LIMIT",
               "WORKSPACE_REQUIRED"
             ]
           },

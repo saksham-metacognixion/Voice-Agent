@@ -21,13 +21,16 @@ export function notificationHref(item: Pick<NotificationItemResponse, 'kind' | '
       return routes.app.numbers;
     case 'member_joined':
       return settingsPath('team');
+    // The stuck leads themselves are on the C1 board, which is not built: until then the row opens the funnels (ADR 0053 §14).
+    case 'leads_stuck':
+      return routes.app.leadFunnels;
     default:
       return routes.app.home;
   }
 }
 
 /** The rows the bell may show. Anything the API adds later and this build does not know is skipped, not crashed on. */
-export const KNOWN_KINDS: ReadonlySet<string> = new Set<NotificationKind>(['low_balance', 'message_captured', 'number_active', 'auto_topup_failed', 'member_joined', 'rental_overdue', 'number_released']);
+export const KNOWN_KINDS: ReadonlySet<string> = new Set<NotificationKind>(['low_balance', 'message_captured', 'number_active', 'auto_topup_failed', 'member_joined', 'rental_overdue', 'number_released', 'leads_stuck']);
 
 export function knownNotifications(items: ReadonlyArray<NotificationItemResponse>): NotificationItemResponse[] {
   return items.filter((i) => KNOWN_KINDS.has(i.kind));

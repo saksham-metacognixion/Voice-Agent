@@ -367,7 +367,7 @@ async function main() {
   await mkdir(opts.out, { recursive: true });
 
   const llm = await gw.client.llm.create({
-    model: opts.model,
+    model_config: { type: 'cascading', primary: { model: opts.model } },
     general_prompt: opts.phone ? PHONE_PROMPT : opts.voice ? VOICE_PROMPT : PROMPT,
     begin_message: 'Maple Dental, how can I help?',
     start_speaker: 'agent',

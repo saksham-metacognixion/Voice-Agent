@@ -1,4 +1,4 @@
-import type { BriefPatch, GeneratedPatch, GeneratedPrompt, GuidedQuestionId } from '@portal/schemas';
+import type { BriefPatch, GeneratedPatch, GeneratedPrompt, GuidedQuestionId, ModelCallReading } from '@portal/schemas';
 
 /**
  * The provider seam ADR 0009 asks for: `PromptingService → PromptProvider → AnthropicProvider`.
@@ -34,6 +34,20 @@ export interface PromptProvider {
    * `modelBriefPatch` (repair, then `briefPatch`) before it is returned. Build time only.
    */
   briefFromAnswers(request: BriefAnswersRequest): Promise<ProviderResult<BriefPatch>>;
+  /**
+   * ADR 0053 §2, §13 — a finished call's transcript read against a funnel: what was said,
+   * and the stage decision the model suggests. The answer passes `modelCallReading`; the
+   * CRM §5.6 guard rails are the caller's (`judgeDecision`). Never in the call path.
+   */
+  readCall(request: CallReadingRequest): Promise<ProviderResult<ModelCallReading>>;
+}
+
+export interface CallReadingRequest extends ProviderRequest {
+  /** The same facts the prompt was written from, for a provider that answers without a model. */
+  transcript: string;
+  currentStageKey: string;
+  /** The funnel's live stage keys, in order. */
+  stageKeys: readonly string[];
 }
 
 export interface BriefAnswersRequest extends ProviderRequest {

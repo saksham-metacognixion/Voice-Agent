@@ -4,6 +4,7 @@ import type { Job } from 'bullmq';
 import { JOBS, JobHandlerRegistry, QUEUES, SCHEDULED_JOBS, SCHEDULES, type ScheduleSpec, scheduleLockTtlS } from '../jobs';
 import { AlertsModule } from '../alerts';
 import { BillingModule } from '../billing';
+import { LeadsModule } from '../leads';
 import { CallsModule } from '../calls';
 import { NotificationsModule } from '../notifications';
 import { NumbersModule } from '../numbers';
@@ -32,7 +33,7 @@ import { ScheduledJobsService } from './scheduled.service';
  * that is up but slow would otherwise turn every §13.11 job into a successful no-op.
  */
 @Module({
-  imports: [RedisModule, AlertsModule, RuntimeCacheModule, WebhooksModule, WalletModule, VoicesModule, BillingModule, NumbersModule, NotificationsModule, CallsModule],
+  imports: [RedisModule, AlertsModule, RuntimeCacheModule, WebhooksModule, WalletModule, VoicesModule, BillingModule, NumbersModule, NotificationsModule, CallsModule, LeadsModule],
   providers: [ScheduledJobsService],
   exports: [ScheduledJobsService],
 })
@@ -62,6 +63,7 @@ export class ScheduledModule implements OnModuleInit {
       [SCHEDULED_JOBS.dailyDigest]: () => this.jobs.dailyDigest(),
       [SCHEDULED_JOBS.dataRetention]: () => this.jobs.dataRetention(),
       [SCHEDULED_JOBS.fxRefresh]: () => this.jobs.fxRefresh(),
+      [SCHEDULED_JOBS.stuckDetector]: () => this.jobs.stuckDetector(),
     };
     for (const spec of SCHEDULES) {
       const handler = live[spec.name];

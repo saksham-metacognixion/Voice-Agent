@@ -92,8 +92,10 @@
       "numbers": "Numbers",
       "wallet": "Wallet",
       "settings": "Settings",
-      "help": "Help"
-    }
+      "help": "Help",
+      "leads": "Leads"
+    },
+    "leads": "Leads"
   },
   "shell": {
     "balance": "{credits} credits",
@@ -164,7 +166,9 @@
         "member_joined": "{email} joined the workspace",
         "member_joined_plain": "A new member joined the workspace",
         "rental_overdue": "A number’s monthly rental is overdue",
-        "auto_topup_failed": "Auto top-up failed: your card was declined"
+        "auto_topup_failed": "Auto top-up failed: your card was declined",
+        "leads_stuck": "{n, plural, one {# lead is stuck in its stage} other {# leads are stuck in their stages}}",
+        "leads_stuck_plain": "Some leads are stuck in their stages"
       }
     }
   },
@@ -457,7 +461,11 @@
     "FORWARDING_NUMBER_INVALID": "Your existing line was saved without its country code, so we will not call it. Correct it under Your existing line, then test again.",
     "PRICE_CHANGED": "The price has changed since this page loaded. Check the new price and confirm again.",
     "CURRENCY_LOCKED": "Your currency was fixed by your first purchase. Contact support to change it.",
-    "CURRENCY_UNAVAILABLE": "Prices in that currency are not available right now. Try again in a little while."
+    "CURRENCY_UNAVAILABLE": "Prices in that currency are not available right now. Try again in a little while.",
+    "LEADS_DISABLED": "Leads is not switched on for this workspace yet.",
+    "STAGE_HAS_LEADS": "This stage still holds leads. Move them to another stage first.",
+    "STAGE_HAS_HISTORY": "This stage has lead history and cannot be changed. You can rename it instead.",
+    "FUNNEL_HAS_LEADS": "This funnel still holds open leads. Close or move them first."
   },
   "validation": {
     "required": "Required",
@@ -3871,6 +3879,448 @@
       "dismiss": "Hide",
       "until": "Until {date}",
       "posted": "Posted {date}"
+    },
+    "funnels": {
+      "title": "Funnels",
+      "subtitle": "The stages a lead moves through, and what your agent does at each one.",
+      "new": "New funnel",
+      "empty": "No funnels yet",
+      "emptyHint": "Start from a template. You can change every stage afterwards.",
+      "loadFailed": "Your funnels could not be loaded",
+      "listLabel": "Funnels",
+      "archivedHeading": "Archived",
+      "default": "Default",
+      "archived": "Archived",
+      "edit": "Edit",
+      "view": "View",
+      "moreActions": "More actions for {name}",
+      "makeDefault": "Make default",
+      "archive": "Archive",
+      "defaultSet": "{name} is now the default funnel.",
+      "archivedToast": "{name} was archived.",
+      "atLimit": "{n, plural, one {Your plan includes # funnel.} other {Your plan includes # funnels.}} Archive one or move to a larger plan to add another.",
+      "noAgent": "No agent yet",
+      "createAgent": "Create agent",
+      "agentVersion": "{name}, version {version}",
+      "agentDraft": "{name}, version {version} (draft)",
+      "republish": "Stages changed since this version",
+      "conversionValue": "{pct}% ({days} d)",
+      "conversionDetail": "Won {won} of {entered} leads created in the last {days} days",
+      "conversionNone": "No leads entered this funnel in the last 30 days",
+      "columns": {
+        "name": "Funnel",
+        "stages": "Stages",
+        "lists": "Lists",
+        "agent": "Agent",
+        "conversion": "Conversion"
+      },
+      "archiveDialog": {
+        "title": "Archive {name}?",
+        "description": "An archived funnel takes no new leads and cannot be edited.",
+        "keeps": "Its stages and the history of its leads are kept.",
+        "noChanges": "You cannot bring it back from this screen."
+      },
+      "agentDialog": {
+        "title": "Outbound agents are not available yet",
+        "body": "Each funnel gets its own outbound agent, written from the stages you set here. Creating that agent is not built yet.",
+        "meanwhile": "Until then you can set up the stages, preview what the agent will be told, and test how a call would move a lead."
+      },
+      "newDialog": {
+        "title": "New funnel",
+        "description": "Pick the template closest to how you sell. Every stage can be changed afterwards.",
+        "noTemplates": "No templates are available. Please contact support.",
+        "template": "Template",
+        "stages": "{n, plural, one {# stage} other {# stages}}",
+        "name": "Name",
+        "nameHint": "Leave blank to use the template’s name.",
+        "created": "Funnel created.",
+        "create": "Create funnel"
+      },
+      "templates": {
+        "names": {
+          "inbound_lead": "Inbound lead funnel",
+          "outbound_list": "Outbound list funnel",
+          "quote": "Quote funnel",
+          "appointment": "Appointment funnel"
+        },
+        "descriptions": {
+          "inbound_lead": "For leads from your campaigns and website. Each one is called within minutes of arriving.",
+          "outbound_list": "For a list worked from top to bottom over days or weeks, such as old enquiries.",
+          "quote": "For trades and home services: book the visit, send the quote, follow up for a decision.",
+          "appointment": "For clinics, salons and consultations: schedule, confirm, and rebook a no-show."
+        }
+      },
+      "stageType": {
+        "won": "Won",
+        "lost": "Lost"
+      },
+      "notRunning": {
+        "title": "Saved, not running yet",
+        "timeRule": "Time rules are saved with the stage. Nothing acts on them yet, so no task is created and no lead is moved.",
+        "handoff": "Hand-off rules are saved with the funnel. Nothing acts on them yet, so no lead is handed to another funnel on its own."
+      },
+      "strip": {
+        "label": "Stages",
+        "add": "Add stage",
+        "reorderHint": "Drag a stage to reorder it, or use its arrow buttons. Won and Lost always come last.",
+        "drag": "Reorder {name}",
+        "moveEarlier": "Move {name} earlier",
+        "moveLater": "Move {name} later",
+        "leads": "{n, plural, one {# lead} other {# leads}}",
+        "unsaved": "Unsaved changes"
+      },
+      "stage": {
+        "key": "Key: {key}. Imports and the agent match this stage by its key, so it stays the same when you rename the stage.",
+        "name": "Name",
+        "description": "Description",
+        "problems": {
+          "name": "Give the stage a name.",
+          "agent_goal": "Say what the agent is trying to achieve in this stage.",
+          "exit_criterion": "Say what must be true for a lead to leave this stage.",
+          "time_rule": "Finish the time rule or switch it off.",
+          "capture_fields": "A choice field needs at least two choices."
+        },
+        "agent": {
+          "title": "What the agent does here",
+          "terminalHint": "Leads stop here, so the agent has no goal to work on. You can still rename the stage and set what happens on entry.",
+          "goal": "Agent goal",
+          "goalHint": "What the agent tries to achieve on a call with a lead in this stage.",
+          "exit": "Exit criterion",
+          "exitHint": "What must be true before the lead moves on. A call is judged against this.",
+          "mustNot": "Must not",
+          "mustNotHint": "Anything the agent must never do or say in this stage."
+        },
+        "fields": {
+          "title": "Details to capture",
+          "used": "{used} of {max} in this funnel",
+          "intro": "What the agent finds out in this stage. A required detail must be known before the lead can move on.",
+          "empty": "No details are captured in this stage.",
+          "what": "What to find out",
+          "keyLine": "Key: {key}",
+          "type": "Type",
+          "types": {
+            "text": "Text",
+            "number": "Number",
+            "bool": "Yes or no",
+            "date": "Date",
+            "enum": "One of a list"
+          },
+          "remove": "Remove {key}",
+          "choices": "Choices",
+          "choicesHint": "One per line, at least two.",
+          "required": "Required to leave this stage",
+          "add": "Add a detail",
+          "addHint": "For example \"Budget\" or \"Preferred date\".",
+          "full": "This funnel already uses all {max} details your plan includes.",
+          "addButton": "Add"
+        },
+        "calling": {
+          "title": "Calling",
+          "behaviour": "What happens to a lead in this stage",
+          "behaviourHint": {
+            "auto_call": "The agent calls the lead on the list’s schedule.",
+            "task": "Nobody is called. A task is created for your team.",
+            "stop": "Nobody is called and no task is created.",
+            "handoff": "Nobody is called. The lead waits for a person to take over."
+          },
+          "behaviours": {
+            "auto_call": "Agent calls",
+            "task": "Create a task",
+            "stop": "Do nothing",
+            "handoff": "Hand to a person"
+          },
+          "task": "Task",
+          "taskHint": "What your team is asked to do."
+        },
+        "cadence": {
+          "own": "Own retry schedule",
+          "ownHint": "Off: the list’s retry schedule applies.",
+          "maxAttempts": "Calls at most",
+          "retry": "Retry {n}",
+          "afterMinutes": "After a wait",
+          "nextMorning": "Next morning",
+          "minutes": "Minutes",
+          "removeRetry": "Remove retry {n}",
+          "addRetry": "Add retry",
+          "note": "Calling windows and daily limits still apply to every retry."
+        },
+        "stuck": {
+          "title": "When a lead is stuck",
+          "intro": "A lead is flagged as stuck when it stays in one stage too long. Funnel defaults: conversations {touches}, days {days}.",
+          "touches": "Conversations before stuck",
+          "days": "Days before stuck",
+          "blankDefault": "Leave blank to use the funnel’s default ({n}).",
+          "action": "What to do",
+          "actionHint": {
+            "none": "The lead is flagged and nothing else happens.",
+            "retry_alternate": "The agent takes the approach below on its next call.",
+            "task": "A task is created for your team.",
+            "handoff": "The lead is handed to another funnel after the wait you set.",
+            "mark_lost": "The lead is marked Lost."
+          },
+          "actions": {
+            "none": "Flag only",
+            "retry_alternate": "Try another approach",
+            "task": "Create a task",
+            "handoff": "Hand to another funnel",
+            "mark_lost": "Mark as Lost"
+          },
+          "approach": "Approach",
+          "approachHint": "What the agent should try instead.",
+          "task": "Task",
+          "taskHint": "What your team is asked to do.",
+          "toFunnel": "Funnel",
+          "noOtherFunnel": "Create another funnel first.",
+          "choose": "Choose",
+          "afterDays": "Days to wait"
+        },
+        "time": {
+          "title": "Time rule",
+          "on": "Act when a detail stays unknown",
+          "onHint": "For example: no budget after 48 hours creates a task.",
+          "notInPlan": "Your plan does not include time rules.",
+          "needsField": "Add a detail to capture first. A time rule waits on one.",
+          "field": "Detail",
+          "hours": "Hours to wait",
+          "then": "Then",
+          "actions": {
+            "task": "Create a task",
+            "move": "Move the lead"
+          },
+          "task": "Task",
+          "toStage": "Move to",
+          "choose": "Choose"
+        },
+        "alerts": {
+          "title": "Alerts",
+          "onEntry": "Tell the team when a lead enters",
+          "onEntryHint": "A notification for owners and admins.",
+          "sla": "Days a lead should spend here at most",
+          "slaHint": "A lead past this is marked overdue on the board."
+        },
+        "danger": {
+          "title": "Stage type",
+          "typeHint": "A funnel has exactly one Won and one Lost stage. This stage can take over from either while neither has ever held a lead.",
+          "makeWon": "Make this the Won stage",
+          "makeLost": "Make this the Lost stage",
+          "delete": "Delete stage"
+        }
+      },
+      "settings": {
+        "basics": "Funnel",
+        "name": "Name",
+        "nameMissing": "Give the funnel a name.",
+        "description": "Description",
+        "entry": {
+          "title": "How leads enter",
+          "lists": "Lead lists",
+          "listsCount": "{n, plural, one {# list feeds this funnel} other {# lists feed this funnel}}",
+          "listsNone": "No list feeds this funnel yet.",
+          "inbound": "Create a lead from an inbound call",
+          "inboundHint": "A new caller becomes a lead in this funnel.",
+          "stage": "Entry stage",
+          "stageHint": "Where a new lead starts."
+        },
+        "duplicates": {
+          "label": "When an import finds a person already in this funnel",
+          "hint": {
+            "skip": "The row is skipped and the lead is left as it is.",
+            "update_empty": "Only the details the lead does not have yet are filled in.",
+            "overwrite": "The file’s details replace the lead’s.",
+            "new_if_closed": "A new lead is created when the earlier one is closed. An open one is left as it is."
+          },
+          "options": {
+            "skip": "Skip the row",
+            "update_empty": "Fill empty details",
+            "overwrite": "Replace details",
+            "new_if_closed": "New lead if closed"
+          }
+        },
+        "movement": {
+          "title": "Moving leads",
+          "threshold": "Apply a move on its own at {pct}% confidence",
+          "thresholdHint": "Below this, a move waits for a person. A move to Won or back to an earlier stage always waits.",
+          "thresholdAria": "Confidence needed to apply a move",
+          "stuckTouches": "Conversations before stuck",
+          "stuckTouchesHint": "Used by every stage that sets no number of its own.",
+          "stuckDays": "Days before stuck",
+          "stuckDaysHint": "Used by every stage that sets no number of its own."
+        },
+        "handoff": {
+          "title": "Hand-off to another funnel",
+          "intro": "After a lead is won or lost here, start it again in another funnel. Consent and the lead’s details go with it.",
+          "notInPlan": "Your plan does not include automatic hand-offs. You can still hand a lead off from its card.",
+          "needsFunnel": "Create another funnel first. A hand-off needs one to send leads to.",
+          "from": "After",
+          "afterDays": "Days to wait",
+          "toFunnel": "Start in",
+          "unknownFunnel": "A funnel that is no longer available",
+          "toStage": "At stage",
+          "entryStage": "Its entry stage",
+          "reasons": "Only for these reasons",
+          "reasonsHint": "None ticked means every reason.",
+          "remove": "Remove rule",
+          "add": "Add rule"
+        }
+      },
+      "lostReasons": {
+        "not_interested": "Not interested",
+        "not_now": "Not now",
+        "no_budget": "No budget",
+        "chose_competitor": "Chose a competitor",
+        "unreachable": "Unreachable",
+        "wrong_number": "Wrong number",
+        "disqualified": "Disqualified",
+        "dnc": "Asked not to be called",
+        "other": "Other"
+      },
+      "playbook": {
+        "title": "Agent playbook",
+        "description": "What the agent is told about each stage, built from the saved funnel.",
+        "unsaved": "You have unsaved changes. Save them to see them here.",
+        "note": "This is the stage text only. The agent’s full script is written when its outbound agent is set up."
+      },
+      "addStage": {
+        "title": "Add stage",
+        "description": "The new stage goes in before Won and Lost. You can move it afterwards.",
+        "name": "Name",
+        "goal": "Agent goal",
+        "goalHint": "What the agent tries to achieve on a call with a lead in this stage.",
+        "exit": "Exit criterion",
+        "exitHint": "What must be true before the lead moves on.",
+        "added": "Stage added.",
+        "add": "Add stage"
+      },
+      "deleteStage": {
+        "title": "Delete {name}?",
+        "withLeads": "{n, plural, one {# lead is in this stage. Choose where it goes.} other {# leads are in this stage. Choose where they go.}}",
+        "empty": "No leads are in this stage.",
+        "moveTo": "Move leads to",
+        "moveHint": "Each lead’s history records the move.",
+        "choose": "Choose a stage",
+        "republish": "Past history keeps the stage’s name. An agent written for this funnel needs publishing again.",
+        "movedAndDeleted": "{n, plural, one {# lead moved and the stage deleted.} other {# leads moved and the stage deleted.}}",
+        "deleted": "Stage deleted.",
+        "confirmMove": "Move leads and delete",
+        "confirm": "Delete stage"
+      },
+      "setType": {
+        "title": {
+          "won": "Make {stage} the Won stage?",
+          "lost": "Make {stage} the Lost stage?"
+        },
+        "description": "{stage} takes the place of {old}, and {old} becomes an ordinary stage.",
+        "onlyUnused": "This works only while neither stage has ever held a lead.",
+        "nothingMoved": "No lead is moved and no history is changed.",
+        "blocked": {
+          "leads": "A lead is in {stage} or {old} now, so the type cannot change. You can rename the stage instead.",
+          "goal": "Give {old} an agent goal and an exit criterion first. It needs both as an ordinary stage."
+        },
+        "changed": "Stage type changed.",
+        "confirm": "Change type"
+      },
+      "test": {
+        "title": "Test with a transcript",
+        "description": "Paste a call and see how it would move a lead. Nothing is saved and no lead is changed.",
+        "stage": "The lead’s stage before the call",
+        "stageHint": "Unsaved stage changes are not used.",
+        "transcript": "Transcript",
+        "transcriptHint": "Label each line with who spoke, for example \"Agent:\" and \"User:\".",
+        "tooLong": "The transcript is too long. Keep it under 30,000 characters.",
+        "placeholder": "Agent: Hi, is this Maria?\nUser: Yes, this is Maria.",
+        "running": "Reading the call…",
+        "runAgain": "Run again",
+        "run": "Run test",
+        "result": {
+          "decision": {
+            "advance": "Move to {stage}",
+            "won": "Move to {stage}",
+            "regress": "Move back to {stage}",
+            "lost": "Lost: {reason}",
+            "stay": "Stay in this stage",
+            "stuck": "Stay, and flag as stuck"
+          },
+          "noReason": "no reason given",
+          "outcome": {
+            "apply": "Applied on its own",
+            "review": "Waits for a person",
+            "nothing": "Nothing changes"
+          },
+          "outcomeHint": {
+            "apply": "On a real call this move would be made without anyone looking.",
+            "review": "On a real call this would wait in the review queue for a person to decide.",
+            "nothing": "On a real call the lead would stay where it is."
+          },
+          "confidence": "Confidence",
+          "threshold": "Needed",
+          "call": "Call",
+          "sentiment": "Mood",
+          "percent": "{pct}%",
+          "callOutcome": {
+            "reached": "Reached",
+            "no_answer": "No answer",
+            "busy": "Busy",
+            "voicemail": "Voicemail",
+            "failed": "Failed",
+            "wrong_number": "Wrong number"
+          },
+          "sentiments": {
+            "positive": "Positive",
+            "neutral": "Neutral",
+            "negative": "Negative"
+          },
+          "skipped": "Stages skipped on the way: {stages}",
+          "adjustments": "What was checked",
+          "adjustment": {
+            "not_reached": "Nobody was reached, so nothing is decided from this call.",
+            "dnc_requested": "The person asked not to be called again, so the lead is Lost.",
+            "unknown_stage": "The suggested stage is not one this lead can move to, so it stays.",
+            "missing_required_fields": "Required details are still unknown: {fields}. The lead stays until they are known.",
+            "skip_stopped": "The move stopped early. A stage on the way still needs: {fields}.",
+            "lost_reason_missing": "No listed reason for losing the lead was found, so a person decides.",
+            "regress_to_review": "A move back to an earlier stage always waits for a person.",
+            "won_to_review": "A move to Won always waits for a person.",
+            "evidence_not_in_transcript": "A quote that is not in the transcript was left out.",
+            "no_evidence": "Nothing said on the call backs this up, so a person looks.",
+            "below_threshold": "Confidence is under this funnel’s threshold, so a person decides.",
+            "unknown_field": "Details that are not this funnel’s were left out: {fields}."
+          },
+          "evidence": "What was said",
+          "noEvidence": "No quote from the call supports this.",
+          "fields": "Details captured",
+          "unconfirmed": "Unconfirmed",
+          "summary": "Summary"
+        }
+      },
+      "builder": {
+        "loadFailed": "This funnel could not be loaded",
+        "notFound": "This funnel does not exist or is not in this workspace.",
+        "back": "All funnels",
+        "leave": {
+          "title": "Leave without saving?",
+          "description": "Your changes to this funnel have not been saved and will be lost.",
+          "confirm": "Leave"
+        },
+        "default": "Default",
+        "archived": "Archived",
+        "stagesUsed": "{used} of {max} stages",
+        "agentVersion": "{name}, version {version}",
+        "agentDraft": "{name}, version {version} (draft)",
+        "noAgent": "No agent yet",
+        "preview": "Preview agent playbook",
+        "test": "Test with a transcript",
+        "createAgent": "Create agent",
+        "publishAgent": "Publish agent",
+        "archivedNotice": "This funnel is archived and cannot be changed.",
+        "readOnly": "Only an owner or admin can change a funnel.",
+        "republishNotice": "The stages changed after {name} was written. Publish the agent again so it follows them.",
+        "saved": "Funnel saved.",
+        "tabs": {
+          "stages": "Stages",
+          "settings": "Settings"
+        },
+        "stagesFull": "This funnel has all {max} stages your plan includes."
+      }
     }
   },
   "impersonation": {

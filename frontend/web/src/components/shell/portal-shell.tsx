@@ -1,3 +1,4 @@
+import { useApi, useGetFlags } from '@portal/api-client';
 import { Alert, Button, Logo, Separator, Sheet, SheetContent, SheetDescription, SheetTitle, ThemeToggle, cn } from '@portal/ui';
 import { LanguageMenu } from './language-switcher';
 import { MoreHorizontal } from 'lucide-react';
@@ -14,7 +15,7 @@ import { BalancePill } from './balance-pill';
 import { NotificationsBell } from './notifications-bell';
 import { UnpublishedChip } from './unpublished-chip';
 import { MfaBanner } from './mfa-banner';
-import { NAV_GROUPS, NAV_ITEMS, TAB_BAR_KEYS, isNavActive, type NavItem } from './nav-items';
+import { NAV_GROUPS, NAV_ITEMS, TAB_BAR_KEYS, isNavActive, visibleNav, type NavItem } from './nav-items';
 import { UserMenu } from './user-menu';
 import { WorkspaceSwitcher } from './workspace-switcher';
 
@@ -125,7 +126,8 @@ function BottomTabBar() {
   React.useEffect(() => setMoreOpen(false), [pathname]);
 
   const tabs = TAB_BAR_KEYS.map((key) => NAV_ITEMS.find((i) => i.key === key)!);
-  const overflow = NAV_ITEMS.filter((i) => !TAB_BAR_KEYS.includes(i.key));
+  const flags = useNavFlags();
+  const overflow = visibleNav(NAV_ITEMS, flags).filter((i) => !TAB_BAR_KEYS.includes(i.key));
   const overflowActive = overflow.some((i) => isNavActive(i, pathname));
 
   return (
@@ -192,15 +194,22 @@ function TabLink({ item, active }: { item: NavItem; active: boolean }) {
   );
 }
 
+/** The workspace's feature flags, for nav items that exist only behind one. Shared with every other `GET /flags` reader. */
+function useNavFlags(): Record<string, boolean> | undefined {
+  const api = useApi();
+  return useGetFlags(api, { staleTime: 60_000 }).data?.flags;
+}
+
 function SidebarNav() {
   const t = useTranslations();
   const pathname = usePathname();
+  const flags = useNavFlags();
   return (
     <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-2" aria-label={t('nav.main')}>
       {NAV_GROUPS.map((group, gi) => (
         <div key={group.key} className="flex flex-col gap-0.5">
           <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{t(`nav.${group.key}`)}</p>
-          {group.items.map((item) => {
+          {visibleNav(group.items, flags).map((item) => {
             const active = isNavActive(item, pathname);
             return (
               <Link

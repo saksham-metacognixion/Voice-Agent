@@ -74,3 +74,4 @@ Template:
 - [0051 — Google Calendar: connecting the account and choosing a calendar](0051-google-calendar-connection.md)
 - [0052 — Booking: settings, free times and double-booking protection](0052-booking-settings-availability-double-booking.md)
 - [0053 — Leads (CRM): dialing a consented lead, the AI after a call, and the data model](0053-leads-module-foundation.md)
+- [0054 — Leads (CRM): connecting other CRMs, in P1 (proposed)](0054-crm-integrations-in-p1.md)

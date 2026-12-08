@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { type agentTier, planTier } from './enums.js';
 import { outboundPolicy } from './outbound.js';
 import { currencyCode, fxQuote } from './currency.js';
+import { leadLimits } from './leads.js';
 
 /**
  * The versioned pricing snapshot stored in `pricing_configs.config_json` (admin §5.1).
@@ -47,6 +48,8 @@ export const pricingPack = z.object({
   max_agents: z.number().int().min(0),
   max_numbers: z.number().int().min(0),
   feature_gates: z.array(featureGate).default([]),
+  /** Leads limits (CRM §5.10, §11). Left out = `DEFAULT_LEAD_LIMITS` of the tier. */
+  leads: leadLimits.optional(),
   badge: z.string().nullable().default(null),
   description: z.string().nullable().default(null),
   sort_order: z.number().int().default(0),
@@ -104,6 +107,7 @@ export const trialCaps = z.object({
   max_agents: z.number().int().min(0),
   max_numbers: z.number().int().min(0),
   feature_gates: z.array(featureGate).default([]),
+  leads: leadLimits.optional(),
 });
 
 export const pricingConfig = z.object({

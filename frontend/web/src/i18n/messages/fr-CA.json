@@ -92,8 +92,10 @@
       "numbers": "Numéros",
       "wallet": "Portefeuille",
       "settings": "Paramètres",
-      "help": "Aide"
-    }
+      "help": "Aide",
+      "leads": "Clients pot."
+    },
+    "leads": "Clients potentiels"
   },
   "shell": {
     "balance": "{credits} crédits",
@@ -164,7 +166,9 @@
         "member_joined": "{email} a rejoint l’espace de travail",
         "member_joined_plain": "Un nouveau membre a rejoint l’espace de travail",
         "rental_overdue": "La location mensuelle d’un numéro est en retard",
-        "auto_topup_failed": "La recharge automatique a échoué : votre carte a été refusée"
+        "auto_topup_failed": "La recharge automatique a échoué : votre carte a été refusée",
+        "leads_stuck": "{n, plural, one {# client potentiel est bloqué à son étape} other {# clients potentiels sont bloqués à leur étape}}",
+        "leads_stuck_plain": "Des clients potentiels sont bloqués à leur étape"
       }
     }
   },
@@ -457,7 +461,11 @@
     "FORWARDING_NUMBER_INVALID": "Votre ligne actuelle a été enregistrée sans l’indicatif de pays, nous ne l’appellerons donc pas. Corrigez-la sous Votre ligne actuelle, puis refaites le test.",
     "PRICE_CHANGED": "Le prix a changé depuis le chargement de cette page. Vérifiez le nouveau prix, puis confirmez de nouveau.",
     "CURRENCY_LOCKED": "Votre devise a été fixée par votre premier achat. Communiquez avec le soutien pour la modifier.",
-    "CURRENCY_UNAVAILABLE": "Les prix dans cette devise ne sont pas offerts pour le moment. Réessayez un peu plus tard."
+    "CURRENCY_UNAVAILABLE": "Les prix dans cette devise ne sont pas offerts pour le moment. Réessayez un peu plus tard.",
+    "LEADS_DISABLED": "Les clients potentiels ne sont pas encore activés pour cet espace de travail.",
+    "STAGE_HAS_LEADS": "Cette étape contient encore des clients potentiels. Déplacez-les d’abord vers une autre étape.",
+    "STAGE_HAS_HISTORY": "Cette étape a un historique de clients potentiels et ne peut pas être modifiée. Vous pouvez la renommer.",
+    "FUNNEL_HAS_LEADS": "Cet entonnoir contient encore des clients potentiels ouverts. Fermez-les ou déplacez-les d’abord."
   },
   "validation": {
     "required": "Obligatoire",
@@ -3871,6 +3879,448 @@
       "dismiss": "Masquer",
       "until": "Jusqu’au {date}",
       "posted": "Publié le {date}"
+    },
+    "funnels": {
+      "title": "Entonnoirs",
+      "subtitle": "Les étapes que traverse un client potentiel, et ce que fait votre agent à chacune.",
+      "new": "Nouvel entonnoir",
+      "empty": "Aucun entonnoir pour l’instant",
+      "emptyHint": "Partez d’un modèle. Vous pourrez modifier chaque étape ensuite.",
+      "loadFailed": "Impossible de charger vos entonnoirs",
+      "listLabel": "Entonnoirs",
+      "archivedHeading": "Archivés",
+      "default": "Par défaut",
+      "archived": "Archivé",
+      "edit": "Modifier",
+      "view": "Afficher",
+      "moreActions": "Autres actions pour {name}",
+      "makeDefault": "Définir par défaut",
+      "archive": "Archiver",
+      "defaultSet": "{name} est maintenant l’entonnoir par défaut.",
+      "archivedToast": "{name} a été archivé.",
+      "atLimit": "{n, plural, one {Votre formule comprend # entonnoir.} other {Votre formule comprend # entonnoirs.}} Archivez-en un ou passez à une formule supérieure pour en ajouter un autre.",
+      "noAgent": "Aucun agent pour l’instant",
+      "createAgent": "Créer un agent",
+      "agentVersion": "{name}, version {version}",
+      "agentDraft": "{name}, version {version} (brouillon)",
+      "republish": "Les étapes ont changé depuis cette version",
+      "conversionValue": "{pct} % ({days} j)",
+      "conversionDetail": "{won} gagnés sur {entered} clients potentiels créés dans les {days} derniers jours",
+      "conversionNone": "Aucun client potentiel n’est entré dans cet entonnoir dans les 30 derniers jours",
+      "columns": {
+        "name": "Entonnoir",
+        "stages": "Étapes",
+        "lists": "Listes",
+        "agent": "Agent",
+        "conversion": "Conversion"
+      },
+      "archiveDialog": {
+        "title": "Archiver {name} ?",
+        "description": "Un entonnoir archivé ne reçoit plus de clients potentiels et ne peut plus être modifié.",
+        "keeps": "Ses étapes et l’historique de ses clients potentiels sont conservés.",
+        "noChanges": "Vous ne pouvez pas le rétablir à partir de cet écran."
+      },
+      "agentDialog": {
+        "title": "Les agents d’appels sortants ne sont pas encore offerts",
+        "body": "Chaque entonnoir a son propre agent d’appels sortants, rédigé à partir des étapes que vous définissez ici. La création de cet agent n’est pas encore offerte.",
+        "meanwhile": "D’ici là, vous pouvez définir les étapes, voir ce qui sera dit à l’agent et tester comment un appel ferait avancer un client potentiel."
+      },
+      "newDialog": {
+        "title": "Nouvel entonnoir",
+        "description": "Choisissez le modèle le plus proche de votre façon de vendre. Chaque étape peut être modifiée ensuite.",
+        "noTemplates": "Aucun modèle n’est offert. Veuillez communiquer avec le soutien.",
+        "template": "Modèle",
+        "stages": "{n, plural, one {# étape} other {# étapes}}",
+        "name": "Nom",
+        "nameHint": "Laissez vide pour utiliser le nom du modèle.",
+        "created": "Entonnoir créé.",
+        "create": "Créer l’entonnoir"
+      },
+      "templates": {
+        "names": {
+          "inbound_lead": "Entonnoir de demandes entrantes",
+          "outbound_list": "Entonnoir de liste d’appels",
+          "quote": "Entonnoir de soumissions",
+          "appointment": "Entonnoir de rendez-vous"
+        },
+        "descriptions": {
+          "inbound_lead": "Pour les clients potentiels venus de vos campagnes et de votre site Web. Chacun est appelé quelques minutes après son arrivée.",
+          "outbound_list": "Pour une liste traitée de haut en bas sur plusieurs jours ou semaines, comme d’anciennes demandes.",
+          "quote": "Pour les métiers et les services à domicile : fixer la visite, envoyer la soumission, relancer pour une décision.",
+          "appointment": "Pour les cliniques, les salons et les consultations : planifier, confirmer et reprendre un rendez-vous manqué."
+        }
+      },
+      "stageType": {
+        "won": "Gagné",
+        "lost": "Perdu"
+      },
+      "notRunning": {
+        "title": "Enregistré, pas encore en fonction",
+        "timeRule": "Les règles de délai sont enregistrées avec l’étape. Rien ne les applique pour l’instant : aucune tâche n’est créée et aucun client potentiel n’est déplacé.",
+        "handoff": "Les règles de transfert sont enregistrées avec l’entonnoir. Rien ne les applique pour l’instant : aucun client potentiel n’est transféré automatiquement vers un autre entonnoir."
+      },
+      "strip": {
+        "label": "Étapes",
+        "add": "Ajouter une étape",
+        "reorderHint": "Faites glisser une étape pour la déplacer, ou utilisez ses flèches. Gagné et Perdu restent toujours à la fin.",
+        "drag": "Déplacer {name}",
+        "moveEarlier": "Déplacer {name} plus tôt",
+        "moveLater": "Déplacer {name} plus tard",
+        "leads": "{n, plural, one {# client potentiel} other {# clients potentiels}}",
+        "unsaved": "Modifications non enregistrées"
+      },
+      "stage": {
+        "key": "Clé : {key}. Les importations et l’agent reconnaissent cette étape par sa clé, qui ne change pas quand vous renommez l’étape.",
+        "name": "Nom",
+        "description": "Description",
+        "problems": {
+          "name": "Donnez un nom à l’étape.",
+          "agent_goal": "Indiquez ce que l’agent cherche à obtenir à cette étape.",
+          "exit_criterion": "Indiquez ce qui doit être vrai pour qu’un client potentiel quitte cette étape.",
+          "time_rule": "Terminez la règle de délai ou désactivez-la.",
+          "capture_fields": "Un champ à choix a besoin d’au moins deux choix."
+        },
+        "agent": {
+          "title": "Ce que fait l’agent ici",
+          "terminalHint": "Les clients potentiels s’arrêtent ici, l’agent n’a donc aucun objectif à poursuivre. Vous pouvez quand même renommer l’étape et choisir ce qui se passe à l’entrée.",
+          "goal": "Objectif de l’agent",
+          "goalHint": "Ce que l’agent cherche à obtenir lors d’un appel avec un client potentiel à cette étape.",
+          "exit": "Critère de sortie",
+          "exitHint": "Ce qui doit être vrai avant que le client potentiel passe à la suite. Chaque appel est jugé selon ce critère.",
+          "mustNot": "À ne jamais faire",
+          "mustNotHint": "Tout ce que l’agent ne doit jamais faire ni dire à cette étape."
+        },
+        "fields": {
+          "title": "Renseignements à recueillir",
+          "used": "{used} sur {max} dans cet entonnoir",
+          "intro": "Ce que l’agent cherche à savoir à cette étape. Un renseignement obligatoire doit être connu avant que le client potentiel puisse avancer.",
+          "empty": "Aucun renseignement n’est recueilli à cette étape.",
+          "what": "Renseignement à obtenir",
+          "keyLine": "Clé : {key}",
+          "type": "Type",
+          "types": {
+            "text": "Texte",
+            "number": "Nombre",
+            "bool": "Oui ou non",
+            "date": "Date",
+            "enum": "Un choix dans une liste"
+          },
+          "remove": "Retirer {key}",
+          "choices": "Choix",
+          "choicesHint": "Un par ligne, au moins deux.",
+          "required": "Obligatoire pour quitter cette étape",
+          "add": "Ajouter un renseignement",
+          "addHint": "Par exemple « Budget » ou « Date souhaitée ».",
+          "full": "Cet entonnoir utilise déjà les {max} renseignements compris dans votre formule.",
+          "addButton": "Ajouter"
+        },
+        "calling": {
+          "title": "Appels",
+          "behaviour": "Ce qui arrive à un client potentiel à cette étape",
+          "behaviourHint": {
+            "auto_call": "L’agent appelle le client potentiel selon l’horaire de la liste.",
+            "task": "Personne n’est appelé. Une tâche est créée pour votre équipe.",
+            "stop": "Personne n’est appelé et aucune tâche n’est créée.",
+            "handoff": "Personne n’est appelé. Le client potentiel attend qu’une personne prenne le relais."
+          },
+          "behaviours": {
+            "auto_call": "L’agent appelle",
+            "task": "Créer une tâche",
+            "stop": "Ne rien faire",
+            "handoff": "Confier à une personne"
+          },
+          "task": "Tâche",
+          "taskHint": "Ce qui est demandé à votre équipe."
+        },
+        "cadence": {
+          "own": "Horaire de rappels propre à l’étape",
+          "ownHint": "Désactivé : l’horaire de rappels de la liste s’applique.",
+          "maxAttempts": "Nombre maximal d’appels",
+          "retry": "Rappel {n}",
+          "afterMinutes": "Après une attente",
+          "nextMorning": "Le lendemain matin",
+          "minutes": "Minutes",
+          "removeRetry": "Retirer le rappel {n}",
+          "addRetry": "Ajouter un rappel",
+          "note": "Les plages d’appels et les limites quotidiennes s’appliquent toujours à chaque rappel."
+        },
+        "stuck": {
+          "title": "Quand un client potentiel est bloqué",
+          "intro": "Un client potentiel est signalé comme bloqué quand il reste trop longtemps à une étape. Valeurs par défaut de l’entonnoir : conversations {touches}, jours {days}.",
+          "touches": "Conversations avant blocage",
+          "days": "Jours avant blocage",
+          "blankDefault": "Laissez vide pour utiliser la valeur par défaut de l’entonnoir ({n}).",
+          "action": "Quoi faire",
+          "actionHint": {
+            "none": "Le client potentiel est signalé et rien d’autre ne se passe.",
+            "retry_alternate": "L’agent adopte l’approche ci-dessous à son prochain appel.",
+            "task": "Une tâche est créée pour votre équipe.",
+            "handoff": "Le client potentiel est transféré vers un autre entonnoir après l’attente choisie.",
+            "mark_lost": "Le client potentiel est marqué Perdu."
+          },
+          "actions": {
+            "none": "Signaler seulement",
+            "retry_alternate": "Essayer une autre approche",
+            "task": "Créer une tâche",
+            "handoff": "Transférer vers un autre entonnoir",
+            "mark_lost": "Marquer comme Perdu"
+          },
+          "approach": "Approche",
+          "approachHint": "Ce que l’agent devrait essayer à la place.",
+          "task": "Tâche",
+          "taskHint": "Ce qui est demandé à votre équipe.",
+          "toFunnel": "Entonnoir",
+          "noOtherFunnel": "Créez d’abord un autre entonnoir.",
+          "choose": "Choisir",
+          "afterDays": "Jours d’attente"
+        },
+        "time": {
+          "title": "Règle de délai",
+          "on": "Agir quand un renseignement reste inconnu",
+          "onHint": "Par exemple : aucun budget après 48 heures crée une tâche.",
+          "notInPlan": "Votre formule ne comprend pas les règles de délai.",
+          "needsField": "Ajoutez d’abord un renseignement à recueillir. Une règle de délai en attend un.",
+          "field": "Renseignement",
+          "hours": "Heures d’attente",
+          "then": "Ensuite",
+          "actions": {
+            "task": "Créer une tâche",
+            "move": "Déplacer le client potentiel"
+          },
+          "task": "Tâche",
+          "toStage": "Déplacer vers",
+          "choose": "Choisir"
+        },
+        "alerts": {
+          "title": "Alertes",
+          "onEntry": "Aviser l’équipe quand un client potentiel entre",
+          "onEntryHint": "Une notification pour les propriétaires et les administrateurs.",
+          "sla": "Nombre maximal de jours à cette étape",
+          "slaHint": "Passé ce délai, le client potentiel est marqué en retard sur le tableau."
+        },
+        "danger": {
+          "title": "Type d’étape",
+          "typeHint": "Un entonnoir a exactement une étape Gagné et une étape Perdu. Cette étape peut remplacer l’une ou l’autre tant qu’aucune des deux n’a jamais contenu de client potentiel.",
+          "makeWon": "En faire l’étape Gagné",
+          "makeLost": "En faire l’étape Perdu",
+          "delete": "Supprimer l’étape"
+        }
+      },
+      "settings": {
+        "basics": "Entonnoir",
+        "name": "Nom",
+        "nameMissing": "Donnez un nom à l’entonnoir.",
+        "description": "Description",
+        "entry": {
+          "title": "Comment les clients potentiels entrent",
+          "lists": "Listes de clients potentiels",
+          "listsCount": "{n, plural, one {# liste alimente cet entonnoir} other {# listes alimentent cet entonnoir}}",
+          "listsNone": "Aucune liste n’alimente cet entonnoir pour l’instant.",
+          "inbound": "Créer un client potentiel à partir d’un appel entrant",
+          "inboundHint": "Un nouvel appelant devient un client potentiel dans cet entonnoir.",
+          "stage": "Étape d’entrée",
+          "stageHint": "Là où commence un nouveau client potentiel."
+        },
+        "duplicates": {
+          "label": "Quand une importation trouve une personne déjà dans cet entonnoir",
+          "hint": {
+            "skip": "La ligne est ignorée et le client potentiel reste tel quel.",
+            "update_empty": "Seuls les renseignements que le client potentiel n’a pas encore sont remplis.",
+            "overwrite": "Les renseignements du fichier remplacent ceux du client potentiel.",
+            "new_if_closed": "Un nouveau client potentiel est créé quand le précédent est fermé. Un client potentiel ouvert reste tel quel."
+          },
+          "options": {
+            "skip": "Ignorer la ligne",
+            "update_empty": "Remplir les champs vides",
+            "overwrite": "Remplacer les renseignements",
+            "new_if_closed": "Nouveau si fermé"
+          }
+        },
+        "movement": {
+          "title": "Déplacement des clients potentiels",
+          "threshold": "Appliquer un déplacement automatiquement à {pct} % de confiance",
+          "thresholdHint": "En dessous, un déplacement attend une personne. Un passage à Gagné ou un retour à une étape précédente attend toujours.",
+          "thresholdAria": "Confiance requise pour appliquer un déplacement",
+          "stuckTouches": "Conversations avant blocage",
+          "stuckTouchesHint": "Utilisé par chaque étape qui ne fixe pas sa propre valeur.",
+          "stuckDays": "Jours avant blocage",
+          "stuckDaysHint": "Utilisé par chaque étape qui ne fixe pas sa propre valeur."
+        },
+        "handoff": {
+          "title": "Transfert vers un autre entonnoir",
+          "intro": "Après qu’un client potentiel est gagné ou perdu ici, le faire repartir dans un autre entonnoir. Le consentement et ses renseignements le suivent.",
+          "notInPlan": "Votre formule ne comprend pas les transferts automatiques. Vous pouvez quand même transférer un client potentiel à partir de sa fiche.",
+          "needsFunnel": "Créez d’abord un autre entonnoir. Un transfert a besoin d’une destination.",
+          "from": "Après",
+          "afterDays": "Jours d’attente",
+          "toFunnel": "Repartir dans",
+          "unknownFunnel": "Un entonnoir qui n’est plus offert",
+          "toStage": "À l’étape",
+          "entryStage": "Son étape d’entrée",
+          "reasons": "Seulement pour ces raisons",
+          "reasonsHint": "Aucune case cochée signifie toutes les raisons.",
+          "remove": "Retirer la règle",
+          "add": "Ajouter une règle"
+        }
+      },
+      "lostReasons": {
+        "not_interested": "Pas intéressé",
+        "not_now": "Pas maintenant",
+        "no_budget": "Pas de budget",
+        "chose_competitor": "A choisi un concurrent",
+        "unreachable": "Injoignable",
+        "wrong_number": "Mauvais numéro",
+        "disqualified": "Non admissible",
+        "dnc": "A demandé de ne plus être appelé",
+        "other": "Autre"
+      },
+      "playbook": {
+        "title": "Guide de l’agent",
+        "description": "Ce qui est dit à l’agent pour chaque étape, à partir de l’entonnoir enregistré.",
+        "unsaved": "Vous avez des modifications non enregistrées. Enregistrez-les pour les voir ici.",
+        "note": "Ce texte ne couvre que les étapes. Le script complet de l’agent est rédigé à la configuration de son agent d’appels sortants."
+      },
+      "addStage": {
+        "title": "Ajouter une étape",
+        "description": "La nouvelle étape se place avant Gagné et Perdu. Vous pourrez la déplacer ensuite.",
+        "name": "Nom",
+        "goal": "Objectif de l’agent",
+        "goalHint": "Ce que l’agent cherche à obtenir lors d’un appel avec un client potentiel à cette étape.",
+        "exit": "Critère de sortie",
+        "exitHint": "Ce qui doit être vrai avant que le client potentiel passe à la suite.",
+        "added": "Étape ajoutée.",
+        "add": "Ajouter l’étape"
+      },
+      "deleteStage": {
+        "title": "Supprimer {name} ?",
+        "withLeads": "{n, plural, one {# client potentiel est à cette étape. Choisissez où il va.} other {# clients potentiels sont à cette étape. Choisissez où ils vont.}}",
+        "empty": "Aucun client potentiel n’est à cette étape.",
+        "moveTo": "Déplacer les clients potentiels vers",
+        "moveHint": "L’historique de chaque client potentiel garde la trace du déplacement.",
+        "choose": "Choisir une étape",
+        "republish": "L’historique conserve le nom de l’étape. Un agent rédigé pour cet entonnoir doit être publié de nouveau.",
+        "movedAndDeleted": "{n, plural, one {# client potentiel déplacé et l’étape supprimée.} other {# clients potentiels déplacés et l’étape supprimée.}}",
+        "deleted": "Étape supprimée.",
+        "confirmMove": "Déplacer et supprimer",
+        "confirm": "Supprimer l’étape"
+      },
+      "setType": {
+        "title": {
+          "won": "Faire de {stage} l’étape Gagné ?",
+          "lost": "Faire de {stage} l’étape Perdu ?"
+        },
+        "description": "{stage} prend la place de {old}, et {old} devient une étape ordinaire.",
+        "onlyUnused": "C’est possible seulement tant qu’aucune des deux étapes n’a jamais contenu de client potentiel.",
+        "nothingMoved": "Aucun client potentiel n’est déplacé et aucun historique n’est modifié.",
+        "blocked": {
+          "leads": "Un client potentiel se trouve à {stage} ou à {old}, le type ne peut donc pas changer. Vous pouvez renommer l’étape.",
+          "goal": "Donnez d’abord à {old} un objectif et un critère de sortie. Une étape ordinaire a besoin des deux."
+        },
+        "changed": "Type d’étape modifié.",
+        "confirm": "Changer le type"
+      },
+      "test": {
+        "title": "Tester avec une transcription",
+        "description": "Collez un appel et voyez comment il ferait avancer un client potentiel. Rien n’est enregistré et aucun client potentiel n’est modifié.",
+        "stage": "L’étape du client potentiel avant l’appel",
+        "stageHint": "Les modifications d’étape non enregistrées ne sont pas utilisées.",
+        "transcript": "Transcription",
+        "transcriptHint": "Indiquez qui parle au début de chaque ligne, par exemple « Agent: » et « User: ».",
+        "tooLong": "La transcription est trop longue. Limitez-la à 30 000 caractères.",
+        "placeholder": "Agent: Bonjour, est-ce bien Maria ?\nUser: Oui, c’est Maria.",
+        "running": "Lecture de l’appel…",
+        "runAgain": "Relancer",
+        "run": "Lancer le test",
+        "result": {
+          "decision": {
+            "advance": "Passer à {stage}",
+            "won": "Passer à {stage}",
+            "regress": "Revenir à {stage}",
+            "lost": "Perdu : {reason}",
+            "stay": "Rester à cette étape",
+            "stuck": "Rester, et signaler comme bloqué"
+          },
+          "noReason": "aucune raison donnée",
+          "outcome": {
+            "apply": "Appliqué automatiquement",
+            "review": "Attend une personne",
+            "nothing": "Rien ne change"
+          },
+          "outcomeHint": {
+            "apply": "Lors d’un vrai appel, ce déplacement serait fait sans que personne le vérifie.",
+            "review": "Lors d’un vrai appel, ce déplacement attendrait dans la file de révision qu’une personne décide.",
+            "nothing": "Lors d’un vrai appel, le client potentiel resterait où il est."
+          },
+          "confidence": "Confiance",
+          "threshold": "Requise",
+          "call": "Appel",
+          "sentiment": "Humeur",
+          "percent": "{pct} %",
+          "callOutcome": {
+            "reached": "Joint",
+            "no_answer": "Sans réponse",
+            "busy": "Occupé",
+            "voicemail": "Boîte vocale",
+            "failed": "Échec",
+            "wrong_number": "Mauvais numéro"
+          },
+          "sentiments": {
+            "positive": "Positive",
+            "neutral": "Neutre",
+            "negative": "Négative"
+          },
+          "skipped": "Étapes sautées en chemin : {stages}",
+          "adjustments": "Ce qui a été vérifié",
+          "adjustment": {
+            "not_reached": "Personne n’a été joint, donc rien n’est décidé à partir de cet appel.",
+            "dnc_requested": "La personne a demandé de ne plus être appelée, le client potentiel est donc Perdu.",
+            "unknown_stage": "L’étape proposée n’est pas une étape où ce client potentiel peut aller, il reste donc où il est.",
+            "missing_required_fields": "Des renseignements obligatoires sont encore inconnus : {fields}. Le client potentiel reste jusqu’à ce qu’ils soient connus.",
+            "skip_stopped": "Le déplacement s’est arrêté plus tôt. Une étape en chemin a encore besoin de : {fields}.",
+            "lost_reason_missing": "Aucune des raisons prévues n’a été trouvée pour la perte, une personne décide donc.",
+            "regress_to_review": "Un retour à une étape précédente attend toujours une personne.",
+            "won_to_review": "Un passage à Gagné attend toujours une personne.",
+            "evidence_not_in_transcript": "Une citation absente de la transcription a été écartée.",
+            "no_evidence": "Rien de ce qui a été dit pendant l’appel n’appuie cette décision, une personne vérifie donc.",
+            "below_threshold": "La confiance est sous le seuil de cet entonnoir, une personne décide donc.",
+            "unknown_field": "Des renseignements qui ne font pas partie de cet entonnoir ont été écartés : {fields}."
+          },
+          "evidence": "Ce qui a été dit",
+          "noEvidence": "Aucune citation de l’appel n’appuie cette décision.",
+          "fields": "Renseignements recueillis",
+          "unconfirmed": "Non confirmé",
+          "summary": "Résumé"
+        }
+      },
+      "builder": {
+        "loadFailed": "Impossible de charger cet entonnoir",
+        "notFound": "Cet entonnoir n’existe pas ou ne fait pas partie de cet espace de travail.",
+        "back": "Tous les entonnoirs",
+        "leave": {
+          "title": "Quitter sans enregistrer ?",
+          "description": "Vos modifications à cet entonnoir n’ont pas été enregistrées et seront perdues.",
+          "confirm": "Quitter"
+        },
+        "default": "Par défaut",
+        "archived": "Archivé",
+        "stagesUsed": "{used} étapes sur {max}",
+        "agentVersion": "{name}, version {version}",
+        "agentDraft": "{name}, version {version} (brouillon)",
+        "noAgent": "Aucun agent pour l’instant",
+        "preview": "Aperçu du guide de l’agent",
+        "test": "Tester avec une transcription",
+        "createAgent": "Créer un agent",
+        "publishAgent": "Publier l’agent",
+        "archivedNotice": "Cet entonnoir est archivé et ne peut pas être modifié.",
+        "readOnly": "Seuls un propriétaire ou un administrateur peuvent modifier un entonnoir.",
+        "republishNotice": "Les étapes ont changé après la rédaction de {name}. Publiez l’agent de nouveau pour qu’il les suive.",
+        "saved": "Entonnoir enregistré.",
+        "tabs": {
+          "stages": "Étapes",
+          "settings": "Paramètres"
+        },
+        "stagesFull": "Cet entonnoir compte les {max} étapes comprises dans votre formule."
+      }
     }
   },
   "impersonation": {

@@ -13,7 +13,7 @@ export const FEED_LIMIT = 20;
 
 export interface RecordInput {
   workspaceId: string;
-  kind: Extract<NotificationKind, 'message_captured' | 'number_active' | 'member_joined'>;
+  kind: Extract<NotificationKind, 'message_captured' | 'number_active' | 'member_joined' | 'leads_stuck'>;
   /** Exactly-once key, like an email's: a second record of the same event is a no-op. */
   dedupeKey: string;
   /** Customer-safe facts the bell shows (`feedMeta` picks the keys). */

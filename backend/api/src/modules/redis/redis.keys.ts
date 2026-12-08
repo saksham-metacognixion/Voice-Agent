@@ -99,6 +99,8 @@ export const redisKeys = {
   bookingLock: (workspaceId: string) => `lock:booking:{${workspaceId}}`,
   /** ADR 0047: W2 guided answers sent to the generation model in the current hour, per workspace. */
   briefAnswersWindow: (workspaceId: string) => `ratelimit:brief-answers:{${workspaceId}}`,
+  /** ADR 0053 §13: "Test with a transcript" runs sent to the model in the current hour, per workspace. */
+  testDecisionWindow: (workspaceId: string) => `ratelimit:test-decision:{${workspaceId}}`,
   /** A2 "Resend" cooldown for one person; the value is the epoch ms it started (ADR 0036). */
   verifyEmailCooldown: (userId: string) => `ratelimit:verify-email:{${userId}}`,
   /** A2 "Resend" sends in one clock hour (`hour` = epoch hours) for one person (ADR 0036). */

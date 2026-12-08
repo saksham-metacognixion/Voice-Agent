@@ -6,6 +6,7 @@ import { AutoTopupService, BillingService } from '../billing';
 import { ExchangeRatesService } from '../config';
 import { CallReconciliationService, ConcurrencyMonitorService, CallRetentionService, type PurgeTick } from '../calls';
 import { EventsService } from '../events';
+import { StuckLeadsService, type StuckTick } from '../leads';
 import { JobRecordsService, LOST_JOB_REASON, type LostJob, type ScheduleSpec, scheduleLockTtlS } from '../jobs';
 import { DailyDigestService, LowBalanceAlertsService, NotificationsService } from '../notifications';
 import { NumberRentalService } from '../numbers';
@@ -64,6 +65,7 @@ export class ScheduledJobsService {
     private readonly callRecoveryService: CallRecoveryService,
     private readonly retention: CallRetentionService,
     private readonly fx: ExchangeRatesService,
+    private readonly stuckLeads: StuckLeadsService,
   ) {}
 
   /** Consecutive skips per schedule, this process. A tick that runs resets its entry. */
@@ -126,6 +128,11 @@ export class ScheduledJobsService {
   /** §13.11 `number-rental`, hourly: every bought number past its anniversary (NumberRentalService). */
   numberRental(): Promise<{ due: number; charged: number; overdue: number; failed: number; credits: number }> {
     return this.rental.chargeDue();
+  }
+
+  /** CRM §14.5 `stuck-detector`, hourly: leads stuck at a stage, and their stage's playbook once (ADR 0053 §12). */
+  stuckDetector(): Promise<StuckTick> {
+    return this.stuckLeads.detect();
   }
 
   /** §17 `data-retention`, hourly: transcripts, recordings and the platform's copy past each workspace's retention (ADR 0035). */

@@ -100,6 +100,7 @@ export const ErrorCode = {
   FUNNEL_HAS_LEADS: 'FUNNEL_HAS_LEADS',
   /** ADR 0053: a stage holding leads cannot be deleted; move them first. */
   STAGE_HAS_LEADS: 'STAGE_HAS_LEADS',
+  STAGE_HAS_HISTORY: 'STAGE_HAS_HISTORY',
   /** ADR 0053: the person already has an open or parked lead in that funnel (one per contact per funnel). */
   LEAD_EXISTS: 'LEAD_EXISTS',
   /** D16: a SIP re-verify is already running for this number. */
@@ -273,6 +274,7 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   CONFLICT: 409,
   FUNNEL_HAS_LEADS: 409,
   STAGE_HAS_LEADS: 409,
+  STAGE_HAS_HISTORY: 409,
   LEAD_EXISTS: 409,
   SIP_VERIFY_IN_PROGRESS: 409,
   PURCHASES_PAUSED: 409,

@@ -5,6 +5,7 @@ import {
   type LeadDetail,
   type LeadField,
   type LeadHandoffRequest,
+  type LeadLimits,
   type LeadLink,
   type LeadTimelineItem,
   type LeadsBoardQuery,
@@ -32,7 +33,7 @@ import { cursorArgs, toPage } from '../../common/pagination';
 import type { WorkspaceContext } from '../auth';
 import { PlatformConfigService } from '../config';
 import { EventsService } from '../events';
-import { FunnelsService } from './funnels.service';
+import { FunnelsService, STORED_LEAD } from './funnels.service';
 import { assertLeadsEnabled } from './leads-flag';
 import {
   LEAD_INCLUDE,
@@ -181,8 +182,10 @@ export class LeadsService {
   async create(ctx: WorkspaceContext, input: CreateLeadRequest): Promise<LeadDetail> {
     await assertLeadsEnabled(this.config, ctx);
     if (!input.funnel_id) await this.funnels.ensureDefault(ctx);
+    const limits = await this.config.leadLimitsFor(ctx.workspaceId);
     const id = await this.unique('phone', () =>
       withWorkspace(ctx, async (db) => {
+        await this.assertRoom(db, ctx, limits);
         const tenant = await db.tenant.findUniqueOrThrow({ where: { id: ctx.workspaceId }, select: { country: true } });
         const phone = toLeadPhone(input.phone, tenant.country);
         if (!phone) throw invalid('phone', 'That is not a phone number we recognise.');
@@ -322,7 +325,8 @@ export class LeadsService {
   /** A new lead for the same person in another funnel, linked to this one (CRM §5.5). */
   async handoff(ctx: WorkspaceContext, id: string, input: LeadHandoffRequest): Promise<LeadDetail> {
     await assertLeadsEnabled(this.config, ctx);
-    const created = await this.unique('funnel_id', () => withWorkspace(ctx, (db) => this.handoffIn(db, ctx, id, input)));
+    const limits = await this.config.leadLimitsFor(ctx.workspaceId);
+    const created = await this.unique('funnel_id', () => withWorkspace(ctx, (db) => this.handoffIn(db, ctx, id, input, limits)));
     this.announce(ctx, [
       { leadId: id, type: 'updated' },
       { leadId: created, type: 'created' },
@@ -402,12 +406,13 @@ export class LeadsService {
       const owner = input.owner_user_id;
       await withWorkspace(ctx, (db) => this.assertMember(db, ctx, owner, 'owner_user_id'));
     }
+    const limits = await this.config.leadLimitsFor(ctx.workspaceId);
     let updated = 0;
     const skipped: LeadsBulkResponse['skipped'] = [];
     const changes: Change[] = [];
     for (const id of [...new Set(input.ids)]) {
       try {
-        const change = await this.bulkOne(ctx, id, input);
+        const change = await this.bulkOne(ctx, id, input, limits);
         if (change.length) {
           updated += 1;
           changes.push(...change);
@@ -422,7 +427,7 @@ export class LeadsService {
     return { updated, skipped };
   }
 
-  private bulkOne(ctx: WorkspaceContext, id: string, input: LeadsBulkRequest): Promise<Change[]> {
+  private bulkOne(ctx: WorkspaceContext, id: string, input: LeadsBulkRequest, limits: LeadLimits): Promise<Change[]> {
     const one = (type: Change['type']) => [{ leadId: id, type }];
     switch (input.action) {
       case 'move_stage':
@@ -431,7 +436,7 @@ export class LeadsService {
         );
       case 'handoff':
         return this.unique('funnel_id', async () => {
-          const created = await withWorkspace(ctx, (db) => this.handoffIn(db, ctx, id, { funnel_id: input.funnel_id, stage_id: input.stage_id }));
+          const created = await withWorkspace(ctx, (db) => this.handoffIn(db, ctx, id, { funnel_id: input.funnel_id, stage_id: input.stage_id }, limits));
           return [...one('updated'), { leadId: created, type: 'created' as const }];
         });
       case 'mark_dnc':
@@ -524,7 +529,8 @@ export class LeadsService {
   }
 
   /** The new lead's id. */
-  private async handoffIn(db: Db, ctx: WorkspaceContext, id: string, input: LeadHandoffRequest): Promise<string> {
+  private async handoffIn(db: Db, ctx: WorkspaceContext, id: string, input: LeadHandoffRequest, limits: LeadLimits): Promise<string> {
+    await this.assertRoom(db, ctx, limits);
     const lead = await this.load(db, ctx, id);
     if (input.funnel_id === lead.funnelId) throw invalid('funnel_id', 'Hand off to another funnel. Move the lead to a stage of this one instead.');
     const funnel = await db.funnel.findFirst({ where: { id: input.funnel_id, tenantId: ctx.workspaceId } });
@@ -560,6 +566,17 @@ export class LeadsService {
     await this.activity(db, ctx, lead.id, 'handoff', { to_lead_id: created.id, to_funnel_id: funnel.id, note: input.note ?? null });
     await this.audit(db, ctx, 'lead.handed_off', lead.id, { to_lead_id: created.id, to_funnel_id: funnel.id });
     return created.id;
+  }
+
+  /**
+   * "Leads stored" (CRM §11): a new lead is refused once the plan's count is reached. Under a
+   * per-workspace lock, so two creates at once cannot both take the last place.
+   */
+  private async assertRoom(db: Db, ctx: WorkspaceContext, limits: LeadLimits): Promise<void> {
+    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'leads:' + ctx.workspaceId}))`;
+    const stored = await db.lead.count({ where: { tenantId: ctx.workspaceId, ...STORED_LEAD } });
+    if (stored < limits.max_leads) return;
+    throw new AppError('PLAN_LIMIT', `Your plan stores ${limits.max_leads.toLocaleString('en-US')} leads and all of them are in use. Delete leads you no longer need, or move to a larger plan.`);
   }
 
   /** False when the phone was already on the list: no second entry, no second audit row. */

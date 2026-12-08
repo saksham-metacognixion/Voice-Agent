@@ -44,9 +44,10 @@ export function useServerCopy() {
   const tf = useTranslations('dashboard.agents.prompt.findings');
   const tl = useTranslations('dashboard.calls');
   const tv = useTranslations('wizard.w3.accents');
+  const tfu = useTranslations('dashboard.funnels.templates');
   return React.useMemo(() => {
     const english = locale === 'en';
-    const pick = (t: typeof tc | typeof tf, key: string, fallback: string) => (!english && t.has(key) ? t(key) : fallback);
+    const pick = (t: typeof tc | typeof tf | typeof tfu, key: string, fallback: string) => (!english && t.has(key) ? t(key) : fallback);
     return {
       /**
        * A free-text sentence from the API (a job's `customer_reason`, an activation's error).
@@ -79,6 +80,9 @@ export function useServerCopy() {
       /** The platform's `disconnection_reason` (`user_hangup`). */
       disconnection: (reason: string) => pick(tl, `disconnect.${reason}`, humanise(reason)),
       /** A voice's accent from the catalogue ("American"); free text, so an unknown one is shown as it is. */
+      /** A funnel template of the staff catalogue (CRM §5.3); one staff added later is shown as staff wrote it. */
+      funnelTemplateName: (id: string, name: string) => pick(tfu, `names.${id}`, name),
+      funnelTemplateDescription: (id: string, description: string) => pick(tfu, `descriptions.${id}`, description),
       accent: (accent: string) => pick(tv, accent.trim().toLowerCase().replace(/[^a-z]+/g, '_'), accent),
       /** A pack's `badge` / `description` from the pricing config, while it is still the seeded English line. */
       packText: (text: string): string => {
@@ -107,5 +111,5 @@ export function useServerCopy() {
         return { steps: guide.steps.map(line('steps')), disable_steps: guide.disable_steps.map(line('disable_steps')), notes: guide.notes.map(line('notes')) };
       },
     };
-  }, [locale, tc, tf, tl, tv]);
+  }, [locale, tc, tf, tl, tv, tfu]);
 }

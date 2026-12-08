@@ -58,8 +58,9 @@ export type UpdateNotificationSettingsRequest = z.infer<typeof updateNotificatio
  * The kinds the bell shows, from the `notifications` outbox rows the workspace already
  * writes (§13.1). The spec names five (§7.2): low balance, new messages captured, number
  * provisioning done, failed auto top-up, member joined; the rental and release rows ride
- * along because they are the same outbox. Emails that are not news to a member (the daily
- * digest, an invitation, a purchase review) are never listed.
+ * along because they are the same outbox, and so does `leads_stuck` (CRM §9.2 step 8: the
+ * owner hears when leads get stuck; `meta.count`). Emails that are not news to a member (the
+ * daily digest, an invitation, a purchase review) are never listed.
  */
 export const notificationKind = z.enum([
   'low_balance',
@@ -69,6 +70,7 @@ export const notificationKind = z.enum([
   'member_joined',
   'rental_overdue',
   'number_released',
+  'leads_stuck',
 ]);
 export type NotificationKind = z.infer<typeof notificationKind>;
 

@@ -44,6 +44,13 @@ export const routes = {
     /** `/app/agents/[id]/*` in the spec (D3); a static export cannot serve the segment, so it is `?id=&tab=`. */
     agentDetail: '/app/agents/detail/',
     numbers: '/app/numbers/',
+    /**
+     * CRM §10: every Leads screen lives under `/app/leads`. The C1 board will be `/app/leads/`
+     * itself; until it exists the nav's Leads item opens the funnels list (ADR 0053 §14).
+     */
+    leads: '/app/leads/',
+    /** C6: `/app/leads/funnels/[id]` in the spec, `?id=` in the export. */
+    leadFunnels: '/app/leads/funnels/',
     wallet: '/app/wallet/',
     settings: '/app/settings/',
     help: '/app/help/',
@@ -169,6 +176,13 @@ export function agentPath(agentId: string, tab: AgentTab = 'overview'): string {
   const query = new URLSearchParams({ id: agentId });
   if (tab !== 'overview') query.set('tab', tab);
   return `${routes.app.agentDetail}?${query.toString()}`;
+}
+
+/** C6 builder for one funnel; `stage` opens that stage in the editor. */
+export function funnelPath(funnelId: string, stageId?: string): string {
+  const query = new URLSearchParams({ id: funnelId });
+  if (stageId) query.set('stage', stageId);
+  return `${routes.app.leadFunnels}?${query.toString()}`;
 }
 
 /** D2's detail drawer: `/app/calls/[id]` in the spec, `?call=` in the export. */

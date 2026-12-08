@@ -237,3 +237,51 @@ export const BRIEF_FROM_ANSWERS_JSON_SCHEMA = {
   required: Object.keys(BRIEF_FROM_ANSWERS_PROPERTIES) as Array<keyof typeof BRIEF_FROM_ANSWERS_PROPERTIES>,
   properties: BRIEF_FROM_ANSWERS_PROPERTIES,
 } as const;
+
+/**
+ * ADR 0053 §13 — a finished call read against a funnel (CRM Appendix C, the part the
+ * decision needs). Every property is required and an empty value means "nothing": optional
+ * properties are what made this endpoint answer `Schema is too complex` (ADR 0047). Lists,
+ * never records, for the same reason the brief's hours are a list.
+ */
+export const CALL_READING_JSON_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['attempt_outcome', 'summary', 'sentiment', 'field_updates', 'objections', 'dnc_requested', 'stage_decision'],
+  properties: {
+    attempt_outcome: { type: 'string', enum: ['reached', 'no_answer', 'busy', 'voicemail', 'failed', 'wrong_number'] },
+    summary: { type: 'string', description: 'What happened on the call, in at most 60 words.' },
+    sentiment: { type: 'string', enum: ['positive', 'neutral', 'negative'] },
+    field_updates: {
+      type: 'array',
+      description: 'One entry per capture field the caller gave a value for. Empty when none.',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['key', 'value', 'confidence', 'evidence'],
+        properties: {
+          key: { type: 'string', description: 'A capture field key of the funnel, exactly as given.' },
+          value: { type: 'string', description: 'The value in a few words. "true" or "false" for a yes/no field.' },
+          confidence: { type: 'number', description: '0 to 1.' },
+          evidence: { type: 'string', description: "The caller's own words, copied exactly from the transcript." },
+        },
+      },
+    },
+    objections: { type: 'array', items: { type: 'string' }, description: 'Concerns the caller raised, a few words each. Empty when none.' },
+    dnc_requested: { type: 'boolean', description: 'True only when the caller asked not to be called again.' },
+    stage_decision: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['decision', 'to_stage', 'confidence', 'evidence', 'reason', 'lost_reason', 'stuck_blocker'],
+      properties: {
+        decision: { type: 'string', enum: ['advance', 'stay', 'stuck', 'lost', 'regress'] },
+        to_stage: { type: 'string', description: 'The stage key the lead should be at for advance or regress. Empty otherwise.' },
+        confidence: { type: 'number', description: '0 to 1.' },
+        evidence: { type: 'array', items: { type: 'string' }, description: 'One to three quotes copied exactly from the transcript.' },
+        reason: { type: 'string', description: 'One sentence.' },
+        lost_reason: { type: 'string', enum: ['', 'not_interested', 'not_now', 'no_budget', 'chose_competitor', 'wrong_number', 'disqualified', 'other'] },
+        stuck_blocker: { type: 'string', description: 'The capture field key the lead is stuck on. Empty when none.' },
+      },
+    },
+  },
+} as const;

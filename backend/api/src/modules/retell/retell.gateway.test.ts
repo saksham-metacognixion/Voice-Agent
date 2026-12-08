@@ -190,6 +190,22 @@ describe('Retell projection', () => {
     expect(body.response_engine).toEqual({ type: 'retell-llm', llm_id: 'llm_1' });
   });
 
+  // The platform retired the top-level `model` field on an LLM (support ends 31 Jan 2027).
+  it('sends the model inside model_config, on create and on update, and never as a top-level field', async () => {
+    const gw = gateway();
+    const create = vi.spyOn(gw.client.llm, 'create').mockResolvedValue({} as never);
+    const update = vi.spyOn(gw.client.llm, 'update').mockResolvedValue({} as never);
+    const spec = { prompt: 'A prompt.', model: 'gpt-4.1-mini' as const };
+    await gw.createLlm(spec);
+    await gw.updateLlm('llm_1', spec);
+    for (const body of [create.mock.calls[0]![0], update.mock.calls[0]![1]]) {
+      expect(body.model_config).toEqual({ type: 'cascading', primary: { model: 'gpt-4.1-mini' } });
+      for (const legacy of ['model', 's2s_model', 'model_high_priority', 'model_ultrafast', 'model_choice', 'backup_model', 'model_temperature']) {
+        expect(body).not.toHaveProperty(legacy);
+      }
+    }
+  });
+
   // ADR 0035 (audit §6.1 #1): "Recording off" is the platform's storage setting, on create and on update.
   it('sends recording off as basic_attributes_only, on as everything, and mirrors the retention', async () => {
     expect(dataStorageSettingFor(true)).toBe('everything');

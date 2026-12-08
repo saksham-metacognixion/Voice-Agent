@@ -4,7 +4,7 @@ import { useApi, useListNotifications, useMarkNotificationsSeen } from '@portal/
 import type { NotificationItemResponse } from '@portal/schemas';
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, cn } from '@portal/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, Coins, CreditCard, MessageSquare, Phone, PhoneOff, UserPlus } from 'lucide-react';
+import { Bell, Coins, CreditCard, Hourglass, MessageSquare, Phone, PhoneOff, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import * as React from 'react';
@@ -22,6 +22,7 @@ const ICONS = {
   number_active: Phone,
   number_released: PhoneOff,
   member_joined: UserPlus,
+  leads_stuck: Hourglass,
 } as const;
 
 /**
@@ -129,6 +130,8 @@ function NotificationLine({ item, unread, now }: { item: NotificationItemRespons
         return typeof meta.email === 'string' && meta.email ? t('member_joined', { email: meta.email }) : t('member_joined_plain');
       case 'rental_overdue':
         return t('rental_overdue');
+      case 'leads_stuck':
+        return typeof meta.count === 'number' && meta.count > 0 ? t('leads_stuck', { n: meta.count }) : t('leads_stuck_plain');
       case 'auto_topup_failed':
       default:
         return t('auto_topup_failed');

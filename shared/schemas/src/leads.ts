@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isoDateTime, paginationQuery, uuid } from './common.js';
+import type { PlanTier } from './enums.js';
 
 /*
  * Leads (CRM spec §5, ADR 0053): funnels and their stages. The shape rules of a funnel are
@@ -133,6 +134,40 @@ export const funnelHandoffRule = z.object({
 });
 export type FunnelHandoffRule = z.infer<typeof funnelHandoffRule>;
 
+/** The window `funnelConversion` looks back over: the "Conv. 30d" of CRM §10 C1. */
+export const FUNNEL_CONVERSION_DAYS = 30;
+
+/** The funnel's outbound agent as the funnels list names it (CRM §10 C6: "agent Sophie v4"). */
+export const funnelAgent = z.object({
+  id: uuid,
+  name: z.string(),
+  /** The published version, which is the one that rings leads; the newest draft before the first publish. */
+  version_no: z.number().int().nullable(),
+  published: z.boolean(),
+  /** The funnel `playbook_version` that version was written from; lower than the funnel's = republish. */
+  playbook_version: z.number().int().nullable(),
+});
+export type FunnelAgent = z.infer<typeof funnelAgent>;
+
+/**
+ * Funnel conversion (CRM §5.9): of the leads that entered in the window, how many ever
+ * reached Won. Counts travel with the percentage so the screen can say "5 of 45".
+ */
+export const funnelConversion = z.object({
+  window_days: z.number().int(),
+  entered: z.number().int(),
+  won: z.number().int(),
+  pct: z.number().int(),
+});
+export type FunnelConversion = z.infer<typeof funnelConversion>;
+
+/** Null with no lead entered in the window: nothing to divide by is not 0 %. */
+export function conversionOf(entered: number, won: number, windowDays: number = FUNNEL_CONVERSION_DAYS): FunnelConversion | null {
+  if (entered <= 0) return null;
+  const reached = Math.min(Math.max(won, 0), entered);
+  return { window_days: windowDays, entered, won: reached, pct: Math.round((reached / entered) * 100) };
+}
+
 export const funnelResponse = z.object({
   id: uuid,
   name: z.string(),
@@ -152,13 +187,56 @@ export const funnelResponse = z.object({
   agent_id: uuid.nullable(),
   /** Goes up with every stage change the agent's stage playbook is written from. */
   playbook_version: z.number().int(),
+  /** Lists feeding the funnel, archived ones left out. */
+  list_count: z.number().int(),
+  /** Null until the funnel has an outbound agent. */
+  agent: funnelAgent.nullable(),
+  conversion: funnelConversion.nullable(),
   stages: z.array(stageResponse),
   created_at: isoDateTime,
   updated_at: isoDateTime,
 });
 export type FunnelResponse = z.infer<typeof funnelResponse>;
 
-export const funnelsResponse = z.object({ funnels: z.array(funnelResponse) });
+/**
+ * What a plan allows in Leads (CRM §5.10, §11 "Leads stored"). Rides on the pack as
+ * `pricingPack.leads`, beside `max_agents`, so staff set it where the other caps are (SA5 Packs).
+ */
+export const leadLimits = z.object({
+  /** Active funnels. Archived ones are history and are not counted. */
+  max_funnels: z.number().int().min(1),
+  /** Won and Lost included, as in CRM §5.1's "3–12 stages". */
+  max_stages_per_funnel: z.number().int().min(FUNNEL_STAGES_MIN).max(FUNNEL_STAGES_MAX),
+  /** Distinct keys across the funnel: a field two stages share is one field of the card. */
+  max_capture_fields_per_funnel: z.number().int().min(0),
+  /** Stored leads of every status; deleted and merged ones are not counted. */
+  max_leads: z.number().int().min(0),
+  /** Automatic hand-offs: a funnel's rules, a stage's call behaviour, a stuck playbook. */
+  handoff_rules: z.boolean(),
+  time_rules: z.boolean(),
+});
+export type LeadLimits = z.infer<typeof leadLimits>;
+
+/**
+ * CRM §5.10 and §11 as written, used for a tier whose pack carries no `leads` block: every
+ * pricing version published before the block existed. Trial and Volume are not in the spec's
+ * tables; Starter's and Pro's are a proposal (ADR 0053 §11).
+ */
+export const DEFAULT_LEAD_LIMITS: Record<PlanTier, LeadLimits> = {
+  trial: { max_funnels: 1, max_stages_per_funnel: 8, max_capture_fields_per_funnel: 10, max_leads: 500, handoff_rules: false, time_rules: false },
+  starter: { max_funnels: 1, max_stages_per_funnel: 8, max_capture_fields_per_funnel: 10, max_leads: 500, handoff_rules: false, time_rules: false },
+  growth: { max_funnels: 2, max_stages_per_funnel: 10, max_capture_fields_per_funnel: 15, max_leads: 2_000, handoff_rules: true, time_rules: true },
+  scale: { max_funnels: 5, max_stages_per_funnel: 12, max_capture_fields_per_funnel: 25, max_leads: 10_000, handoff_rules: true, time_rules: true },
+  pro: { max_funnels: 10, max_stages_per_funnel: 12, max_capture_fields_per_funnel: 30, max_leads: 50_000, handoff_rules: true, time_rules: true },
+  volume: { max_funnels: 10, max_stages_per_funnel: 12, max_capture_fields_per_funnel: 30, max_leads: 50_000, handoff_rules: true, time_rules: true },
+};
+
+export const funnelsResponse = z.object({
+  funnels: z.array(funnelResponse),
+  /** What the workspace's plan allows now, and how much of it is used: the builder reads both. */
+  limits: leadLimits,
+  usage: z.object({ funnels: z.number().int(), leads: z.number().int() }),
+});
 export type FunnelsResponse = z.infer<typeof funnelsResponse>;
 
 export const createFunnelRequest = z.object({
@@ -193,8 +271,24 @@ export const createStageRequest = z.object({
 });
 export type CreateStageRequest = z.infer<typeof createStageRequest>;
 
-export const updateStageRequest = z.object(stageFields).partial();
+/**
+ * `type` is C6's "set type (one won, one lost)": an open stage takes over as the funnel's Won
+ * or Lost stage and the stage that was becomes an open one. Refused once either has lead history.
+ */
+export const updateStageRequest = z.object({ ...stageFields, type: z.enum(['won', 'lost']) }).partial();
 export type UpdateStageRequest = z.infer<typeof updateStageRequest>;
+
+/** `move_to`: the open stage that takes the leads of a stage being deleted (C6 "move leads to…"). */
+export const deleteStageQuery = z.object({ move_to: uuid.optional() });
+export type DeleteStageQuery = z.infer<typeof deleteStageQuery>;
+
+/** C6 "Preview agent playbook": the stage playbook as the funnel's stages write it today. */
+export const funnelPlaybookResponse = z.object({
+  funnel_id: uuid,
+  playbook_version: z.number().int(),
+  text: z.string(),
+});
+export type FunnelPlaybookResponse = z.infer<typeof funnelPlaybookResponse>;
 
 /** Every open stage of the funnel, in its new order. Won and lost stay last. */
 export const reorderStagesRequest = z.object({ stage_ids: z.array(uuid).min(1).max(FUNNEL_STAGES_MAX) });
@@ -247,6 +341,121 @@ export function funnelProblems(stages: readonly ShapeStage[]): FunnelProblem[] {
     if (new Set(fields).size !== fields.length) problems.push({ kind: 'duplicate_field_key', stage_key: stage.key });
   }
   return problems;
+}
+
+export type FunnelLimitProblemKind = 'stages_over_plan' | 'fields_over_plan' | 'time_rule_not_in_plan' | 'handoff_not_in_plan';
+
+export interface FunnelLimitProblem {
+  kind: FunnelLimitProblemKind;
+  stage_key?: string;
+}
+
+type LimitStage = Pick<TemplateStage, 'key' | 'capture_fields' | 'call_behaviour' | 'stuck_playbook' | 'time_rule'>;
+
+/** A funnel as the plan limits read it. */
+export interface LimitedFunnel {
+  stages: readonly LimitStage[];
+  handoff_rules: readonly FunnelHandoffRule[];
+}
+
+/** Capture fields of a funnel, counted by distinct key (CRM §5.10 "per funnel"). */
+export function funnelFieldCount(stages: readonly Pick<TemplateStage, 'capture_fields'>[]): number {
+  return new Set(stages.flatMap((s) => s.capture_fields.map((f) => f.key))).size;
+}
+
+/** One text for one meaning: keys in order, and an unset key the same as a null one. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value ?? null, (_key, v: unknown) => {
+    if (v === null || typeof v !== 'object' || Array.isArray(v)) return v;
+    const entries = Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== null && x !== undefined);
+    return Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : 1)));
+  });
+}
+
+const same = (a: unknown, b: unknown): boolean => canonical(a) === canonical(b);
+
+/**
+ * What a change to a funnel asks of the plan that the plan does not give (CRM §5.10). Only
+ * growth is refused: a funnel already over a limit, after a downgrade or because its template
+ * came that way, can still be edited, shrunk and saved. `before` is the funnel as stored.
+ */
+export function funnelLimitProblems(limits: LeadLimits, before: LimitedFunnel, after: LimitedFunnel): FunnelLimitProblem[] {
+  const problems: FunnelLimitProblem[] = [];
+  if (after.stages.length > limits.max_stages_per_funnel && after.stages.length > before.stages.length) problems.push({ kind: 'stages_over_plan' });
+
+  const fields = funnelFieldCount(after.stages);
+  if (fields > limits.max_capture_fields_per_funnel && fields > funnelFieldCount(before.stages)) problems.push({ kind: 'fields_over_plan' });
+
+  const stored = new Map(before.stages.map((s) => [s.key, s]));
+  for (const stage of after.stages) {
+    const was = stored.get(stage.key);
+    if (!limits.time_rules && stage.time_rule && !same(stage.time_rule, was?.time_rule)) problems.push({ kind: 'time_rule_not_in_plan', stage_key: stage.key });
+    if (limits.handoff_rules) continue;
+    const behaviour = stage.call_behaviour === 'handoff' && was?.call_behaviour !== 'handoff';
+    const playbook = stage.stuck_playbook?.action === 'handoff' && !same(stage.stuck_playbook, was?.stuck_playbook);
+    if (behaviour || playbook) problems.push({ kind: 'handoff_not_in_plan', stage_key: stage.key });
+  }
+  if (!limits.handoff_rules && after.handoff_rules.some((rule) => !before.handoff_rules.some((old) => same(rule, old)))) problems.push({ kind: 'handoff_not_in_plan' });
+  return problems;
+}
+
+/** "A required-to-exit field remains unknown after two touches" (CRM §5.7). */
+export const STUCK_FIELD_TOUCHES = 2;
+
+/** Why a lead is stuck. Only `missing_field` names a blocker; touches and days are how long, not what on. */
+export type StuckVerdict = { reason: 'missing_field'; field: string } | { reason: 'touches' } | { reason: 'days'; days: number };
+
+export interface StuckInput {
+  stage: Pick<TemplateStage, 'type' | 'stuck_touches' | 'stuck_days' | 'capture_fields'>;
+  /** The funnel's defaults, used where the stage sets none. */
+  funnel: { stuck_touches: number; stuck_days: number };
+  lead: { touches_in_stage: number; entered_stage_at: Date; fields: Readonly<Record<string, { value?: unknown } | undefined>> };
+  now: Date;
+}
+
+const DAY_MS = 86_400_000;
+const isUnknown = (field: { value?: unknown } | undefined): boolean => field?.value === undefined || field.value === null || field.value === '';
+
+/**
+ * Whether a lead at an open stage is stuck, and why (CRM §5.7): a required field still
+ * unknown after two touches, then the stage's touches, then its days. The most specific
+ * reason wins, because it is the one a person can act on. The rule about the same objection
+ * in two calls needs the calls and is judged where they are read.
+ */
+export function stuckVerdict(input: StuckInput): StuckVerdict | null {
+  const { stage, funnel, lead } = input;
+  if (stage.type !== 'open') return null;
+  if (lead.touches_in_stage >= STUCK_FIELD_TOUCHES) {
+    const missing = stage.capture_fields.find((f) => f.required_to_exit && isUnknown(lead.fields[f.key]));
+    if (missing) return { reason: 'missing_field', field: missing.key };
+  }
+  if (lead.touches_in_stage >= (stage.stuck_touches ?? funnel.stuck_touches)) return { reason: 'touches' };
+  const days = Math.floor((input.now.getTime() - lead.entered_stage_at.getTime()) / DAY_MS);
+  if (days >= (stage.stuck_days ?? funnel.stuck_days)) return { reason: 'days', days };
+  return null;
+}
+
+/** `leads.stuck_blocker` for a verdict: set only when there is something specific the lead is stuck on. */
+export function stuckBlocker(verdict: StuckVerdict): string | null {
+  return verdict.reason === 'missing_field' ? `missing_field:${verdict.field}` : null;
+}
+
+const DEFAULT_STUCK_TASK = 'Personal call: {{lead_name}} is stuck at {{stage}}';
+
+/**
+ * A stuck playbook's task title: `{{lead_name}}`, `{{stage}}` and `{{blocker}}` filled, any
+ * other placeholder dropped (CRM §5.7). `blocker` is empty when the lead is stuck on nothing
+ * that can be named.
+ */
+export function stuckTaskTitle(template: string | null | undefined, facts: { lead_name: string; stage: string; blocker: string }): string {
+  const value = (name: string): string => (name in facts ? facts[name as keyof typeof facts] : '');
+  return (template?.trim() || DEFAULT_STUCK_TASK)
+    // An empty name takes the joining word before it along: "stuck at Reached on {{blocker}}" must not end in "on".
+    .replace(/(\s+(?:on|about|for|with|because of|due to))?\s*\{\{\s*(\w+)\s*\}\}/gi, (all: string, _join: string | undefined, name: string) => (value(name) ? all.replace(/\{\{[^}]*\}\}/, value(name)) : ''))
+    .replace(/\s+/g, ' ')
+    .replace(/\s*[:(,-]\s*$/, '')
+    .trim()
+    .slice(0, 200);
 }
 
 /** A key for a new stage from its name, kept apart from the keys the funnel already has. */

@@ -1,6 +1,6 @@
 import { adminDb } from '@portal/db';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import type { FunnelResponse, LeadDetail, LeadSummary, LeadsBoardResponse } from '@portal/schemas';
+import type { FunnelResponse, LeadDetail, LeadSummary, LeadsBoardResponse, PlanTier } from '@portal/schemas';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PlatformConfigService } from '../src/modules/config';
 import { type D5Harness, type TestWorkspace, addMember, createWorkspace, startD5Harness } from './d5-fixtures';
@@ -31,8 +31,10 @@ afterAll(async () => {
   await adminDb.$disconnect();
 });
 
-async function workspace(label: string, leads = true): Promise<TestWorkspace> {
+/** On Pro unless a test is about a smaller plan's limits (CRM §5.10): a new workspace is on trial, one funnel. */
+async function workspace(label: string, leads = true, planTier: PlanTier = 'pro'): Promise<TestWorkspace> {
   const ws = await createWorkspace(label);
+  await adminDb.tenant.update({ where: { id: ws.workspaceId }, data: { planTier } });
   if (leads) {
     await adminDb.tenantOverride.create({ data: { tenantId: ws.workspaceId, flagsJson: { leads: true } } });
     await app.get(PlatformConfigService).invalidateWorkspace(ws.workspaceId);
@@ -423,5 +425,49 @@ describe('bulk, export and delete', () => {
     expect(lines[1]).toContain('"Acme, Inc."');
     expect(lines[1]).toContain('Inbound lead funnel');
     expect(await adminDb.auditLog.count({ where: { tenantId: ws.workspaceId, action: 'lead.exported' } })).toBe(1);
+  });
+});
+
+describe('leads stored (CRM §11)', () => {
+  /** Leads as an import would leave them, straight into the tables: 500 through the API is 500 requests. */
+  async function fill(ws: TestWorkspace, funnel: FunnelResponse, count: number): Promise<string[]> {
+    const phones = Array.from({ length: count }, (_, i) => `+1416556${String(i).padStart(4, '0')}`);
+    await adminDb.contact.createMany({ data: phones.map((phoneE164) => ({ tenantId: ws.workspaceId, phoneE164 })) });
+    const contacts = await adminDb.contact.findMany({ where: { tenantId: ws.workspaceId, phoneE164: { in: phones } }, select: { id: true } });
+    await adminDb.lead.createMany({ data: contacts.map((c) => ({ tenantId: ws.workspaceId, contactId: c.id, funnelId: funnel.id, stageId: stage(funnel, 'new').id })) });
+    return (await adminDb.lead.findMany({ where: { tenantId: ws.workspaceId }, select: { id: true }, orderBy: { createdAt: 'asc' } })).map((l) => l.id);
+  }
+
+  it('refuses the lead past the plan’s count, counts closed leads, and frees a place when one is deleted', async () => {
+    const ws = await workspace('leads-stored', true, 'starter');
+    const funnel = await defaultFunnel(ws);
+    const ids = await fill(ws, funnel, 499);
+    await adminDb.lead.update({ where: { id: ids[0]! }, data: { status: 'lost', lostReason: 'not_now', stageId: stage(funnel, 'lost').id } });
+    await lead(ws, '+14165550301');
+    expect((await call('GET', '/funnels', await as(ws))).body.usage).toMatchObject({ leads: 500 });
+
+    const full = await create(ws, { phone: '+14165550302' });
+    expect(full.status).toBe(400);
+    expect(full.body.code).toBe('PLAN_LIMIT');
+    expect(await adminDb.lead.count({ where: { tenantId: ws.workspaceId } })).toBe(500);
+
+    expect((await call('DELETE', `/leads/${ids[1]!}`, await as(ws))).status).toBe(200);
+    await lead(ws, '+14165550302');
+  });
+
+  it('refuses a hand-off that would store one lead too many, alone and in bulk', async () => {
+    const ws = await workspace('leads-stored-handoff', true, 'growth');
+    const funnel = await defaultFunnel(ws);
+    const other = await secondFunnel(ws, 'outbound_list');
+    const ids = await fill(ws, funnel, 500);
+    await adminDb.tenant.update({ where: { id: ws.workspaceId }, data: { planTier: 'starter' satisfies PlanTier } });
+
+    const single = await call('POST', `/leads/${ids[0]!}/handoff`, await as(ws), { funnel_id: other.id });
+    expect(single.body.code).toBe('PLAN_LIMIT');
+    const bulk = await call('POST', '/leads/bulk', await as(ws), { action: 'handoff', ids: ids.slice(0, 2), funnel_id: other.id });
+    expect(bulk.status).toBe(200);
+    expect(bulk.body.updated).toBe(0);
+    expect(bulk.body.skipped).toEqual(ids.slice(0, 2).map((id) => expect.objectContaining({ id, code: 'PLAN_LIMIT' })));
+    expect(await adminDb.lead.count({ where: { tenantId: ws.workspaceId, funnelId: other.id } })).toBe(0);
   });
 });

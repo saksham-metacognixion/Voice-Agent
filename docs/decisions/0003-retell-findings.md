@@ -463,3 +463,22 @@ The quality benchmark the Consequences above left open ran on 4 Nov. GPT-4.1 min
 model. The same ADR set a real Standard call against the pricing page: every published rate matched
 the bill. Two lines are not on the page: the flat post-call analysis charge (§3 above), and Canadian
 telephony, billed at $0.030/min against the $0.015 that item 4 records. See ADR 0037.
+
+## Addendum, 8 Dec 2026 — `model_config` replaces the model fields on an LLM
+
+The platform's notice (received 8 Dec): the separate model fields on an LLM (`model`, `s2s_model`,
+`model_high_priority`, `model_ultrafast`, `model_choice`, `backup_model`, `model_temperature`) are
+replaced by one `model_config` object, and requests from this workspace's key were still using them.
+Support ends 31 Jan 2027; after that such a request may fail.
+
+We sent exactly one of them: `model`, in `RetellGateway.llmBody` (create and update), plus
+`scripts/tool-call-spike.ts` on the SDK directly. Both now send
+`model_config: {type: 'cascading', primary: {model}}`. No temperature, speed tier or backup model is
+set, as before. `retell-sdk` goes 6.0.1 → 6.2.27, the first line of releases whose types carry
+`model_config` (6.2.10) and which no longer type `model` at all; `LlmModel` is now the cascading
+primary's model union. The same SDK removed the `multi` language scalar, which we never sent (§6), so
+`AgentSpec.language` lost it. `retell.gateway.test.ts` pins the body on create and on update.
+
+Not checked against the live platform: an update that sends `model_config` to an LLM stored with the
+old field. `pnpm --filter @portal/api verify:d5-retell` on dev is that check. A live agent's LLM is
+rewritten at its next sync or publish; nothing needs a republish for this.
