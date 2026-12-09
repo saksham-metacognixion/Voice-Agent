@@ -17846,6 +17846,11 @@
             "nullable": true,
             "type": "string"
           },
+          "handoff_funnel_id": {
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
           "must_not": {
             "maxLength": 300,
             "nullable": true,
@@ -18767,6 +18772,11 @@
                   "nullable": true,
                   "type": "string"
                 },
+                "handoff_funnel_id": {
+                  "format": "uuid",
+                  "nullable": true,
+                  "type": "string"
+                },
                 "id": {
                   "format": "uuid",
                   "type": "string"
@@ -19171,6 +19181,11 @@
                       },
                       "exit_criterion": {
                         "maxLength": 400,
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "handoff_funnel_id": {
+                        "format": "uuid",
                         "nullable": true,
                         "type": "string"
                       },
@@ -19627,6 +19642,11 @@
                       },
                       "exit_criterion": {
                         "maxLength": 400,
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "handoff_funnel_id": {
+                        "format": "uuid",
                         "nullable": true,
                         "type": "string"
                       },
@@ -27216,6 +27236,11 @@
           },
           "exit_criterion": {
             "maxLength": 400,
+            "nullable": true,
+            "type": "string"
+          },
+          "handoff_funnel_id": {
+            "format": "uuid",
             "nullable": true,
             "type": "string"
           },

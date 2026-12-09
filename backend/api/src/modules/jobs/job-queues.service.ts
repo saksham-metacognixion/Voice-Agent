@@ -17,6 +17,8 @@ import {
   type LiftSignInBlockJob,
   type CallKnowledgeJob,
   type BookingFollowUpJob,
+  type LeadPostcallJob,
+  LEAD_POSTCALL_ATTEMPTS,
   type ForwardingTestJob,
   type RefreshNumberJob,
   SCHEDULED_JOBS,
@@ -369,6 +371,15 @@ export class JobQueues implements OnApplicationShutdown {
    */
   enqueueBookingFollowUp(callId: string): Promise<EnqueueResult> {
     return this.add<BookingFollowUpJob>(QUEUES.calls, JOBS.bookingFollowUp, { callId }, { ...REPAIR_JOB_OPTIONS, delay: BOOKING_FOLLOW_UP_DELAY_MS, jobId: `bkf-${safeId(callId)}` }, 250);
+  }
+
+  /**
+   * CRM §14.4 (ADR 0053 §16): one read of a finished call for the lead on the other end. Queued
+   * for every analysed call; the job decides for itself whether the call is anybody's. The id
+   * dedupes a replayed `call_analyzed` while the first is pending and is freed when it settles.
+   */
+  enqueueLeadPostcall(callId: string): Promise<EnqueueResult> {
+    return this.add<LeadPostcallJob>(QUEUES.leads, JOBS.leadPostcall, { callId }, { ...REPAIR_JOB_OPTIONS, attempts: LEAD_POSTCALL_ATTEMPTS, backoff: { type: 'fixed', delay: 10_000 }, jobId: `lpc-${safeId(callId)}` }, 250);
   }
 
   /**

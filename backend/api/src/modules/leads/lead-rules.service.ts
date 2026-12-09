@@ -192,15 +192,16 @@ export class LeadRulesService {
 
   async runHandoffs(now = new Date()): Promise<HandoffsTick> {
     const tick: HandoffsTick = { workspaces: 0, not_in_plan: 0, examined: 0, handed_off: 0, refused: {} };
-    const [funnels, scheduled] = await Promise.all([
+    const [funnels, scheduled, handingOff] = await Promise.all([
       adminDb.funnel.findMany({ where: { status: 'active', handoffRulesJson: { not: [] } }, select: { id: true, tenantId: true, handoffRulesJson: true } }),
       adminDb.lead.findMany({
         where: { status: 'open', stuck: true, stuckActionTaken: 'handoff_scheduled', nextActionType: 'handoff', nextActionAt: { lte: now }, deletedAt: null, funnel: { status: 'active' } },
         distinct: ['tenantId'],
         select: { tenantId: true },
       }),
+      adminDb.stage.findMany({ where: HANDOFF_STAGE, distinct: ['tenantId'], select: { tenantId: true } }),
     ]);
-    const tenants = new Set([...funnels.map((f) => f.tenantId), ...scheduled.map((l) => l.tenantId)]);
+    const tenants = new Set([...funnels.map((f) => f.tenantId), ...scheduled.map((l) => l.tenantId), ...handingOff.map((s) => s.tenantId)]);
 
     for (const tenantId of tenants) {
       try {
@@ -216,6 +217,7 @@ export class LeadRulesService {
           if (rules.length) await this.runFunnelRules(funnel.id, tenantId, rules, limits, now, tick);
         }
         await this.runStuckHandoffs(tenantId, limits, now, tick);
+        await this.runStageHandoffs(tenantId, limits, now, tick);
       } catch (error) {
         this.log.error(`handoffs: workspace ${tenantId} skipped: ${error instanceof Error ? error.message : String(error)}`);
       }
@@ -278,6 +280,53 @@ export class LeadRulesService {
     }
   }
 
+  /**
+   * Open leads sitting at a stage whose call behaviour is "hand off to funnel X" (CRM §5.4). The
+   * daily sweep is what catches a lead however it got there: by hand, by a time rule, by an import.
+   */
+  private async runStageHandoffs(tenantId: string, limits: LeadLimits, now: Date, tick: HandoffsTick): Promise<void> {
+    let after: string | undefined;
+    for (;;) {
+      const batch = await adminDb.lead.findMany({
+        where: { tenantId, status: 'open', deletedAt: null, funnel: { status: 'active' }, stage: HANDOFF_STAGE, ...(after ? { id: { gt: after } } : {}) },
+        include: { contact: { select: { phoneE164: true } }, stage: { select: { handoffFunnelId: true } } },
+        orderBy: { id: 'asc' },
+        take: BATCH,
+      });
+      // A lead stays at its stage once handed off, so most of a batch is finished with already.
+      const followed = batch.length ? new Set((await adminDb.lead.findMany({ where: { previousLeadId: { in: batch.map((l) => l.id) } }, select: { previousLeadId: true } })).map((l) => l.previousLeadId)) : new Set<string | null>();
+      for (const lead of batch) {
+        if (followed.has(lead.id)) continue;
+        tick.examined += 1;
+        await this.attempt(tick, lead, () => this.handOff(lead, { funnelId: lead.stage.handoffFunnelId!, stageId: null, via: 'stage_behaviour', limits, now, still: { stageId: lead.stageId, status: 'open' } }));
+      }
+      if (batch.length < BATCH) return;
+      after = batch.at(-1)!.id;
+    }
+  }
+
+  /**
+   * One lead that has just entered a stage, handed off now when that stage's call behaviour says
+   * so, so a move made by a person or by a call does not wait for the daily sweep. The new
+   * lead's id, null when the stage hands nothing off or the plan has no automatic hand-offs,
+   * else why none was made.
+   */
+  async handOffOnEntry(leadId: string, now = new Date()): Promise<string | HandoffRefusal | null> {
+    const lead = await adminDb.lead.findFirst({
+      where: { id: leadId, status: 'open', deletedAt: null, funnel: { status: 'active' }, stage: HANDOFF_STAGE },
+      include: { contact: { select: { phoneE164: true } }, stage: { select: { handoffFunnelId: true } } },
+    });
+    if (!lead) return null;
+    const limits = await this.limitsIfOn(lead.tenantId);
+    if (!limits?.handoff_rules) return null;
+    const outcome = await this.handOff(lead, { funnelId: lead.stage.handoffFunnelId!, stageId: null, via: 'stage_behaviour', limits, now, still: { stageId: lead.stageId, status: 'open' } });
+    if (!isRefusal(outcome)) {
+      void this.events.publish(lead.tenantId, `lead:${lead.id}`, 'updated', { lead_id: lead.id });
+      void this.events.publish(lead.tenantId, `lead:${outcome}`, 'created', { lead_id: outcome });
+    }
+    return outcome;
+  }
+
   private async attempt(tick: HandoffsTick, lead: { id: string; tenantId: string }, run: () => Promise<string | HandoffRefusal>): Promise<void> {
     try {
       const outcome = await run();
@@ -296,7 +345,7 @@ export class LeadRulesService {
   /** The new lead's id, or why none was made. Every check the card's own "Hand off" makes, under the same lock. */
   private async handOff(
     lead: ClosedLead,
-    to: { funnelId: string; stageId: string | null; via: 'funnel_rule' | 'stuck_playbook'; limits: LeadLimits; now: Date; still: { stageId: string; status: string } },
+    to: { funnelId: string; stageId: string | null; via: 'funnel_rule' | 'stuck_playbook' | 'stage_behaviour'; limits: LeadLimits; now: Date; still: { stageId: string; status: string } },
   ): Promise<string | HandoffRefusal> {
     try {
       return await adminDb.$transaction(async (tx) => {
@@ -314,9 +363,9 @@ export class LeadRulesService {
         if ((await tx.lead.count({ where: { tenantId: lead.tenantId, ...STORED_LEAD } })) >= to.limits.max_leads) return 'no_room';
 
         const created = await createHandedOffLead(tx, { lead, funnelId: to.funnelId, stageId, actor: { type: 'system', via: to.via }, now: to.now });
-        if (to.via === 'stuck_playbook') {
+        if (to.via !== 'funnel_rule') {
           // The person is worked in the other funnel from here on: this lead keeps its place and is no longer called.
-          await tx.lead.update({ where: { id: lead.id }, data: { nextActionType: 'none', nextActionAt: null, stuckActionTaken: 'handed_off', dialPaused: true } });
+          await tx.lead.update({ where: { id: lead.id }, data: { nextActionType: 'none', nextActionAt: null, dialPaused: true, ...(to.via === 'stuck_playbook' ? { stuckActionTaken: 'handed_off' } : {}) } });
           await tx.callQueue.updateMany({ where: { leadId: lead.id, state: 'queued' }, data: { state: 'cancelled', blockedReason: 'lead_changed' } });
         }
         return created;
@@ -343,6 +392,9 @@ export class LeadRulesService {
     return this.config.leadLimitsFor(tenantId);
   }
 }
+
+/** An open stage that hands its leads off and says where to. */
+const HANDOFF_STAGE = { type: 'open', deletedAt: null, callBehaviour: 'handoff', handoffFunnelId: { not: null } } as const;
 
 const REFUSALS: readonly string[] = ['already', 'changed', 'target_gone', 'dnc', 'lead_exists', 'no_room'] satisfies HandoffRefusal[];
 const isRefusal = (value: string): value is HandoffRefusal => REFUSALS.includes(value);

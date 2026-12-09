@@ -78,6 +78,8 @@ const stageFields = {
   capture_fields: z.array(captureField).max(STAGE_CAPTURE_FIELDS_MAX).default([]),
   must_not: optionalText(300),
   call_behaviour: callBehaviour.default('auto_call'),
+  /** The funnel a `handoff` stage sends its leads to. Null = none chosen, and nothing is handed off. */
+  handoff_funnel_id: uuid.nullable().optional(),
   task_template: optionalText(200),
   cadence_override: cadence.nullable().optional(),
   stuck_touches: z.number().int().min(1).max(20).nullable().optional(),
@@ -350,7 +352,7 @@ export interface FunnelLimitProblem {
   stage_key?: string;
 }
 
-type LimitStage = Pick<TemplateStage, 'key' | 'capture_fields' | 'call_behaviour' | 'stuck_playbook' | 'time_rule'>;
+type LimitStage = Pick<TemplateStage, 'key' | 'capture_fields' | 'call_behaviour' | 'handoff_funnel_id' | 'stuck_playbook' | 'time_rule'>;
 
 /** A funnel as the plan limits read it. */
 export interface LimitedFunnel {
@@ -391,7 +393,7 @@ export function funnelLimitProblems(limits: LeadLimits, before: LimitedFunnel, a
     const was = stored.get(stage.key);
     if (!limits.time_rules && stage.time_rule && !same(stage.time_rule, was?.time_rule)) problems.push({ kind: 'time_rule_not_in_plan', stage_key: stage.key });
     if (limits.handoff_rules) continue;
-    const behaviour = stage.call_behaviour === 'handoff' && was?.call_behaviour !== 'handoff';
+    const behaviour = stage.call_behaviour === 'handoff' && (was?.call_behaviour !== 'handoff' || (stage.handoff_funnel_id ?? null) !== (was.handoff_funnel_id ?? null));
     const playbook = stage.stuck_playbook?.action === 'handoff' && !same(stage.stuck_playbook, was?.stuck_playbook);
     if (behaviour || playbook) problems.push({ kind: 'handoff_not_in_plan', stage_key: stage.key });
   }

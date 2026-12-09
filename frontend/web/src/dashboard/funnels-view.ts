@@ -18,6 +18,7 @@ const STAGE_FIELDS = [
   'capture_fields',
   'must_not',
   'call_behaviour',
+  'handoff_funnel_id',
   'task_template',
   'cadence_override',
   'stuck_touches',

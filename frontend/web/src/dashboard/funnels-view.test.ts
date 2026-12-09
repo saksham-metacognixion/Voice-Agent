@@ -15,6 +15,7 @@ const stage = (over: Partial<StageResponse>): StageResponse => ({
   capture_fields: [],
   must_not: null,
   call_behaviour: 'auto_call',
+  handoff_funnel_id: null,
   task_template: null,
   cadence_override: null,
   stuck_touches: null,
@@ -72,6 +73,13 @@ describe('stagePatch', () => {
     const s = stage({ must_not: 'Quote a price.' });
     expect(stagePatch(s, { ...draftOf(s), must_not: '  ' })).toEqual({ must_not: null });
     expect(stagePatch(stage({}), { ...draftOf(stage({})), description: '' })).toEqual({});
+  });
+
+  it('sends the funnel a hand-off stage passes its leads to, with the behaviour or on its own', () => {
+    const s = stage({});
+    expect(stagePatch(s, { ...draftOf(s), call_behaviour: 'handoff', handoff_funnel_id: 'f2' })).toEqual({ call_behaviour: 'handoff', handoff_funnel_id: 'f2' });
+    const handing = stage({ call_behaviour: 'handoff', handoff_funnel_id: 'f2' });
+    expect(stagePatch(handing, { ...draftOf(handing), handoff_funnel_id: 'f3' })).toEqual({ handoff_funnel_id: 'f3' });
   });
 });
 

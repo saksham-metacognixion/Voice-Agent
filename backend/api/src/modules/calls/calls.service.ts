@@ -203,6 +203,8 @@ export class CallsService {
     }
     // ADR 0050: the booking follow-up decides for itself whether this call has anything to follow up.
     if (outcome.outcome !== 'ignored' && event.event === 'call_ended') await this.queues.enqueueBookingFollowUp(event.call.call_id);
+    // CRM §9.1: the lead on the other end, if there is one, is the post-call job's to find. It reads the stored row, never this payload.
+    if (outcome.outcome !== 'ignored' && event.event === 'call_analyzed') await this.queues.enqueueLeadPostcall(event.call.call_id);
     return outcome;
   }
 

@@ -112,6 +112,11 @@ export class CallRetentionService {
         where: { id: row.id },
         data: { transcriptText: null, transcriptJson: Prisma.DbNull, recordingUrl: null, purgedAt: now, purgeError: null },
       });
+      // What the post-call job quoted from this transcript goes with it (ADR 0053 §4, §16). Clearing is the one
+      // change the history tables allow, and only to this role; card fields are captured data and stay.
+      await tx.stageHistory.updateMany({ where: { callId: row.id }, data: { evidenceJson: Prisma.DbNull, reason: null } });
+      await tx.leadActivity.updateMany({ where: { callId: row.id }, data: { payloadJson: Prisma.DbNull } });
+      await tx.reviewItem.updateMany({ where: { callId: row.id }, data: { suggestionJson: { purged: true }, exitCriterionSnapshot: null } });
       return stored.length;
     });
     this.log.log(`data-retention ${row.id} (${row.tenant_id}): purged (platform ${providerDeleted ? 'deleted' : 'had nothing'}, ${events} stored bodies cleared)`);

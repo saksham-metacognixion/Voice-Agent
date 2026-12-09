@@ -283,8 +283,8 @@ not import activation — `BillingService.onPurchaseCredited` announces and the 
 module listens. The agent stack (§9.3–§9.5 configuration) lives in `agents` because publish
 needs it too, which is what saves both modules from a `forwardRef`.
 
-Jobs: `modules/jobs` owns the BullMQ plumbing — five queues (`webhooks`, `calls`, `prompting`,
-`provisioning`, `scheduled`), a handler registry every feature module registers into at module init, the worker
+Jobs: `modules/jobs` owns the BullMQ plumbing — six queues (`webhooks`, `calls`, `prompting`,
+`provisioning`, `leads`, `scheduled`), a handler registry every feature module registers into at module init, the worker
 runtime, the §13.11 schedulers (plus `job-sweeper`, which writes off `jobs` rows whose queue
 job is gone) — plus the `jobs` table behind `202 {job_id}` and `GET /jobs/:id` (§16). Nineteen
 of the twenty schedules are live (`kb-sync` is the skeleton; `call-recovery` joined on 24 Sep, `data-retention` on 3 Nov, `fx-refresh` on 18 Nov, `stuck-detector` on 7 Dec, `time-rules` and `handoffs` on 8 Dec); each is upserted by
@@ -381,7 +381,9 @@ job settles.
   bodies (`redactWebhookPayload(payload, PURGED)`), **after** `delete-call` answered
   (404 = gone; any other failure leaves `purged_at` null, counts `purge_attempts`, pages
   ops at the third). Billing facts and `analysis_json` stay. The handlers write no content
-  back onto a row with `purged_at`, so a replay restores nothing.
+  back onto a row with `purged_at`, so a replay restores nothing. The same transaction clears what
+  the call left in Leads: `stage_history.evidence_json` / `reason`, `lead_activities.payload_json`
+  and the `review_items` suggestion of that `call_id` (ADR 0053 §16).
 - **A lifecycle webhook the platform never sends is recovered, not lost** (ADR 0011 §7). The
   platform has been seen delivering `call_started` and dropping `call_ended` + `call_analyzed`
   for a call it had ended and analysed. The 5-minute `call-recovery` schedule
@@ -1749,8 +1751,42 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   a stuck playbook's once its date passes) goes through one `handOff` with the card's checks under
   `leads:<ws>`; `createHandedOffLead()` makes the lead for the job and the route alike; a lead
   with any successor (`previous_lead_id`) is never handed off again. A stuck lead handed off
-  stays open at its stage with `dial_paused`. A stage's `call_behaviour: handoff` still runs
-  nothing (rules engine). Exit check: `test/d30-lead-rules.e2e.test.ts` (13).
+  stays open at its stage with `dial_paused`. Exit check: `test/d30-lead-rules.e2e.test.ts` (13).
+- **A stage's `call_behaviour: handoff` runs (ADR 0053 §16, 8 Dec)**: the target is
+  `stages.handoff_funnel_id` (another active funnel of the workspace, `422` on
+  `handoff_funnel_id` otherwise; cleared when the behaviour is anything else; counted by
+  `funnelLimitProblems` as a hand-off rule, so `PLAN_LIMIT` without `handoff_rules`). A lead is
+  handed off when it enters the stage (`LeadRulesService.handOffOnEntry`, called after a manual
+  move and after the post-call job's move) and by the daily `handoffs` sweep for a lead already
+  there. Same `handOff` as the funnel rules; the source stays open at the stage with
+  `dial_paused` and `next_action_type: none`. A refusal on entry is left for the sweep.
+- **`lead-postcall` reads a finished call and judges it (CRM §9, §14.4, §14.6; ADR 0053 §16, 8 Dec)**:
+  `LeadPostcallService.process(callId)`, queue `leads` (its own, concurrency 2: a job is a model
+  round trip), job `lpc-<call_id>`, two attempts, queued by a non-ignored `call_analyzed`. Real
+  phone calls only (`callSkipped`). The lead is the call's `lead_id`, else the caller's live lead
+  (open before parked), else a **new lead** in the active funnel with `create_from_inbound`
+  (default first) at its entry stage, only for an inbound caller who spoke, with
+  `consent_source: none` (ringing us is not consent to be rung). No conversation or a closed
+  lead: a `call` activity and nothing read. Otherwise `PromptProvider.readCall` (20 s, no
+  connection held) → `judgeDecision` → `heldDecision`, then **one transaction**: the claim
+  `calls.lead_processed_at` (exactly-once; a replay is `skipped: processed`), the lead row
+  locked and re-read (a person's move made meanwhile wins: `lead_changed`), card fields through
+  `mergeCallFields` (never over a typed or surer value), touches, the move with a `skip` row
+  per stage passed, or a `review_items` row and `needs_review`. A model failure is thrown on
+  the first attempt and written on the card on the last (`processing: failed`, `needs_review`,
+  call **not** claimed, so a replayed `call_analyzed` reads it). It moves no credits.
+- **A read call moves a lead only with the `leads_auto_apply` flag on** (seeded off, rollout 0;
+  `pnpm --filter @portal/api leads:flag <workspace_id> on leads_auto_apply`, dev only). Off,
+  every move the code would apply is a review item (`held_by: auto_apply_off`): the CRM §16 bar
+  (85 % on 20 labelled transcripts) is unmeasured. **A do-not-call request is never held**:
+  Lost `dnc`, a `dnc_entries` row (`source = lead`), a `withdrawn` consent record and the
+  person's queued calls cancelled, in the same transaction. Do not turn the flag on for a
+  customer before the accuracy run. The rules are `modules/leads/postcall.rules.ts` (pure).
+- **A manual stage move closes the lead's open review items** (`overridden`, who and where to)
+  and clears `needs_review`; there are no review routes yet. A stage entered through a call
+  with `call_behaviour: task` makes one task (`origin: stage_rule`); a manual or time-rule
+  move does not yet. A model's "stuck" flags nothing: the hourly detector decides from counts.
+  Exit check: `test/d31-lead-postcall.e2e.test.ts` (22), `modules/leads/postcall.rules.test.ts` (15).
 - **A stage decision is the model's suggestion judged by code** (CRM §5.6, ADR 0053 §13):
   `modelCallReading` (each part repaired or emptied alone) then the pure `judgeDecision()`
   in `shared/schemas/src/lead-decision.ts`. An unanswered call decides nothing; a
@@ -1761,7 +1797,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   is the caller's**, and **stops at the first stage missing one**; Lost needs a §5.5
   reason; **a move back and a move to Won always go to review**; the rest applies only at
   `auto_apply_threshold`. Skipped stages come from stage order, never from the model. No
-  job moves a lead with it yet: the §16 bar (85 % on 20 labelled transcripts) is owed first.
+  job moves a lead with it unless `leads_auto_apply` is on: the §16 bar (85 % on 20 labelled transcripts) is owed first.
 - **`POST /funnels/:id/test-decision {transcript, stage_id}`** (C6 "Test with a transcript",
   `TestDecisionService`, owner/admin/editor, verified email) reads a pasted transcript
   through `PromptProvider.readCall()` and answers the judged decision. Stateless like
@@ -1795,7 +1831,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   open layer first (the signed intake endpoint taking JSON, signed outgoing webhooks from an
   outbox), then a gateway per provider, HubSpot first. A connector would be an intake channel: it
   creates leads, never a dial, and a lead without consent evidence is never dialed.
-- **Not built yet**: the `lead-postcall` job and the review routes, the rules engine (a stage's call behaviour), the same-objection stuck rule, the console's inputs for a pack's Leads limits,
+- **Not built yet**: the review routes (approve / override / Undo), the task on entry for a manual or time-rule move, a `call_ended` fallback when the analysis never arrives, the stage-entry and review notifications, the read's COGS line, "Publish agent" from the builder (the funnel ↔ agent link is owed the spec owner), the builder's picker for a hand-off stage's target funnel (the API takes `handoff_funnel_id`), the same-objection stuck rule, the console's inputs for a pack's Leads limits,
   `POST /leads/:id/call-now`, the C1 board and C2 lead card, and the three-locale copy for
   the leads routes' error codes (the funnels ones are in the catalogue). Every departure from the CRM spec is
   reviewed in ADR 0053 §9 and owes the owner's sign-off.
@@ -2440,7 +2476,7 @@ token as an envelope), and since ADR 0052 `booking_settings` (one per workspace)
 (one per attempt; `pending`/`confirmed` rows never overlap on a calendar), and since ADR 0053 the
 Leads tables (CRM §12): `funnel_templates` (global), `funnels, stages, contacts, lead_lists, leads,
 intake_channels, import_jobs, import_rows, call_queue, dial_attempts, stage_history, review_items,
-lead_activities, tasks, playbooks, consent_records`, plus `calls.lead_id`, `calls.dial_attempt_id`,
+lead_activities, tasks, playbooks, consent_records`, plus `calls.lead_id`, `calls.dial_attempt_id`, `calls.lead_processed_at`, `stages.handoff_funnel_id`,
 `agents.funnel_id`, `agent_versions.playbook_version`, `outbound_calls.source` / `lead_id`.
 
 Admin (§8): `staff_users, staff_role_limits, pricing_drafts, pricing_configs, stripe_price_map,

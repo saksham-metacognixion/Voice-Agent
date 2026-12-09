@@ -534,6 +534,93 @@ The new lead is made by `createHandedOffLead()`, which the card's route now uses
 
 Exit check: `test/d30-lead-rules.e2e.test.ts` (13), `shared/schemas/src/lead-rules.test.ts` (12).
 
+### 16. The post-call job and a stage that hands off (8 Dec)
+
+CRM §9 and §14.4 ask for a job that reads each finished call and moves the lead; CRM §5.4
+lets a stage hand its leads to another funnel. Both are built. What was decided on the way:
+
+**The job.** `lead-postcall` runs on its own queue, `leads` (the sixth; concurrency 2), for
+the reason `prompting` is separate: a job on it is a model round trip and must not delay a
+`calls` write-behind. It is queued by `call_analyzed` (job id `lpc-<call_id>`, two attempts
+ten seconds apart). `LeadPostcallService.process()`:
+
+1. Skips a test call, a browser call, a declined call, a purged call, a call already
+   processed, a workspace with Leads off, and a paused workspace.
+2. Finds the lead: the call's own `lead_id`; else the other party's live lead (open before
+   parked, most recently touched); else, for an inbound caller who spoke, a new lead in the
+   active funnel that has "create leads from inbound calls" on (the default first), at its
+   entry stage, under the `leads:<ws>` lock and the plan's stored-lead limit.
+3. No caller turn in the transcript, or a lead that is closed: a `call` activity and nothing
+   else. It is not a touch and the model is not asked.
+4. Otherwise the model reads the transcript (`PromptProvider.readCall`, 20 s, no database
+   connection held), `judgeDecision()` (§13) judges the reading and `heldDecision()` applies
+   the switch below.
+5. One transaction writes everything: the claim on `calls.lead_processed_at`, the lead row
+   locked and re-read, card fields, touches, the move or the review item, the timeline.
+
+Exactly-once is the claim in step 5: a replayed `call_analyzed` finds the column set. A
+person's move made while the model was reading wins: the call is recorded with
+`lead_changed` and moves nothing.
+
+**The switch: `leads_auto_apply`, off.** The CRM §16 bar (85 % agreement on 20 labelled
+transcripts) has not been measured, and the run costs money. Until it has, a decision the
+code would apply becomes a review item (`held_by: auto_apply_off`) and the lead is marked
+`needs_review`. One thing is never held: a do-not-call request (CRM §15, "within the same
+post-call job") closes the lead as Lost `dnc`, writes the `dnc_entries` row and the
+withdrawn consent record, and cancels the person's queued calls. A wrongly applied
+do-not-call costs one lead; a missed one is a call to a person who asked for none.
+
+**Card fields.** `mergeCallFields()`: a value typed by a person counts as certain; a value
+from an earlier call is replaced only by one at least as sure; a confirmed value is never
+replaced by an unconfirmed one. What was kept is named on the `call` activity.
+
+**When the model cannot be asked** (paused generation, no key, a provider error): the first
+attempt throws for the queue; the last writes "processing failed" on the card, marks the
+lead for review and does not claim the call, so replaying its `call_analyzed` from the
+console reads it again.
+
+**Retention.** The §17 purge clears, in the transaction that clears the call, what the call
+left in Leads: the evidence and reason on its `stage_history` rows, the payload of its
+`lead_activities`, and its review item's suggestion. The rows stay; the append-only trigger
+already allows exactly these clears to the admin role.
+
+**A stage that hands off.** The spec names the behaviour and no target, so the stage gained
+`handoff_funnel_id`: another active funnel of the same workspace, required with the
+behaviour, cleared without it, and counted as a hand-off rule by the plan check. A lead is
+handed off when it enters the stage (after a manual move, after a post-call move) and by
+the daily `handoffs` sweep for leads already there. It is the same `handOff` the funnel
+rules use (§15): one linked lead, never for a do-not-call person, never twice. The source
+lead stays open at the stage with calls paused.
+
+**A manual move closes open review items** for the lead (`overridden`) and clears
+`needs_review`. There are no review routes yet, so this is the only way a suggestion is
+resolved today.
+
+**Departures from the spec, owed the owner's sign-off:**
+
+- CRM §14.6 creates the inbound lead "at the stage matching the receptionist outcome". The
+  lead enters at the funnel's entry stage and the same judged reading runs, so the stage is
+  decided by one piece of code, not two.
+- An inbound caller's lead carries `consent_source: none`. Whether a call to the business is
+  consent to be called back is counsel's question (§5 #10); `decideOutbound()` will refuse
+  such a lead until someone records consent.
+- CRM §5.5's manual hold lasts "until the next touch": a conversation on a call is read as
+  that touch and ends the hold.
+- A model's "stuck" decision flags nothing. The hourly detector (§12) decides from counts,
+  and its blocker is never a guess.
+- CRM §14.4's fallback to `call_ended` after 60 s without analysis is not built: a call
+  whose analysis never arrives is not read (the `call-recovery` schedule usually supplies
+  the missing `call_analyzed`).
+
+**Not built**: the review routes and Undo, the stage-entry and review notifications, a task
+on entry for manual and time-rule moves, the COGS line for the read, "Publish agent" from
+the builder (blocked on §14's open question about which column links a funnel and an
+agent), and the builder's picker for the hand-off target.
+
+Exit check: `backend/api/test/d31-lead-postcall.e2e.test.ts` (22),
+`backend/api/src/modules/leads/postcall.rules.test.ts` (15). Migration
+`20261208100000_lead_postcall`.
+
 ## Alternatives considered
 
 - **A second gate function for leads.** Two lists of rules drift; the D18 addenda are five

@@ -18,8 +18,8 @@ export interface HandoffSource {
   fieldsJson: unknown;
 }
 
-/** Who handed the lead off: a member from the card, or a rule the workspace wrote. */
-export type HandoffActor = { type: 'user'; userId: string } | { type: 'system'; via: 'funnel_rule' | 'stuck_playbook' };
+/** Who handed the lead off: a member from the card, or a rule the workspace wrote (a funnel rule, a stuck playbook, a stage's call behaviour). */
+export type HandoffActor = { type: 'user'; userId: string } | { type: 'system'; via: 'funnel_rule' | 'stuck_playbook' | 'stage_behaviour' };
 
 /**
  * The new lead of a hand-off (CRM §5.5): the same person in another funnel, with the card

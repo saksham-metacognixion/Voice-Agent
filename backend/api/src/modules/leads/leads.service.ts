@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma, isUniqueViolation, withWorkspace } from '@portal/db';
 import {
   type CreateLeadRequest,
@@ -35,6 +35,7 @@ import { PlatformConfigService } from '../config';
 import { EventsService } from '../events';
 import { FunnelsService, STORED_LEAD } from './funnels.service';
 import { createHandedOffLead } from './lead-handoff';
+import { LeadRulesService } from './lead-rules.service';
 import { assertLeadsEnabled } from './leads-flag';
 import {
   LEAD_INCLUDE,
@@ -81,10 +82,13 @@ interface Change {
  */
 @Injectable()
 export class LeadsService {
+  private readonly log = new Logger(LeadsService.name);
+
   constructor(
     private readonly config: PlatformConfigService,
     private readonly funnels: FunnelsService,
     private readonly events: EventsService,
+    private readonly rules: LeadRulesService,
   ) {}
 
   // ------------------------------------------------------------------ reads
@@ -307,7 +311,11 @@ export class LeadsService {
   async moveStage(ctx: WorkspaceContext, id: string, input: MoveLeadStageRequest): Promise<LeadDetail> {
     await assertLeadsEnabled(this.config, ctx);
     const moved = await this.unique('to_stage_id', () => withWorkspace(ctx, (db) => this.moveIn(db, ctx, id, input)));
-    if (moved) this.announce(ctx, [{ leadId: id, type: 'stage_changed' }]);
+    if (moved) {
+      this.announce(ctx, [{ leadId: id, type: 'stage_changed' }]);
+      // A stage that hands its leads to another funnel does so as the lead arrives (CRM §5.4); a refusal is the daily sweep's to try again.
+      await this.rules.handOffOnEntry(id).catch((e: unknown) => this.log.error(`lead ${id} entered a hand-off stage and was not handed off: ${String(e)}`));
+    }
     return this.get(ctx, id);
   }
 
@@ -500,8 +508,11 @@ export class LeadsService {
         stuckBlocker: null,
         stuckActionTaken: null,
         manualHold: true,
+        needsReview: false,
       },
     });
+    // A person has placed the lead: a suggestion still waiting for review is answered by that.
+    await db.reviewItem.updateMany({ where: { leadId: lead.id, status: 'open' }, data: { status: 'overridden', resolvedBy: ctx.userId, resolvedAt: now, overrideToStageId: to.id } });
     if (!(LIVE_STATUSES as readonly string[]).includes(verdict.status)) await this.cancelQueued(db, lead.id);
     await db.stageHistory.create({
       data: {

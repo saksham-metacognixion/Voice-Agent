@@ -5,8 +5,8 @@ import { bullConnection, bullPrefix } from './jobs.connection';
 import { JOBS, QUEUES, SCHEDULED_JOBS, SCHEDULES, scheduleLockTtlS } from './jobs.constants';
 
 describe('queue and job names', () => {
-  it('names five queues and keeps every job on one of them', () => {
-    expect(Object.values(QUEUES)).toEqual(['webhooks', 'calls', 'prompting', 'provisioning', 'scheduled']);
+  it('names six queues and keeps every job on one of them', () => {
+    expect(Object.values(QUEUES)).toEqual(['webhooks', 'calls', 'prompting', 'provisioning', 'leads', 'scheduled']);
     expect(new Set(Object.values(JOBS)).size).toBe(Object.values(JOBS).length);
   });
 

@@ -17,6 +17,9 @@ import type { AgentTier, DeclineReason } from '@portal/schemas';
  *              activation workflow. Every job here is several voice-platform round trips
  *              (a KB ingest is ~12 s, a number purchase a few seconds) and must not sit
  *              in front of a `calls` write-behind, nor behind a slow LLM on `prompting`.
+ *   leads      CRM §14.4 `lead-postcall`: one model read of a finished call (ADR 0053 §2).
+ *              Its own queue so a burst of ended calls never sits in front of a customer
+ *              waiting on `prompting` for a script, nor a slow model in front of `calls`.
  *   scheduled  the §13.11 Job Schedulers, one process at a time
  */
 export const QUEUES = {
@@ -24,6 +27,7 @@ export const QUEUES = {
   calls: 'calls',
   prompting: 'prompting',
   provisioning: 'provisioning',
+  leads: 'leads',
   scheduled: 'scheduled',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
@@ -62,6 +66,8 @@ export const JOBS = {
   callKnowledge: 'call-knowledge',
   /** ADR 0050: after a call, settle its bookings, email the business about any not confirmed, flag a false "booked". `jobId = bkf-<call_id>`, delayed. */
   bookingFollowUp: 'booking-follow-up',
+  /** CRM §14.4: read a finished call for the lead on the other end and judge its stage (`LeadPostcallService`, ADR 0053 §16). `jobId = lpc-<call_id>`, freed when it settles. */
+  leadPostcall: 'lead-postcall',
   /** D17: the inbound path saw a "Test forwarding" come back. `jobId = fwdtest-landed-<test id>`. */
   forwardingTestLanded: 'forwarding-test-landed',
   /** D17: the ring window of a forwarding test is over; `not_landed` unless it landed. `jobId = fwdtest-expire-<test id>`, delayed. */
@@ -204,6 +210,13 @@ export const BOOKING_FOLLOW_UP_DELAY_MS = 150_000;
 export interface BookingFollowUpJob {
   callId: string;
 }
+
+export interface LeadPostcallJob {
+  callId: string;
+}
+
+/** CRM §14.4: "LLM call timeout 20 s, retry once". */
+export const LEAD_POSTCALL_ATTEMPTS = 2;
 
 /** D17. Both forwarding-test jobs carry the test they settle; a stale one (another test since) is a no-op. */
 export interface ForwardingTestJob {

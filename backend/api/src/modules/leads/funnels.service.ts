@@ -122,6 +122,7 @@ function stageShape(row: StageRow): TemplateStage {
     capture_fields: parsed(z.array(captureField), row.captureFieldsJson, []),
     must_not: row.mustNot,
     call_behaviour: row.callBehaviour as TemplateStage['call_behaviour'],
+    handoff_funnel_id: row.handoffFunnelId,
     task_template: row.taskTemplate,
     cadence_override: parsed(cadence.nullable(), row.cadenceOverrideJson ?? null, null),
     stuck_touches: row.stuckTouches,
@@ -150,6 +151,8 @@ function stageData(stage: Omit<TemplateStage, 'key' | 'type'>) {
     captureFieldsJson: json(stage.capture_fields),
     mustNot: stage.must_not ?? null,
     callBehaviour: stage.call_behaviour,
+    // Kept only while the stage hands off: another behaviour has no use for a target.
+    handoffFunnelId: stage.call_behaviour === 'handoff' ? (stage.handoff_funnel_id ?? null) : null,
     taskTemplate: stage.task_template ?? null,
     cadenceOverrideJson: nullableJson(stage.cadence_override),
     stuckTouches: stage.stuck_touches ?? null,
@@ -318,6 +321,7 @@ export class FunnelsService {
       assertValidShape(shapes);
       const before = limited(funnel);
       assertWithinPlan(limits, before, { ...before, stages: shapes });
+      if (input.call_behaviour === 'handoff') await this.assertHandoffTarget(db, ctx, funnel.id, input.handoff_funnel_id ?? null);
 
       const created = await db.stage.create({ data: { tenantId: ctx.workspaceId, funnelId: funnel.id, key, type: 'open', position: live.length + 1, ...stageData(input) } });
       const order = live.map((s) => s.id);
@@ -355,6 +359,11 @@ export class FunnelsService {
       assertValidShape(shapes);
       const before = limited(funnel);
       assertWithinPlan(limits, before, { ...before, stages: shapes });
+      // Asked only of a request that touches the hand-off: a stage saved before targets existed stays editable.
+      if (next.call_behaviour === 'handoff' && ('call_behaviour' in input || 'handoff_funnel_id' in input)) {
+        if (type !== 'open') throw new AppError('VALIDATION_FAILED', 'Only a stage before Won and Lost hands its leads off.', [{ field: 'call_behaviour', message: 'Won and Lost hand off through the funnel’s hand-off rules.' }]);
+        await this.assertHandoffTarget(db, ctx, funnel.id, next.handoff_funnel_id ?? null);
+      }
       await db.stage.update({ where: { id: row.id }, data: stageData(next) });
       if (PLAYBOOK_FIELDS.some((f) => f in input)) await this.bumpPlaybook(db, funnel.id);
       await this.audit(db, ctx, 'funnel.stage_updated', funnel.id, { stage_id: row.id, changed: Object.keys(input) });
@@ -542,6 +551,17 @@ export class FunnelsService {
     await db.funnel.update({ where: { id: funnel.id }, data: { entryStageId: ids[template.stages.findIndex((s) => s.type === 'open')]! } });
     await this.audit(db, ctx, 'funnel.created', funnel.id, { template_id: template.id, template_version: template.version, is_default: !hasDefault });
     return funnel.id;
+  }
+
+  /** A stage that hands off names another active funnel of the workspace (CRM §5.4 "hand off to funnel X"). */
+  private async assertHandoffTarget(db: Db, ctx: WorkspaceContext, funnelId: string, targetId: string | null): Promise<void> {
+    const refuse = (message: string): never => {
+      throw new AppError('VALIDATION_FAILED', message, [{ field: 'handoff_funnel_id', message }]);
+    };
+    if (!targetId) refuse('Choose the funnel this stage hands its leads to.');
+    if (targetId === funnelId) refuse('A hand-off goes to another funnel.');
+    const target = await db.funnel.findFirst({ where: { id: targetId!, tenantId: ctx.workspaceId, status: 'active' }, select: { id: true } });
+    if (!target) refuse('The funnel to hand off to was not found.');
   }
 
   /** A hand-off starts at this funnel's Won or Lost stage and ends in another active funnel of the workspace. */

@@ -993,6 +993,8 @@ model Call {
   /// and, for a dial, its attempt.
   leadId                 String?        @map("lead_id") @db.Uuid
   dialAttemptId          String?        @map("dial_attempt_id") @db.Uuid
+  /// ADR 0053 §16: set by `lead-postcall` in the transaction that writes what the call changed. The claim.
+  leadProcessedAt        DateTime?      @map("lead_processed_at")
   createdAt              DateTime       @default(now()) @map("created_at")
 
   tenant Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -2088,6 +2090,8 @@ model Stage {
   mustNot             String?   @map("must_not")
   /// auto_call | task | stop | handoff
   callBehaviour       String    @default("auto_call") @map("call_behaviour")
+  /// Where a `handoff` stage sends its leads. Null = no target chosen: nothing is handed off.
+  handoffFunnelId     String?   @map("handoff_funnel_id") @db.Uuid
   taskTemplate        String?   @map("task_template")
   cadenceOverrideJson Json?     @map("cadence_override_json")
   stuckTouches        Int?      @map("stuck_touches")

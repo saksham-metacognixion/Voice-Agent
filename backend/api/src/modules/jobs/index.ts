@@ -11,7 +11,7 @@ export type { SchedulerRegistration } from './schedulers';
 export { WorkerHeartbeat, HEARTBEAT_INTERVAL_MS, HEARTBEAT_TTL_S, DEFAULT_HEARTBEAT_FILE } from './worker-heartbeat';
 export type { WorkerHeartbeatRecord } from './worker-heartbeat';
 export { bullConnection, bullPrefix } from './jobs.connection';
-export { QUEUES, JOBS, SCHEDULED_JOBS, SCHEDULES, scheduleLockTtlS } from './jobs.constants';
+export { QUEUES, JOBS, SCHEDULED_JOBS, SCHEDULES, LEAD_POSTCALL_ATTEMPTS, scheduleLockTtlS } from './jobs.constants';
 export type {
   QueueName,
   ScheduledJobName,
@@ -23,6 +23,7 @@ export type {
   LiftSignInBlockJob,
   CallKnowledgeJob,
   BookingFollowUpJob,
+  LeadPostcallJob,
   ForwardingTestJob,
   RefreshNumberJob,
   PromptingJob,
