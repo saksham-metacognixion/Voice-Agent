@@ -16,10 +16,11 @@
  * SA5 margin check (ADR 0038), added only where no row in its shape exists.
  */
 import { PrismaClient, PlanTier, StaffRole, type Prisma } from '@prisma/client';
-import { funnelProblems, funnelTemplate } from '@portal/schemas';
+import { catalogueAutomation, funnelProblems, funnelTemplate } from '@portal/schemas';
 import { readTemplateFiles, templateRowFrom, templatesDir } from '../src/templates.js';
 import { CANNED_RESPONSES_V1 } from './seed-data/canned-responses-v1.js';
 import { FUNNEL_TEMPLATES_V1 } from './seed-data/funnel-templates-v1.js';
+import { INTEGRATION_AUTOMATIONS_V1 } from './seed-data/integration-automations-v1.js';
 import { FEATURE_FLAGS, KILL_SWITCHES, PRICING_V1 } from './seed-data/pricing-v1.js';
 import {
   AGENT_STACK_V1_TIERS,
@@ -349,6 +350,16 @@ async function main() {
       skipDuplicates: true,
     });
     console.log(created.count ? `seeded funnel template ${parsed.id} v${parsed.version}` : `funnel template ${parsed.id} exists; not touching it`);
+  }
+
+  // integration_automations (Settings → Integrations). Each id is created once, then staff's.
+  for (const automation of INTEGRATION_AUTOMATIONS_V1) {
+    const parsed = catalogueAutomation.parse(automation);
+    const created = await db.integrationAutomation.createMany({
+      data: [{ id: parsed.id, name: parsed.name, description: parsed.description, event: parsed.event, appName: parsed.app_name, position: parsed.position }],
+      skipDuplicates: true,
+    });
+    console.log(created.count ? `seeded automation ${parsed.id}` : `automation ${parsed.id} exists; not touching it`);
   }
 
   for (const flag of FEATURE_FLAGS) {

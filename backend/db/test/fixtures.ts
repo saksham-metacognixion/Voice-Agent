@@ -49,6 +49,10 @@ export interface Workspace {
   outboundCallId: string;
   dncEntryId: string;
   calendarConnectionId: string;
+  integrationConnectionId: string;
+  integrationLinkId: string;
+  integrationDeliveryId: string;
+  workspaceAutomationId: string;
   bookingId: string;
   /** ADR 0053: one row in every Leads table. */
   funnelId: string;
@@ -149,7 +153,10 @@ export async function createWorkspace(label: string): Promise<Workspace> {
     data: { tenantId: tenant.id, idempotencyKey: randomUUID(), sourceCallId: call.id, toNumber: '+14165550123', fromNumber: '+14505550100', localDay: new Date('2026-10-28T00:00:00Z'), voicemail: 'hang_up' },
   });
   const dnc = await ownerDb.dncEntry.create({ data: { tenantId: tenant.id, e164: '+14165550123', source: 'manual' } });
+  await ownerDb.integrationAutomation.createMany({ data: [{ id: 'fixture_automation', name: 'Fixture', description: 'Fixture.', event: 'lead.created', appName: 'Fixture', active: false }], skipDuplicates: true });
+  const automation = await ownerDb.workspaceAutomation.create({ data: { tenantId: tenant.id, automationId: 'fixture_automation' } });
   const calendar = await ownerDb.calendarConnection.create({ data: { tenantId: tenant.id, accountEmail: 'owner@example.test', refreshTokenJson: { sealed: true } } });
+  const integration = await ownerDb.integrationConnection.create({ data: { tenantId: tenant.id, provider: 'hubspot', accountId: '1', refreshTokenJson: { sealed: true } } });
   await ownerDb.bookingSetting.create({ data: { tenantId: tenant.id, appointmentMinutes: 30, hoursJson: { days: { mon: [{ open: '09:00', close: '17:00' }] }, closed_dates: [] } } });
   const booking = await ownerDb.booking.create({
     data: { tenantId: tenant.id, calendarId: 'owner@example.test', status: 'confirmed', startsAt: new Date('2027-01-04T14:00:00Z'), endsAt: new Date('2027-01-04T14:30:00Z'), timezone: 'America/Toronto', callerName: 'Dana Lee' },
@@ -175,6 +182,11 @@ export async function createWorkspace(label: string): Promise<Workspace> {
   const attempt = await ownerDb.dialAttempt.create({ data: { tenantId: tenant.id, leadId: lead.id, listId: list.id, attemptNo: 1, outcome: 'no_answer' } });
   const history = await ownerDb.stageHistory.create({
     data: { tenantId: tenant.id, leadId: lead.id, funnelId: funnel.id, toStageId: stage.id, decision: 'entry', actorType: 'system', evidenceJson: ['imported'], reason: 'Imported' },
+  });
+  // ADR 0055: the lead's record in the connected app, and one event owed to it.
+  const integrationLink = await ownerDb.integrationLink.create({ data: { tenantId: tenant.id, provider: 'hubspot', leadId: lead.id, externalId: '501' } });
+  const integrationDelivery = await ownerDb.integrationDelivery.create({
+    data: { tenantId: tenant.id, provider: 'hubspot', automationId: 'fixture_automation', event: 'lead.created', leadId: lead.id, stageHistoryId: history.id, dedupeKey: `fixture:${lead.id}` },
   });
   const activity = await ownerDb.leadActivity.create({ data: { tenantId: tenant.id, leadId: lead.id, type: 'import', actorType: 'system', payloadJson: { row: 1 } } });
   const consent = await ownerDb.consentRecord.create({ data: { tenantId: tenant.id, contactId: contact.id, leadId: lead.id, source: 'web_form', importJobId: importJob.id } });
@@ -216,6 +228,10 @@ export async function createWorkspace(label: string): Promise<Workspace> {
     outboundCallId: outbound.id,
     dncEntryId: dnc.id,
     calendarConnectionId: calendar.id,
+    integrationConnectionId: integration.id,
+    integrationLinkId: integrationLink.id,
+    integrationDeliveryId: integrationDelivery.id,
+    workspaceAutomationId: automation.id,
     bookingId: booking.id,
   };
 }

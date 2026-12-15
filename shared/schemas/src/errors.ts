@@ -87,6 +87,14 @@ export const ErrorCode = {
   OUTBOUND_DISABLED: 'OUTBOUND_DISABLED',
   /** ADR 0053: the `leads` flag is off for this workspace. */
   LEADS_DISABLED: 'LEADS_DISABLED',
+  /** The workspace's plan does not include integrations (Growth and above). */
+  INTEGRATION_NOT_IN_PLAN: 'INTEGRATION_NOT_IN_PLAN',
+  /** Neither the `integrations` nor the `leads` flag is on for this workspace. */
+  INTEGRATIONS_DISABLED: 'INTEGRATIONS_DISABLED',
+  /** ADR 0055: the workspace has not connected this product. */
+  INTEGRATION_NOT_CONNECTED: 'INTEGRATION_NOT_CONNECTED',
+  /** ADR 0055: the product refused our stored grant; the owner has to connect again. */
+  INTEGRATION_RECONNECT_REQUIRED: 'INTEGRATION_RECONNECT_REQUIRED',
   KYC_REQUIRED: 'KYC_REQUIRED',
   KYC_PENDING: 'KYC_PENDING',
   KYC_REJECTED: 'KYC_REJECTED',
@@ -267,6 +275,10 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   ORIGIN_NOT_ALLOWED: 403,
   OUTBOUND_DISABLED: 403,
   LEADS_DISABLED: 403,
+  INTEGRATION_NOT_IN_PLAN: 403,
+  INTEGRATIONS_DISABLED: 403,
+  INTEGRATION_NOT_CONNECTED: 409,
+  INTEGRATION_RECONNECT_REQUIRED: 409,
   KYC_REQUIRED: 403,
   KYC_PENDING: 403,
   KYC_REJECTED: 403,

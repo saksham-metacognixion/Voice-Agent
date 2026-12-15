@@ -23,6 +23,7 @@ export type {
   LiftSignInBlockJob,
   CallKnowledgeJob,
   BookingFollowUpJob,
+  IntegrationDeliveryJob,
   LeadPostcallJob,
   ForwardingTestJob,
   RefreshNumberJob,

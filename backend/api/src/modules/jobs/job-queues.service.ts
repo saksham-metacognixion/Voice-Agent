@@ -17,6 +17,7 @@ import {
   type LiftSignInBlockJob,
   type CallKnowledgeJob,
   type BookingFollowUpJob,
+  type IntegrationDeliveryJob,
   type LeadPostcallJob,
   LEAD_POSTCALL_ATTEMPTS,
   type ForwardingTestJob,
@@ -378,6 +379,11 @@ export class JobQueues implements OnApplicationShutdown {
    * for every analysed call; the job decides for itself whether the call is anybody's. The id
    * dedupes a replayed `call_analyzed` while the first is pending and is freed when it settles.
    */
+  /** ADR 0055 §7. One attempt: the retry policy lives on the outbox rows, not on the job. */
+  enqueueIntegrationDelivery(tenantId: string, leadId: string): Promise<EnqueueResult> {
+    return this.add<IntegrationDeliveryJob>(QUEUES.integrations, JOBS.integrationDelivery, { tenantId, leadId }, { ...REPAIR_JOB_OPTIONS, jobId: `intd-${safeId(leadId)}` }, 250);
+  }
+
   enqueueLeadPostcall(callId: string): Promise<EnqueueResult> {
     return this.add<LeadPostcallJob>(QUEUES.leads, JOBS.leadPostcall, { callId }, { ...REPAIR_JOB_OPTIONS, attempts: LEAD_POSTCALL_ATTEMPTS, backoff: { type: 'fixed', delay: 10_000 }, jobId: `lpc-${safeId(callId)}` }, 250);
   }

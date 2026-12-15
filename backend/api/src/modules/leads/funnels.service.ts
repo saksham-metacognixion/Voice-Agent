@@ -507,7 +507,13 @@ export class FunnelsService {
     const existing = await withWorkspace(ctx, (db) => db.funnel.count({ where: { tenantId: ctx.workspaceId } }));
     if (existing > 0) return;
     try {
-      await withWorkspace(ctx, (db) => this.createFromTemplate(db, ctx, DEFAULT_FUNNEL_TEMPLATE, {}));
+      await withWorkspace(ctx, async (db) => {
+        // Counted again under the lock a funnel create takes: two first reads at once (two tabs)
+        // otherwise both saw none, and the second made a non-default funnel.
+        await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'funnels:' + ctx.workspaceId}))`;
+        if ((await db.funnel.count({ where: { tenantId: ctx.workspaceId } })) > 0) return;
+        await this.createFromTemplate(db, ctx, DEFAULT_FUNNEL_TEMPLATE, {});
+      });
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
     }

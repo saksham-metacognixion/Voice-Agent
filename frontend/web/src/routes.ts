@@ -208,10 +208,15 @@ export function addNumberPath(agentId?: string): string {
   return `${routes.app.numbers}?${query.toString()}`;
 }
 
-/** D6 sub-pages (spec p. 39), in the order the spec lists them, plus D18's Outbound calling and ADR 0051's Calendar. `/app/settings/*` → `?tab=`. */
-export const SETTINGS_TABS = ['workspace', 'team', 'notifications', 'security', 'privacy', 'outbound', 'calendar', 'audit'] as const;
+/** D6 sub-pages (spec p. 39), in the order the spec lists them, plus D18's Outbound calling, ADR 0051's Calendar and Integrations. `/app/settings/*` → `?tab=`. */
+export const SETTINGS_TABS = ['workspace', 'team', 'notifications', 'security', 'privacy', 'outbound', 'calendar', 'integrations', 'audit'] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 export function settingsPath(tab: SettingsTab = 'workspace'): string {
   return tab === 'workspace' ? routes.app.settings : `${routes.app.settings}?tab=${tab}`;
+}
+
+/** One app of the automation catalogue, open on Settings → Integrations (`appKey()`). */
+export function integrationAppPath(app: string): string {
+  return `${settingsPath('integrations')}&app=${encodeURIComponent(app)}`;
 }

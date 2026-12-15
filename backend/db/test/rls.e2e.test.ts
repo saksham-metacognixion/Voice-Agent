@@ -147,6 +147,10 @@ describe('D6/D7 tenant-scoped resources are isolated the same way', () => {
     { table: 'notifications', own: (w) => w.notificationId, find: (db, id) => db.notification.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.notification.count({ where: { tenantId: t } }) },
     { table: 'outbound_calls', own: (w) => w.outboundCallId, find: (db, id) => db.outboundCall.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.outboundCall.count({ where: { tenantId: t } }) },
     { table: 'dnc_entries', own: (w) => w.dncEntryId, find: (db, id) => db.dncEntry.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.dncEntry.count({ where: { tenantId: t } }) },
+    { table: 'workspace_automations', own: (w) => w.workspaceAutomationId, find: (db, id) => db.workspaceAutomation.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.workspaceAutomation.count({ where: { tenantId: t } }) },
+    { table: 'integration_links', own: (w) => w.integrationLinkId, find: (db, id) => db.integrationLink.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.integrationLink.count({ where: { tenantId: t } }) },
+    { table: 'integration_deliveries', own: (w) => w.integrationDeliveryId, find: (db, id) => db.integrationDelivery.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.integrationDelivery.count({ where: { tenantId: t } }) },
+    { table: 'integration_connections', own: (w) => w.integrationConnectionId, find: (db, id) => db.integrationConnection.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.integrationConnection.count({ where: { tenantId: t } }) },
     { table: 'calendar_connections', own: (w) => w.calendarConnectionId, find: (db, id) => db.calendarConnection.findUnique({ where: { id }, select: { id: true } }), count: (db, t) => db.calendarConnection.count({ where: { tenantId: t } }) },
     // ADR 0052: the settings row is keyed by the workspace itself.
     { table: 'booking_settings', own: (w) => w.tenantId, find: async (db, id) => ((await db.bookingSetting.findUnique({ where: { tenantId: id }, select: { tenantId: true } })) ? { id } : null), count: (db, t) => db.bookingSetting.count({ where: { tenantId: t } }) },
@@ -229,6 +233,12 @@ describe('D6/D7 tenant-scoped resources are isolated the same way', () => {
     expect(await asWorkspace(acme.tenantId, (db) => db.funnelTemplate.count({ where: { id: 'rls_probe' } }))).toBe(1);
     await expect(asWorkspace(acme.tenantId, (db) => db.funnelTemplate.update({ where: { id: 'rls_probe' }, data: { name: 'Rewritten' } }))).rejects.toThrow(/permission denied/i);
     await expect(asWorkspace(acme.tenantId, (db) => db.funnelTemplate.create({ data: { id: `planted_${acme.tenantId}`, name: 'x', funnelType: 'inbound', stagesJson: [] } }))).rejects.toThrow(/permission denied/i);
+  });
+
+  it('lets every workspace read the automation catalogue and none of them write it', async () => {
+    expect(await asWorkspace(acme.tenantId, (db) => db.integrationAutomation.count({ where: { id: 'fixture_automation' } }))).toBe(1);
+    await expect(asWorkspace(acme.tenantId, (db) => db.integrationAutomation.update({ where: { id: 'fixture_automation' }, data: { active: true } }))).rejects.toThrow(/permission denied/i);
+    await expect(asWorkspace(acme.tenantId, (db) => db.integrationAutomation.create({ data: { id: 'planted_automation', name: 'x', description: 'x', event: 'lead.created', appName: 'x' } }))).rejects.toThrow(/permission denied/i);
   });
 
   it('cannot dismiss, release or re-route a neighbour’s rows by id', async () => {

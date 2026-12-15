@@ -94,7 +94,7 @@ describe('resolveLeadLimits (CRM §5.10, §11)', () => {
       packs: fixture.packs.map((p) => (p.id === 'starter' ? { ...p, leads: custom } : p)),
       trial: { ...fixture.trial, leads: { ...custom, max_leads: 50 } },
     });
-    expect(resolveLeadLimits(published, 'starter')).toEqual(custom);
+    expect(resolveLeadLimits(published, 'starter')).toEqual({ ...custom, integrations: false });
     expect(resolveLeadLimits(published, 'trial').max_leads).toBe(50);
     expect(resolveLeadLimits(published, 'growth')).toEqual(DEFAULT_LEAD_LIMITS.growth);
   });

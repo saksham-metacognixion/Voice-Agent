@@ -2,7 +2,7 @@
   "name": "voice-agent-portal",
   "private": true,
   "version": "0.0.1",
-  "description": "Voice Agent Self-Service Portal \u2014 customer portal, admin console, API and worker",
+  "description": "Voice Agent Self-Service Portal — customer portal, admin console, API and worker",
   "packageManager": "pnpm@10.28.2",
   "engines": {
     "node": ">=22"
@@ -39,6 +39,7 @@
     "dev:stripe": "stripe listen --forward-to localhost:4000/webhooks/stripe"
   },
   "devDependencies": {
+    "@hubspot/cli": "^8.21.0",
     "auth0-deploy-cli": "^9.0.0",
     "prettier": "^3.6.0",
     "turbo": "^2.5.0",

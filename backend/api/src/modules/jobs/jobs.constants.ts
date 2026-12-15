@@ -20,6 +20,9 @@ import type { AgentTier, DeclineReason } from '@portal/schemas';
  *   leads      CRM §14.4 `lead-postcall`: one model read of a finished call (ADR 0053 §2).
  *              Its own queue so a burst of ended calls never sits in front of a customer
  *              waiting on `prompting` for a script, nor a slow model in front of `calls`.
+ *   integrations  ADR 0055 §7: one lead's events sent to the workspace's HubSpot account. Its
+ *              own queue so a slow HubSpot never sits in front of a `calls` write-behind or
+ *              a webhook that moves credits.
  *   scheduled  the §13.11 Job Schedulers, one process at a time
  */
 export const QUEUES = {
@@ -28,6 +31,7 @@ export const QUEUES = {
   prompting: 'prompting',
   provisioning: 'provisioning',
   leads: 'leads',
+  integrations: 'integrations',
   scheduled: 'scheduled',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
@@ -68,6 +72,8 @@ export const JOBS = {
   bookingFollowUp: 'booking-follow-up',
   /** CRM §14.4: read a finished call for the lead on the other end and judge its stage (`LeadPostcallService`, ADR 0053 §16). `jobId = lpc-<call_id>`, freed when it settles. */
   leadPostcall: 'lead-postcall',
+  /** ADR 0055 §7: send one lead's pending `integration_deliveries` rows, oldest first. `jobId = intd-<lead id>`, freed when it settles. */
+  integrationDelivery: 'integration-delivery',
   /** D17: the inbound path saw a "Test forwarding" come back. `jobId = fwdtest-landed-<test id>`. */
   forwardingTestLanded: 'forwarding-test-landed',
   /** D17: the ring window of a forwarding test is over; `not_landed` unless it landed. `jobId = fwdtest-expire-<test id>`, delayed. */
@@ -102,6 +108,8 @@ export const SCHEDULED_JOBS = {
   timeRules: 'time-rules',
   /** CRM §14.5: funnel hand-off rules and stuck-playbook hand-offs whose days have passed, daily (LeadRulesService, ADR 0053 §15). */
   handoffs: 'handoffs',
+  /** ADR 0055 §7: hands every lead with a due outbox row to the `integrations` queue (IntegrationDeliveryService.enqueueDue). */
+  integrationDeliveries: 'integration-deliveries',
 } as const;
 export type ScheduledJobName = (typeof SCHEDULED_JOBS)[keyof typeof SCHEDULED_JOBS];
 
@@ -154,6 +162,7 @@ export const SCHEDULES: readonly ScheduleSpec[] = [
   { name: SCHEDULED_JOBS.stuckDetector, pattern: '50 * * * *', status: 'live', lockTtlS: 50 * 60 },
   { name: SCHEDULED_JOBS.timeRules, pattern: '55 * * * *', status: 'live', lockTtlS: 50 * 60 },
   { name: SCHEDULED_JOBS.handoffs, pattern: '45 4 * * *', status: 'live' },
+  { name: SCHEDULED_JOBS.integrationDeliveries, every: 60_000, status: 'live' },
 ];
 
 /** The lock TTL for one tick of a schedule (see ScheduleSpec.lockTtlS). */
@@ -209,6 +218,11 @@ export const BOOKING_FOLLOW_UP_DELAY_MS = 150_000;
 
 export interface BookingFollowUpJob {
   callId: string;
+}
+
+export interface IntegrationDeliveryJob {
+  tenantId: string;
+  leadId: string;
 }
 
 export interface LeadPostcallJob {

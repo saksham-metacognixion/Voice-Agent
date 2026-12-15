@@ -1,0 +1,29 @@
+{
+  "uid": "oraly-dev",
+  "type": "app",
+  "config": {
+    "name": "Oraly (dev)",
+    "description": "Adds your Oraly leads to HubSpot as contacts and keeps each contact's funnel stage up to date.",
+    "distribution": "private",
+    "auth": {
+      "type": "oauth",
+      "redirectUrls": ["http://localhost:4000/integrations/hubspot/callback"],
+      "requiredScopes": [
+        "oauth",
+        "crm.objects.contacts.read",
+        "crm.objects.contacts.write",
+        "crm.schemas.contacts.write"
+      ],
+      "optionalScopes": [],
+      "conditionallyRequiredScopes": []
+    },
+    "permittedUrls": {
+      "fetch": ["https://api.hubapi.com"],
+      "iframe": [],
+      "img": []
+    },
+    "support": {
+      "supportEmail": "support@oraly.ai"
+    }
+  }
+}

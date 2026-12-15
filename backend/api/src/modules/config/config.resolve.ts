@@ -105,7 +105,10 @@ export function tierCapsFor(config: PricingConfig, tier: PlanTier): TierCaps {
  * version published before that block existed, the spec's table for the workspace's own tier.
  */
 export function resolveLeadLimits(config: PricingConfig, tier: PlanTier): LeadLimits {
-  return tierCapsFor(config, tier).leads ?? DEFAULT_LEAD_LIMITS[tier];
+  const stored = tierCapsFor(config, tier).leads;
+  if (!stored) return DEFAULT_LEAD_LIMITS[tier];
+  // A pack published before the integrations switch existed takes the tier's default.
+  return { ...stored, integrations: stored.integrations ?? DEFAULT_LEAD_LIMITS[tier].integrations };
 }
 
 export function resolveCaps(

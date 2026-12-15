@@ -463,6 +463,10 @@
     "CURRENCY_LOCKED": "Votre devise a été fixée par votre premier achat. Communiquez avec le soutien pour la modifier.",
     "CURRENCY_UNAVAILABLE": "Les prix dans cette devise ne sont pas offerts pour le moment. Réessayez un peu plus tard.",
     "LEADS_DISABLED": "Les clients potentiels ne sont pas encore activés pour cet espace de travail.",
+    "INTEGRATION_NOT_IN_PLAN": "Votre forfait actuel ne comprend pas les intégrations. Un forfait plus grand les comprend.",
+    "INTEGRATIONS_DISABLED": "Les intégrations ne sont pas encore activées pour cet espace de travail.",
+    "INTEGRATION_NOT_CONNECTED": "HubSpot n’est pas connecté.",
+    "INTEGRATION_RECONNECT_REQUIRED": "HubSpot n’accepte plus notre accès. Reconnectez-le dans les paramètres.",
     "STAGE_HAS_LEADS": "Cette étape contient encore des clients potentiels. Déplacez-les d’abord vers une autre étape.",
     "STAGE_HAS_HISTORY": "Cette étape a un historique de clients potentiels et ne peut pas être modifiée. Vous pouvez la renommer.",
     "FUNNEL_HAS_LEADS": "Cet entonnoir contient encore des clients potentiels ouverts. Fermez-les ou déplacez-les d’abord."
@@ -3101,6 +3105,7 @@
         "privacy": "Données et confidentialité",
         "outbound": "Appels sortants",
         "calendar": "Agenda",
+        "integrations": "Intégrations",
         "audit": "Journal d’activité"
       },
       "adminOnly": "Seul un propriétaire ou un administrateur peut modifier ceci.",
@@ -3698,6 +3703,85 @@
         "emptyUpcoming": "Aucun rendez-vous à venir. Un rendez-vous s’affiche ici quand un agent le réserve pendant un appel.",
         "emptyAll": "Aucun agent n’a encore tenté de prendre un rendez-vous.",
         "label": "Rendez-vous"
+      },
+      "automations": {
+        "title": "Automatisations",
+        "body": "Envoyez les appels terminés, les appels manqués, les nouveaux clients potentiels et les changements d’étape d’Oraly vers les applications que vous utilisez déjà. Activez celles que vous voulez.",
+        "notYetTitle": "La connexion à d’autres applications n’est pas encore offerte",
+        "notYetBody": "Vous pouvez choisir vos automatisations dès maintenant. Chacune démarre une fois son application connectée ici.",
+        "notInPlanTitle": "Votre forfait ne comprend pas les automatisations",
+        "notInPlanBody": "Un forfait plus grand les comprend. Une automatisation déjà activée peut toujours être désactivée.",
+        "seePacks": "Voir les forfaits",
+        "waiting": "Activée. Elle démarre une fois {app} connecté.",
+        "waitingSends": "Activée. Oraly n’envoie rien à {app} pour le moment.",
+        "switchLabel": "{name}",
+        "turnedOn": "{name} est activée.",
+        "turnedOff": "{name} est désactivée.",
+        "empty": "Aucune automatisation pour l’instant",
+        "emptyBody": "Les automatisations s’affichent ici à mesure qu’elles sont ajoutées.",
+        "apps": {
+          "all": "Toutes les applications",
+          "on": "{on} sur {total} activées",
+          "off": "Aucune activée",
+          "connected": "Connecté",
+          "reconnect": "À reconnecter"
+        },
+        "catalog": {
+          "names": {
+            "lead_created_hubspot_contact": "Nouveau client potentiel vers un contact HubSpot",
+            "lead_created_sheets_row": "Nouveau client potentiel vers une ligne Google Sheets",
+            "stage_changed_hubspot_update": "Changement d’étape vers le contact HubSpot",
+            "call_completed_sheets_row": "Appel terminé vers une ligne Google Sheets",
+            "call_missed_sheets_row": "Appel manqué vers une ligne Google Sheets"
+          },
+          "descriptions": {
+            "lead_created_hubspot_contact": "Quand un client potentiel est créé, l’ajouter à HubSpot comme contact.",
+            "lead_created_sheets_row": "Quand un client potentiel est créé, ajouter une ligne à la feuille de calcul de votre choix.",
+            "stage_changed_hubspot_update": "Quand un client potentiel change d’étape, mettre à jour le contact HubSpot correspondant.",
+            "call_completed_sheets_row": "Après chaque appel avec un vrai appelant, ajouter une ligne avec son résumé et son résultat.",
+            "call_missed_sheets_row": "Quand un appel reste sans réponse, ajoute une ligne avec le numéro de la personne et la raison."
+          }
+        },
+        "hubspot": {
+          "notConnected": "HubSpot n’est pas connecté.",
+          "asks": "HubSpot vous demandera d’autoriser la lecture et la modification des contacts, ainsi que l’ajout des champs d’Oraly aux contacts.",
+          "whoCan": "Seul un super administrateur du compte HubSpot, ou une personne ayant accès à son marché des applications, peut l’autoriser.",
+          "connect": "Connecter HubSpot",
+          "connectedTo": "Connecté à <b>{account}</b>",
+          "connectedBy": "Connecté par {name} le {date}",
+          "connectedOn": "Connecté le {date}",
+          "sendsInfo": "Les automatisations activées envoient en une minute environ. Les prospects créés avant la connexion ne sont pas envoyés.",
+          "reconnectTitle": "HubSpot n’accepte plus notre accès",
+          "reconnectBody": "Cela se produit lorsque l’application Oraly est retirée dans HubSpot. Reconnectez-le pour continuer.",
+          "reconnect": "Reconnecter",
+          "disconnect": "Déconnecter HubSpot",
+          "disconnectTitle": "Déconnecter HubSpot?",
+          "disconnectBody": "Oraly cessera d’utiliser le compte HubSpot <b>{account}</b>.",
+          "disconnectKeep": "Les contacts déjà dans HubSpot restent tels quels.",
+          "disconnectApp": "L’application Oraly reste dans HubSpot jusqu’à ce que vous la désinstalliez là-bas.",
+          "disconnectConfirm": "Déconnecter",
+          "disconnected": "HubSpot est déconnecté.",
+          "returned": {
+            "connected": "HubSpot est connecté.",
+            "denied": "Vous avez annulé chez HubSpot : rien n’a été connecté.",
+            "scopes_missing": "HubSpot n’a pas accordé toutes les autorisations : rien n’a été connecté. Réessayez en les approuvant toutes.",
+            "expired": "Ce lien de connexion a expiré ou a été ouvert dans un autre navigateur. Recommencez à partir de cette page.",
+            "failed": "Impossible de connecter HubSpot. Réessayez dans un moment."
+          }
+        },
+        "statusReconnect": "Activée, mais rien n’est envoyé tant que {app} n’est pas reconnecté.",
+        "statusFailing": "Le dernier envoi à {app} a échoué. Les nouveaux événements sont tout de même tentés.",
+        "statusFailingBecause": {
+          "rate_limit": "Le dernier envoi a échoué : votre compte {app} a atteint sa limite de requêtes. Les nouveaux événements sont tout de même tentés.",
+          "permission": "Le dernier envoi a échoué : {app} a refusé l’écriture. Déconnectez {app}, puis connectez-le de nouveau en approuvant toutes les autorisations.",
+          "rejected": "Le dernier envoi a échoué : {app} n’a pas accepté les renseignements de ce client potentiel. Les nouveaux événements sont tout de même tentés.",
+          "unreachable": "Le dernier envoi a échoué : {app} n’a pas répondu après plusieurs tentatives. Les nouveaux événements sont tout de même tentés.",
+          "expired": "Le dernier envoi a été abandonné après plus de 7 jours d’attente. Les nouveaux événements sont tout de même tentés."
+        },
+        "recentSent": "{count, plural, =0 {Aucun envoi dans les 7 derniers jours} one {# envoi dans les 7 derniers jours} other {# envois dans les 7 derniers jours}}",
+        "recentPending": "{count, plural, one {# en attente d’envoi} other {# en attente d’envoi}}",
+        "recentAmbiguous": "{count, plural, one {# prospect correspondait à plusieurs contacts {app} : rien n’a été modifié pour lui.} other {# prospects correspondaient à plusieurs contacts {app} : rien n’a été modifié pour eux.}}",
+        "recentFailed": "{count, plural, one {# envoi impossible} other {# envois impossibles}}"
       }
     },
     "help": {

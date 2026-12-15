@@ -216,6 +216,11 @@ export const leadLimits = z.object({
   /** Automatic hand-offs: a funnel's rules, a stage's call behaviour, a stuck playbook. */
   handoff_rules: z.boolean(),
   time_rules: z.boolean(),
+  /**
+   * The integrations catalogue (Growth and above). Optional so a pack published before the
+   * switch still parses; `resolveLeadLimits` fills it from the tier.
+   */
+  integrations: z.boolean().optional(),
 });
 export type LeadLimits = z.infer<typeof leadLimits>;
 
@@ -225,12 +230,12 @@ export type LeadLimits = z.infer<typeof leadLimits>;
  * tables; Starter's and Pro's are a proposal (ADR 0053 §11).
  */
 export const DEFAULT_LEAD_LIMITS: Record<PlanTier, LeadLimits> = {
-  trial: { max_funnels: 1, max_stages_per_funnel: 8, max_capture_fields_per_funnel: 10, max_leads: 500, handoff_rules: false, time_rules: false },
-  starter: { max_funnels: 1, max_stages_per_funnel: 8, max_capture_fields_per_funnel: 10, max_leads: 500, handoff_rules: false, time_rules: false },
-  growth: { max_funnels: 2, max_stages_per_funnel: 10, max_capture_fields_per_funnel: 15, max_leads: 2_000, handoff_rules: true, time_rules: true },
-  scale: { max_funnels: 5, max_stages_per_funnel: 12, max_capture_fields_per_funnel: 25, max_leads: 10_000, handoff_rules: true, time_rules: true },
-  pro: { max_funnels: 10, max_stages_per_funnel: 12, max_capture_fields_per_funnel: 30, max_leads: 50_000, handoff_rules: true, time_rules: true },
-  volume: { max_funnels: 10, max_stages_per_funnel: 12, max_capture_fields_per_funnel: 30, max_leads: 50_000, handoff_rules: true, time_rules: true },
+  trial: { max_funnels: 1, max_stages_per_funnel: 8, max_capture_fields_per_funnel: 10, max_leads: 500, handoff_rules: false, time_rules: false, integrations: false },
+  starter: { max_funnels: 1, max_stages_per_funnel: 8, max_capture_fields_per_funnel: 10, max_leads: 500, handoff_rules: false, time_rules: false, integrations: false },
+  growth: { max_funnels: 2, max_stages_per_funnel: 10, max_capture_fields_per_funnel: 15, max_leads: 2_000, handoff_rules: true, time_rules: true, integrations: true },
+  scale: { max_funnels: 5, max_stages_per_funnel: 12, max_capture_fields_per_funnel: 25, max_leads: 10_000, handoff_rules: true, time_rules: true, integrations: true },
+  pro: { max_funnels: 10, max_stages_per_funnel: 12, max_capture_fields_per_funnel: 30, max_leads: 50_000, handoff_rules: true, time_rules: true, integrations: true },
+  volume: { max_funnels: 10, max_stages_per_funnel: 12, max_capture_fields_per_funnel: 30, max_leads: 50_000, handoff_rules: true, time_rules: true, integrations: true },
 };
 
 export const funnelsResponse = z.object({

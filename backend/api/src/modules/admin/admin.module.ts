@@ -21,6 +21,7 @@ import { AdminSettingsService } from './admin-settings.service';
 import { AdminCallsService } from './admin-calls.service';
 import { AdminCustomersService } from './admin-customers.service';
 import { AdminFlagsService } from './admin-flags.service';
+import { AdminIntegrationsService } from './admin-integrations.service';
 import { AdminJobsService } from './admin-jobs.service';
 import { AdminKpisService } from './admin-kpis.service';
 import { AdminNumbersService } from './admin-numbers.service';
@@ -131,6 +132,7 @@ import { StaffLimitsService } from './staff-limits.service';
     AdminCallsService,
     AdminUsersService,
     AdminJobsService,
+    AdminIntegrationsService,
     AdminWebhooksService,
     AdminFlagsService,
     AdminPricingService,

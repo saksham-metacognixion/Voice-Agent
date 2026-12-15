@@ -25,7 +25,7 @@ export const routes = {
 } as const;
 
 /** SA2 Customer 360 tabs, in the order the spec lists them. */
-export const CUSTOMER_TABS = ['overview', 'members', 'wallet', 'purchases', 'agents', 'numbers', 'calls', 'tickets', 'jobs', 'webhooks', 'audit'] as const;
+export const CUSTOMER_TABS = ['overview', 'members', 'wallet', 'purchases', 'agents', 'numbers', 'calls', 'tickets', 'jobs', 'webhooks', 'integrations', 'audit'] as const;
 export type CustomerTab = (typeof CUSTOMER_TABS)[number];
 
 export function customerPath(id: string, tab: CustomerTab = 'overview'): string {

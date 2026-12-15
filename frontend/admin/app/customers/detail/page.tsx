@@ -7,6 +7,7 @@ import { AdminShell } from '@/src/components/shell/admin-shell';
 import { LoadError, pollUnlessError } from '@/src/components/common/query-states';
 import { CustomerHeader } from '@/src/components/customers/customer-header';
 import { AgentsTab, AuditTab, CallsTab, JobsTab, NumbersTab, WebhooksTab } from '@/src/components/customers/tabs/list-tabs';
+import { IntegrationsTab } from '@/src/components/customers/tabs/integrations-tab';
 import { MembersTab } from '@/src/components/customers/tabs/members-tab';
 import { OverviewTab } from '@/src/components/customers/tabs/overview-tab';
 import { PurchasesTab } from '@/src/components/customers/tabs/purchases-tab';
@@ -59,6 +60,7 @@ function CustomerDetail() {
       {tab === 'tickets' ? <TicketsTab customerId={id} /> : null}
       {tab === 'jobs' ? <JobsTab customerId={id} /> : null}
       {tab === 'webhooks' ? <WebhooksTab customerId={id} /> : null}
+      {tab === 'integrations' ? <IntegrationsTab customerId={id} /> : null}
       {tab === 'audit' ? <AuditTab customerId={id} /> : null}
     </>
   );

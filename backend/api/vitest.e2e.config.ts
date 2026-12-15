@@ -17,9 +17,10 @@ export default defineConfig({
      * Never a real email from a test. `load-env` copies the developer's `.env`, and a dev box
      * with SMTP or Resend set would mail every `@example.test` invitee and low-balance owner
      * — and the suites read what was "sent" off the log sender. Set here (empty), so
-     * `load-env`, which never overrides a defined key, leaves them unset.
+     * `load-env`, which never overrides a defined key, leaves them unset. The HubSpot app's
+     * keys are blanked the same way: a suite that connects sets test values of its own.
      */
-    env: { RESEND_API_KEY: '', SMTP_HOST: '', SMTP_USER: '', SMTP_PASS: '' },
+    env: { RESEND_API_KEY: '', SMTP_HOST: '', SMTP_USER: '', SMTP_PASS: '', HUBSPOT_CLIENT_ID: '', HUBSPOT_CLIENT_SECRET: '' },
     testTimeout: 30_000,
     hookTimeout: 30_000,
     /**

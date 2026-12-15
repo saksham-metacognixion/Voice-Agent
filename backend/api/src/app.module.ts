@@ -18,6 +18,7 @@ import { CryptoModule } from './modules/crypto';
 import { KnowledgeModule } from './modules/knowledge';
 import { NotificationsModule } from './modules/notifications';
 import { NumbersModule } from './modules/numbers';
+import { IntegrationsModule } from './modules/integrations';
 import { OutboundModule } from './modules/outbound';
 import { BookingModule } from './modules/booking';
 import { LeadsModule } from './modules/leads';
@@ -78,6 +79,7 @@ import { WorkspacesModule } from './modules/workspaces';
     CalendarModule,
     BookingModule,
     LeadsModule,
+    IntegrationsModule,
     ActivationModule,
     VoicesModule,
     WebhooksModule,

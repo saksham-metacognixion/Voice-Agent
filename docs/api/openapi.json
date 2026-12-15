@@ -2166,6 +2166,86 @@
         ],
         "type": "object"
       },
+      "adminCustomerIntegrationsResponse": {
+        "properties": {
+          "automations": {
+            "items": {
+              "properties": {
+                "app_name": {
+                  "type": "string"
+                },
+                "changed_at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "id": {
+                  "pattern": "^[a-z0-9_]{3,60}$",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "app_name",
+                "enabled",
+                "changed_at"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "connections": {
+            "items": {
+              "properties": {
+                "account_id": {
+                  "type": "string"
+                },
+                "account_name": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "connected_at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "provider": {
+                  "enum": [
+                    "hubspot"
+                  ],
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "active",
+                    "needs_reconnect"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "provider",
+                "status",
+                "account_id",
+                "account_name",
+                "connected_at"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "connections",
+          "automations"
+        ],
+        "type": "object"
+      },
       "adminCustomerSummary": {
         "properties": {
           "agents_live": {
@@ -3494,6 +3574,115 @@
         },
         "required": [
           "reason_code"
+        ],
+        "type": "object"
+      },
+      "adminIntegrationDelivery": {
+        "properties": {
+          "attempts": {
+            "exclusiveMinimum": false,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "automation_id": {
+            "pattern": "^[a-z0-9_]{3,60}$",
+            "type": "string"
+          },
+          "automation_name": {
+            "nullable": true,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "event": {
+            "enum": [
+              "lead.created",
+              "lead.stage_changed",
+              "call.completed",
+              "call.missed"
+            ],
+            "type": "string"
+          },
+          "external_id": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_attempt_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "last_error": {
+            "nullable": true,
+            "type": "string"
+          },
+          "last_status": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "last_step": {
+            "nullable": true,
+            "type": "string"
+          },
+          "lead_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "next_attempt_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "hubspot"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "nullable": true,
+            "type": "string"
+          },
+          "settled_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "sent",
+              "skipped",
+              "ambiguous",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "automation_id",
+          "automation_name",
+          "event",
+          "lead_id",
+          "status",
+          "reason",
+          "attempts",
+          "next_attempt_at",
+          "external_id",
+          "created_at",
+          "settled_at",
+          "last_step",
+          "last_status",
+          "last_error",
+          "last_attempt_at"
         ],
         "type": "object"
       },
@@ -5075,6 +5264,9 @@
                         "handoff_rules": {
                           "type": "boolean"
                         },
+                        "integrations": {
+                          "type": "boolean"
+                        },
                         "max_capture_fields_per_funnel": {
                           "exclusiveMinimum": false,
                           "minimum": 0,
@@ -5291,6 +5483,9 @@
                   "leads": {
                     "properties": {
                       "handoff_rules": {
+                        "type": "boolean"
+                      },
+                      "integrations": {
                         "type": "boolean"
                       },
                       "max_capture_fields_per_funnel": {
@@ -5847,6 +6042,9 @@
                         "handoff_rules": {
                           "type": "boolean"
                         },
+                        "integrations": {
+                          "type": "boolean"
+                        },
                         "max_capture_fields_per_funnel": {
                           "exclusiveMinimum": false,
                           "minimum": 0,
@@ -6063,6 +6261,9 @@
                   "leads": {
                     "properties": {
                       "handoff_rules": {
+                        "type": "boolean"
+                      },
+                      "integrations": {
                         "type": "boolean"
                       },
                       "max_capture_fields_per_funnel": {
@@ -7062,6 +7263,9 @@
                         "handoff_rules": {
                           "type": "boolean"
                         },
+                        "integrations": {
+                          "type": "boolean"
+                        },
                         "max_capture_fields_per_funnel": {
                           "exclusiveMinimum": false,
                           "minimum": 0,
@@ -7278,6 +7482,9 @@
                   "leads": {
                     "properties": {
                       "handoff_rules": {
+                        "type": "boolean"
+                      },
+                      "integrations": {
                         "type": "boolean"
                       },
                       "max_capture_fields_per_funnel": {
@@ -15232,6 +15439,223 @@
         ],
         "type": "object"
       },
+      "automationItem": {
+        "properties": {
+          "app_name": {
+            "type": "string"
+          },
+          "changed_at": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "event": {
+            "enum": [
+              "lead.created",
+              "lead.stage_changed",
+              "call.completed",
+              "call.missed"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-z0-9_]{3,60}$",
+            "type": "string"
+          },
+          "last_failure": {
+            "enum": [
+              "rate_limit",
+              "permission",
+              "rejected",
+              "unreachable",
+              "expired"
+            ],
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "recent": {
+            "properties": {
+              "ambiguous": {
+                "exclusiveMinimum": false,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "failed": {
+                "exclusiveMinimum": false,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "pending": {
+                "exclusiveMinimum": false,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "sent": {
+                "exclusiveMinimum": false,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "sent",
+              "ambiguous",
+              "failed",
+              "pending"
+            ],
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "off",
+              "not_running",
+              "running",
+              "needs_reconnect",
+              "failing"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "event",
+          "app_name",
+          "enabled",
+          "status",
+          "recent",
+          "last_failure",
+          "changed_at"
+        ],
+        "type": "object"
+      },
+      "automationsResponse": {
+        "properties": {
+          "connect_available": {
+            "type": "boolean"
+          },
+          "included_in_plan": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "properties": {
+                "app_name": {
+                  "type": "string"
+                },
+                "changed_at": {
+                  "format": "date-time",
+                  "nullable": true,
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "event": {
+                  "enum": [
+                    "lead.created",
+                    "lead.stage_changed",
+                    "call.completed",
+                    "call.missed"
+                  ],
+                  "type": "string"
+                },
+                "id": {
+                  "pattern": "^[a-z0-9_]{3,60}$",
+                  "type": "string"
+                },
+                "last_failure": {
+                  "enum": [
+                    "rate_limit",
+                    "permission",
+                    "rejected",
+                    "unreachable",
+                    "expired"
+                  ],
+                  "nullable": true,
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "recent": {
+                  "properties": {
+                    "ambiguous": {
+                      "exclusiveMinimum": false,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "failed": {
+                      "exclusiveMinimum": false,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "pending": {
+                      "exclusiveMinimum": false,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "sent": {
+                      "exclusiveMinimum": false,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "sent",
+                    "ambiguous",
+                    "failed",
+                    "pending"
+                  ],
+                  "type": "object"
+                },
+                "status": {
+                  "enum": [
+                    "off",
+                    "not_running",
+                    "running",
+                    "needs_reconnect",
+                    "failing"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "description",
+                "event",
+                "app_name",
+                "enabled",
+                "status",
+                "recent",
+                "last_failure",
+                "changed_at"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "included_in_plan",
+          "connect_available"
+        ],
+        "type": "object"
+      },
       "availabilityResponse": {
         "properties": {
           "appointment_minutes": {
@@ -19861,6 +20285,9 @@
               "handoff_rules": {
                 "type": "boolean"
               },
+              "integrations": {
+                "type": "boolean"
+              },
               "max_capture_fields_per_funnel": {
                 "exclusiveMinimum": false,
                 "minimum": 0,
@@ -20252,6 +20679,103 @@
           "agent_id",
           "sip",
           "carrier_consent"
+        ],
+        "type": "object"
+      },
+      "integrationConnectResponse": {
+        "properties": {
+          "url": {
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "integrationDisconnectResponse": {
+        "properties": {
+          "disconnected": {
+            "type": "boolean"
+          },
+          "revoked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "disconnected",
+          "revoked"
+        ],
+        "type": "object"
+      },
+      "integrationsOverview": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "available": {
+                  "type": "boolean"
+                },
+                "connection": {
+                  "nullable": true,
+                  "properties": {
+                    "account_email": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "account_id": {
+                      "type": "string"
+                    },
+                    "account_name": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "connected_at": {
+                      "format": "date-time",
+                      "type": "string"
+                    },
+                    "connected_by": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "status": {
+                      "enum": [
+                        "active",
+                        "needs_reconnect"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "account_id",
+                    "account_name",
+                    "account_email",
+                    "connected_at",
+                    "connected_by"
+                  ],
+                  "type": "object"
+                },
+                "provider": {
+                  "enum": [
+                    "hubspot"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "provider",
+                "available",
+                "connection"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -25542,6 +26066,17 @@
         "required": [
           "status",
           "say"
+        ],
+        "type": "object"
+      },
+      "setAutomationRequest": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
         ],
         "type": "object"
       },
@@ -31189,6 +31724,230 @@
           "finance",
           "support"
         ]
+      }
+    },
+    "/admin/customers/{id}/integration-deliveries": {
+      "get": {
+        "operationId": "adminCustomerIntegrationDeliveries",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "exclusiveMaximum": false,
+              "exclusiveMinimum": false,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "pending",
+                "sent",
+                "skipped",
+                "ambiguous",
+                "failed"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "$ref": "#/components/schemas/adminIntegrationDelivery"
+                      },
+                      "type": "array"
+                    },
+                    "next_cursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next_cursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "One page (§16 cursor pagination)."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {MFA_REQUIRED, STAFF_ONLY}",
+            "x-error-codes": [
+              "MFA_REQUIRED",
+              "STAFF_ONLY"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "staffAuth": []
+          }
+        ],
+        "summary": "SA2 Integrations tab: each send to another product, newest first, with what a failed try met",
+        "tags": [
+          "admin-customers"
+        ],
+        "x-auth": "staff"
+      }
+    },
+    "/admin/customers/{id}/integrations": {
+      "get": {
+        "operationId": "adminCustomerIntegrations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/adminCustomerIntegrationsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {MFA_REQUIRED, STAFF_ONLY}",
+            "x-error-codes": [
+              "MFA_REQUIRED",
+              "STAFF_ONLY"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          }
+        },
+        "security": [
+          {
+            "staffAuth": []
+          }
+        ],
+        "summary": "SA2 Integrations tab: the workspace’s connections to other products and its switched automations",
+        "tags": [
+          "admin-customers"
+        ],
+        "x-auth": "staff"
       }
     },
     "/admin/customers/{id}/jobs": {
@@ -45106,6 +45865,213 @@
         ]
       }
     },
+    "/automations": {
+      "get": {
+        "description": "Spec Settings → Integrations.",
+        "operationId": "listAutomations",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/automationsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "The integrations catalogue with this workspace's switches; nothing runs until the other app can be connected",
+        "tags": [
+          "integrations"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    "/automations/{id}": {
+      "put": {
+        "description": "Spec Settings → Integrations.",
+        "operationId": "setAutomation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/setAutomationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/automationItem"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {EMAIL_UNVERIFIED, FORBIDDEN_ROLE, INTEGRATIONS_DISABLED, INTEGRATION_NOT_IN_PLAN, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "EMAIL_UNVERIFIED",
+              "FORBIDDEN_ROLE",
+              "INTEGRATIONS_DISABLED",
+              "INTEGRATION_NOT_IN_PLAN",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Switch a catalogue automation on or off for the workspace. Off is never refused; the same state again changes nothing",
+        "tags": [
+          "integrations"
+        ],
+        "x-auth": "workspace",
+        "x-email-verified": true,
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
     "/booking/appointments": {
       "get": {
         "description": "Spec ADR 0050.",
@@ -49333,6 +50299,293 @@
           "impersonation"
         ],
         "x-auth": "user"
+      }
+    },
+    "/integrations": {
+      "get": {
+        "description": "Spec ADR 0055.",
+        "operationId": "getIntegrations",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/integrationsOverview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "The workspace's connections to other products: per product, whether it can be connected here and the connected account",
+        "tags": [
+          "integrations"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    "/integrations/hubspot": {
+      "delete": {
+        "description": "Spec ADR 0055.",
+        "operationId": "disconnectHubSpot",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/integrationDisconnectResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INTEGRATION_NOT_CONNECTED}",
+            "x-error-codes": [
+              "INTEGRATION_NOT_CONNECTED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Disconnect the account: our copy of the grant is deleted and HubSpot is asked to delete its token",
+        "tags": [
+          "integrations"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    "/integrations/hubspot/callback": {
+      "get": {
+        "description": "Spec ADR 0055.",
+        "operationId": "finishHubSpotConnect",
+        "responses": {
+          "200": {
+            "description": "OK. The body depends on the decision (see the summary)."
+          }
+        },
+        "security": [],
+        "summary": "Where HubSpot sends the browser back; always a 302 to the portal's /app/settings/?tab=integrations&app=hubspot&hubspot=<outcome>",
+        "tags": [
+          "integrations"
+        ],
+        "x-auth": "public",
+        "x-client": false
+      }
+    },
+    "/integrations/hubspot/connect": {
+      "post": {
+        "description": "Spec ADR 0055.",
+        "operationId": "startHubSpotConnect",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/integrationConnectResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {EMAIL_UNVERIFIED, FORBIDDEN_ROLE, INTEGRATION_NOT_IN_PLAN, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "EMAIL_UNVERIFIED",
+              "FORBIDDEN_ROLE",
+              "INTEGRATION_NOT_IN_PLAN",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_CONFIGURED, UPSTREAM_UNAVAILABLE}",
+            "x-error-codes": [
+              "NOT_CONFIGURED",
+              "UPSTREAM_UNAVAILABLE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Where to send the browser to connect a HubSpot account; the link works once, for ten minutes, in the browser that asked for it",
+        "tags": [
+          "integrations"
+        ],
+        "x-auth": "workspace",
+        "x-client": false,
+        "x-email-verified": true,
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
       }
     },
     "/invites": {
@@ -58686,6 +59939,9 @@
     },
     {
       "name": "impersonation"
+    },
+    {
+      "name": "integrations"
     },
     {
       "name": "jobs"

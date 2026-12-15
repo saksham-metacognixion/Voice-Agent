@@ -283,11 +283,11 @@ not import activation — `BillingService.onPurchaseCredited` announces and the 
 module listens. The agent stack (§9.3–§9.5 configuration) lives in `agents` because publish
 needs it too, which is what saves both modules from a `forwardRef`.
 
-Jobs: `modules/jobs` owns the BullMQ plumbing — six queues (`webhooks`, `calls`, `prompting`,
-`provisioning`, `leads`, `scheduled`), a handler registry every feature module registers into at module init, the worker
+Jobs: `modules/jobs` owns the BullMQ plumbing — seven queues (`webhooks`, `calls`, `prompting`,
+`provisioning`, `leads`, `integrations`, `scheduled`), a handler registry every feature module registers into at module init, the worker
 runtime, the §13.11 schedulers (plus `job-sweeper`, which writes off `jobs` rows whose queue
 job is gone) — plus the `jobs` table behind `202 {job_id}` and `GET /jobs/:id` (§16). Nineteen
-of the twenty schedules are live (`kb-sync` is the skeleton; `call-recovery` joined on 24 Sep, `data-retention` on 3 Nov, `fx-refresh` on 18 Nov, `stuck-detector` on 7 Dec, `time-rules` and `handoffs` on 8 Dec); each is upserted by
+of the twenty schedules are live (`kb-sync` is the skeleton; `call-recovery` joined on 24 Sep, `data-retention` on 3 Nov, `fx-refresh` on 18 Nov, `stuck-detector` on 7 Dec, `time-rules` and `handoffs` on 8 Dec, `integration-deliveries` on 14 Dec); each is upserted by
 id on worker boot, strangers are removed, and **every tick runs under
 `lock:schedule:{name}`** — a tick that outlives its interval is skipped on the second worker,
 not run twice (ADR 0014 §1). The lock waits 2 s for Redis, and the third consecutive skip
@@ -1701,7 +1701,8 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   was followed.
 - **The default funnel is created on the first `GET /funnels`** (`ensureDefault`, from
   `inbound_lead`), not at workspace creation, so workspaces that predate the module get one
-  too. Two first reads race on `funnels_one_default_idx`; the loser reads the winner's.
+  too. Made under the `funnels:<ws>` lock with the count taken again (9 Dec: two first reads at once
+  had each counted none and left a second, non-default funnel); `funnels_one_default_idx` stays the backstop.
 - **Stages**: a new stage is always open and gets a key from its name (`stageKeyFor`); Won
   and Lost come with the funnel and can be renamed, never deleted or retyped. Delete is a
   soft delete (`stages.deleted_at`: history references a stage for ever), refused while the
@@ -1827,10 +1828,65 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   Only a stage's "hand off" call behaviour carries the "Saved, not running yet" notice
   (`NotRunningYet`): it waits for the rules engine. "Create agent" only explains.
 - **Other CRMs (ADR 0054) are a proposal waiting on Pramod's sign-off; do not start them.** The
-  CRM spec's "no integrations" constraint stands until he confirms the scope. The proposal: an
-  open layer first (the signed intake endpoint taking JSON, signed outgoing webhooks from an
-  outbox), then a gateway per provider, HubSpot first. A connector would be an intake channel: it
-  creates leads, never a dial, and a lead without consent evidence is never dialed.
+  CRM spec's "no integrations" constraint stands until he confirms the scope. The direction since
+  14 Dec: a direct HubSpot connector on HubSpot's standard OAuth and REST API (a gateway of ours,
+  background sync, the scopes we ask for), not its MCP server and not Zapier. That ADR is 0055
+  (proposed 14 Dec, not signed off: outbound only first, contacts scopes, a lead matched by stored
+  id then email then phone, an outbox on its own queue, Mailchimp second and outbound only); no
+  code beyond the connection before its sign-off list is answered. **The connection is built** (14 Dec, on
+  Saksham's go-ahead, ahead of the sign-off): `integration_connections` (one per workspace per provider,
+  refresh token sealed by `IntegrationTokenCipher`), `HubSpotGateway` (the only code that talks to HubSpot;
+  the dated `/oauth/2026-09/token` API, tokens never in a URL), `HubSpotConnectionService`
+  (`startConnect` needs the `leads` flag and `leadLimits.integrations`; `accessFor` stores a new refresh
+  token when HubSpot answers one and marks `needs_reconnect` only on `invalid_grant` / `BAD_REFRESH_TOKEN`),
+  routes `GET /integrations`, `POST /integrations/hubspot/connect` (`client: false`, `startHubSpotConnect`),
+  the public `GET /integrations/hubspot/callback` (always a 302 to
+  `/app/settings/?tab=integrations&app=hubspot&hubspot=<outcome>`) and `DELETE /integrations/hubspot`, all
+  owner/admin. The connect cookie rules live in `common/http/connect-cookie.ts` (the calendar's `gcal_`
+  and HubSpot's `hsc_` are scopes of it). The HubSpot app is the project in `infra/hubspot/<env>/`,
+  uploaded with `pnpm exec hs project upload`; a private app installs into at most 10 allowlisted
+  accounts. The e2e config blanks `HUBSPOT_CLIENT_*`. Exit check: `test/d35-hubspot-connection.e2e.test.ts`
+  (27) with `test/hubspot-fixtures.ts`. The portal's panel is `HubSpotPanel` in `automations-card.tsx` (connect, the connected account, reconnect, disconnect; states from the pure `connectionPanel()` in `src/dashboard/automations-view.ts`; HubSpot's return read once from `?hubspot=` by `integrationReturn()`), and each automation's row says what it is doing (`rowNotice()`: connect the app, no sends for this app yet, reconnect, failing, or what was sent in the last 7 days).
+  **Sending is built** (14 Dec, ADR 0055 §5 to §7; outbound only). The outbox is `integration_deliveries`, and **the database writes it**: the trigger
+  `stage_history_integration_delivery` adds one row per switched-on automation whose app has an `active` connection, in the lead write's own
+  transaction (a row with no `from_stage_id` is `lead.created`; a `skip` row or one that stays at its stage is nothing). So no leads service
+  calls an outbox, and a new way of moving a lead is covered as long as it writes `stage_history`. The every-minute `integration-deliveries`
+  tick hands each lead with a due row to the `integrations` queue (`intd-<lead id>`, one attempt: **retries live on the row**, `attempts` /
+  `next_attempt_at`, 1 to 60 minutes, eight tries, HubSpot's `Retry-After` honoured, a row older than 7 days written off).
+  `IntegrationDeliveryService.sendForLead` sends a lead's rows oldest first and stops at the first that must wait. The plan, the flags, the
+  switch and the lead are asked again as a row is sent (`skipped`: `not_in_plan`, `not_available`, `switched_off`, `lead_gone`,
+  `not_connected`). A refused grant leaves rows `pending` (`needs_reconnect`, not an attempt) and a reconnect makes them due. Matching is
+  the stored `integration_links` id, else HubSpot's search by email, else by phone (E.164 and the national number): one match is updated,
+  none creates a contact, several settle the row `ambiguous` and write nothing. On a contact that already existed a standard field is filled
+  only when empty (`fillEmpty`); the five `oraly_*` properties are the only ones overwritten, and they are created the first time HubSpot
+  refuses a write naming them (a 400), then the write is tried once more. A 404 on the linked contact drops the link. Disconnecting, or
+  connecting another account, deletes the workspace's links. The pure rules are `hubspot-contact.ts`. `automationItem.status` is now
+  `off | not_running | running | needs_reconnect | failing` (`automationStatusOf`) with `recent` counts over 7 days.
+  **A failed try records what it met** (15 Dec): `last_step`, `last_status`, `last_error`, `last_attempt_at` on the row, kept when a later
+  try goes through. `last_error` is single machine words only (`errorWords()` in the gateway: HubSpot's category, `timeout`, a socket code),
+  never HubSpot's `message`, which quotes the contact's email or phone. A failed token refresh reaches the delivery as an `AccessFailure` on
+  the error's `cause`. A refused request counts as a try. **Staff see them** on the console's Customer 360 `integrations` tab: `GET /admin/customers/:id/integrations` and `GET /admin/customers/:id/integration-deliveries?status=` (`AdminIntegrationsService`, reads on `adminDb`, any staff role; no token, no account email, the lead by id only). **The customer sees a kind, never the words**: `automationItem.last_failure` (`rate_limit | permission | rejected | unreachable | expired`, `deliveryFailureKindOf()` in `@portal/schemas`), only while the status is `failing`, shown as `statusFailingBecause.<kind>`.
+  Exit check: `test/d36-hubspot-deliveries.e2e.test.ts` (24). **Checked against a real HubSpot account on 14 Dec** (one test lead created, then moved): the property-group route, the
+  searchable phone fields, 400 `PROPERTY_DOESNT_EXIST` for an unknown property, 409 for an existing group, property or email, 404 for a
+  missing contact. The first send on a new account failed once as `unavailable` and went through on the retry a minute later; the cause was
+  not captured (the row keeps no status). A lead with only a phone number becomes a contact and is found again by it (checked 15 Dec, `pnpm --filter @portal/api verify:hubspot`, dev only: one real lead and contact, both removed afterwards). Not built: bringing HubSpot contacts in, a backfill of existing leads, do-not-call sent to HubSpot, Mailchimp. A connector would be an intake channel: it creates leads, never a dial, and a
+  lead without consent evidence is never dialed. **A Zapier build (9 to 10 Dec: workspace API keys,
+  lead intake, REST hooks and deliveries, the Zapier app) was removed on 14 Dec before it was
+  committed**; nothing of it is in the tree or in any deployed database.
+- **The integrations catalogue is kept (Settings → Integrations, `?tab=integrations&app=`).**
+  Module `modules/integrations` (imports `config`; nothing imports it): `GET /automations` and
+  `PUT /automations/:id {enabled}` (owner/admin; on needs the flags and the plan, off is never
+  refused, one audit row per change). The catalogue is rows (`integration_automations`, global,
+  seeded once per id from `seed-data/integration-automations-v1.ts`); a workspace's switch is a
+  `workspace_automations` row. Only the HubSpot ones run (below); a switched-on automation of an app with no connector is `not_running`;
+  `connect_available` is true where the HubSpot app's keys are set. **One flag rule,
+  `integrationGate(event, flags)` in `@portal/schemas`**: a `lead.*` automation needs `leads`, a
+  `call.*` one `integrations` (seeded off) or `leads`; neither = `403 INTEGRATIONS_DISABLED`. The
+  plan switch is `leadLimits.integrations` (optional, filled from the tier by
+  `resolveLeadLimits`; Growth and above, else `403 INTEGRATION_NOT_IN_PLAN`). The screen is
+  `AutomationsCard`, one card per app (`appGroups()` in `src/dashboard/automations-view.ts`),
+  shown to owners and admins by `showIntegrationsTab`. Exit check:
+  `test/d34-automations.e2e.test.ts` (not run since the 14 Dec change: needs Postgres and Redis).
 - **Not built yet**: the review routes (approve / override / Undo), the task on entry for a manual or time-rule move, a `call_ended` fallback when the analysis never arrives, the stage-entry and review notifications, the read's COGS line, "Publish agent" from the builder (the funnel ↔ agent link is owed the spec owner), the builder's picker for a hand-off stage's target funnel (the API takes `handoff_funnel_id`), the same-objection stuck rule, the console's inputs for a pack's Leads limits,
   `POST /leads/:id/call-now`, the C1 board and C2 lead card, and the three-locale copy for
   the leads routes' error codes (the funnels ones are in the catalogue). Every departure from the CRM spec is
@@ -2247,6 +2303,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
 | `ratelimit:data-export:{ws}` | D6 "Export all data" zips this hour, 5 max (ADR 0032)                                                                    |
 | `lock:booking:{ws}`          | the one booking being made on the workspace's calendar: `SET NX`, the holder's token, 60 s; not acquired in 4 s (or Redis down) = refused `busy` (ADR 0052) |
 | `calendar:connect:{state}`   | who started a Google Calendar connection and the hash of their browser's cookie key, read once by the callback, 10 min (ADR 0051) |
+| `integrations:connect:{state}` | who started a HubSpot connection and the hash of their browser's cookie key, read once by the callback, 10 min (ADR 0055) |
 | `ratelimit:test-decision:{ws}` | "Test with a transcript" runs sent to the generation model this hour, 20 max (ADR 0053 §13)                           |
 | `ratelimit:brief-answers:{ws}` | W2 guided answers sent to the generation model this hour, 30 max (ADR 0047)                                          |
 | `ratelimit:verify-email:{user}` / `…:{hour}` | A2 "Resend": the 60 s cooldown (value = when it started) / sends in one clock hour, 5 max (ADR 0036) |
@@ -2477,7 +2534,7 @@ token as an envelope), and since ADR 0052 `booking_settings` (one per workspace)
 Leads tables (CRM §12): `funnel_templates` (global), `funnels, stages, contacts, lead_lists, leads,
 intake_channels, import_jobs, import_rows, call_queue, dial_attempts, stage_history, review_items,
 lead_activities, tasks, playbooks, consent_records`, plus `calls.lead_id`, `calls.dial_attempt_id`, `calls.lead_processed_at`, `stages.handoff_funnel_id`,
-`agents.funnel_id`, `agent_versions.playbook_version`, `outbound_calls.source` / `lead_id`.
+`agents.funnel_id`, `agent_versions.playbook_version`, `outbound_calls.source` / `lead_id`, and `integration_automations` (global) and `workspace_automations`, and since ADR 0055 `integration_connections`, `integration_links` and `integration_deliveries`.
 
 Admin (§8): `staff_users, staff_role_limits, pricing_drafts, pricing_configs, stripe_price_map,
 promo_codes, custom_deals, tenant_overrides, agent_stack_configs, retell_cost_inputs,

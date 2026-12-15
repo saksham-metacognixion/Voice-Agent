@@ -27,6 +27,7 @@ export * from './outbound.js';
 export * from './calendar.js';
 export * from './booking.js';
 export * from './leads.js';
+export * from './integrations.js';
 export * from './lead-decision.js';
 export * from './lead-rules.js';
 export * from './activation.js';

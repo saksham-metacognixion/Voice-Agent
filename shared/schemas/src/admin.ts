@@ -10,6 +10,7 @@ import { ledgerEntryResponse, purchaseStatus } from './wallet.js';
 import { isTimeZone } from './business-hours.js';
 import { assignableRole, countryCode } from './workspaces.js';
 import { callerIdVia, kycDetails, kycStatus } from './outbound.js';
+import { INTEGRATION_DELIVERY_STATUSES, automationId, integrationConnectionStatus, integrationEvent, integrationProvider } from './integrations.js';
 
 /*
  * Admin console (admin spec §4, §9 — D12). Every shape a staff route reads or answers
@@ -1344,3 +1345,64 @@ export const STAFF_ROUTE_ROLES = {
   /** D18: a business verification verdict and a caller ID verified or revoked — compliance decisions. */
   compliance: ['super_admin', 'ops'],
 } as const satisfies Record<string, ReadonlyArray<z.infer<typeof staffRole>>>;
+
+// ---------------------------------------------------------------------------- integrations (ADR 0055)
+
+/** SA2 Integrations: a workspace's connections to other products and the automations it switched on. No token, and not the address of the person who connected. */
+export const adminCustomerIntegrationsResponse = z.object({
+  connections: z.array(
+    z.object({
+      provider: integrationProvider,
+      status: integrationConnectionStatus,
+      /** The connected account as the other product names it (a HubSpot account id). */
+      account_id: z.string(),
+      account_name: z.string().nullable(),
+      connected_at: isoDateTime,
+    }),
+  ),
+  automations: z.array(
+    z.object({
+      id: automationId,
+      name: z.string(),
+      app_name: z.string(),
+      enabled: z.boolean(),
+      changed_at: isoDateTime,
+    }),
+  ),
+});
+export type AdminCustomerIntegrations = z.infer<typeof adminCustomerIntegrationsResponse>;
+
+export const adminIntegrationDeliveriesQuery = paginationQuery.extend({
+  status: z.enum(INTEGRATION_DELIVERY_STATUSES).optional(),
+});
+export type AdminIntegrationDeliveriesQuery = z.infer<typeof adminIntegrationDeliveriesQuery>;
+
+/**
+ * One lead event owed to another product, and how the send went. `last_*` is what the last
+ * failed try met and stays on a row that went through later. `last_error` is machine words
+ * only (the other product's error category, `timeout`, a socket code), never its message.
+ */
+export const adminIntegrationDelivery = z.object({
+  id: uuid,
+  provider: integrationProvider,
+  automation_id: automationId,
+  /** Null when the automation has left the catalogue. */
+  automation_name: z.string().nullable(),
+  event: integrationEvent,
+  lead_id: uuid,
+  status: z.enum(INTEGRATION_DELIVERY_STATUSES),
+  /** Why it is waiting, or how it settled: `unavailable`, `needs_reconnect`, `gave_up`, `rejected_<status>`, `expired`, a skip or an ambiguity. */
+  reason: z.string().nullable(),
+  attempts: z.number().int().min(0),
+  /** When a pending row is tried next; null once settled. */
+  next_attempt_at: isoDateTime.nullable(),
+  /** The record in the other product, once sent. */
+  external_id: z.string().nullable(),
+  created_at: isoDateTime,
+  settled_at: isoDateTime.nullable(),
+  last_step: z.string().nullable(),
+  last_status: z.number().int().nullable(),
+  last_error: z.string().nullable(),
+  last_attempt_at: isoDateTime.nullable(),
+});
+export type AdminIntegrationDelivery = z.infer<typeof adminIntegrationDelivery>;

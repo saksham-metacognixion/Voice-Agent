@@ -15,3 +15,4 @@ export { useHealth } from './hooks/health';
 export * from './generated/endpoints';
 export { exportAdminAudit, exportCalls, exportLedger, exportWorkspaceData } from './calls-export';
 export { startGoogleCalendarConnect } from './calendar-connect';
+export { startHubSpotConnect } from './integration-connect';

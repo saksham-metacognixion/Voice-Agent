@@ -7,8 +7,9 @@
  *   pnpm --filter @portal/api leads:flag <workspace_id> off
  *   pnpm --filter @portal/api leads:flag <workspace_id> on leads_auto_apply
  *
- * The optional third word names the flag: `leads` (the module, the default) or
- * `leads_auto_apply` (a call's stage decision moves the lead without a person, ADR 0053 §16).
+ * The optional third word names the flag: `leads` (the module, the default),
+ * `leads_auto_apply` (a call's stage decision moves the lead without a person, ADR 0053 §16) or
+ * `integrations` (Settings → Integrations and call automations without Leads).
  *
  * Writes the workspace's `tenant_overrides.flags_json` (other flags kept) and drops its
  * cached `GET /flags` answer, so the change is read by the next request.
@@ -21,8 +22,8 @@ import { closeRedis, createRedisClient, redisKeys, waitForRedis } from '../src/m
 async function main(): Promise<void> {
   if (!isDevEnv()) throw new Error(`This script only runs with APP_ENV=dev (got ${process.env.APP_ENV ?? 'unset'}).`);
   const [workspaceId, state, flag = 'leads'] = process.argv.slice(2);
-  if (!workspaceId || !uuid.safeParse(workspaceId).success || (state !== 'on' && state !== 'off') || (flag !== 'leads' && flag !== 'leads_auto_apply')) {
-    throw new Error('Usage: leads:flag <workspace_id> on|off [leads|leads_auto_apply]');
+  if (!workspaceId || !uuid.safeParse(workspaceId).success || (state !== 'on' && state !== 'off') || !['leads', 'leads_auto_apply', 'integrations'].includes(flag)) {
+    throw new Error('Usage: leads:flag <workspace_id> on|off [leads|leads_auto_apply|integrations]');
   }
   const tenant = await adminDb.tenant.findUnique({ where: { id: workspaceId }, select: { name: true } });
   if (!tenant) throw new Error(`No workspace ${workspaceId}.`);

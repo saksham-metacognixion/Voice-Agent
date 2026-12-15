@@ -39,6 +39,7 @@
     "leads:flag": "dotenv -e ../../.env -- tsx scripts/leads-flag.ts",
     "leads:plan": "dotenv -e ../../.env -- tsx scripts/leads-plan.ts",
     "verify:test-decision": "dotenv -e ../../.env -- tsx scripts/test-decision-verify.ts",
+    "verify:hubspot": "tsc -p tsconfig.scripts.json && dotenv -e ../../.env -- node dist-scripts/scripts/hubspot-verify.js",
     "invoices:link": "dotenv -e ../../.env -- tsx scripts/link-invoices.ts",
     "openapi:generate": "tsx scripts/openapi.ts",
     "openapi:check": "tsx scripts/openapi.ts --check",

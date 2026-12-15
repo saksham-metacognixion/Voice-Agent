@@ -463,6 +463,10 @@
     "CURRENCY_LOCKED": "Your currency was fixed by your first purchase. Contact support to change it.",
     "CURRENCY_UNAVAILABLE": "Prices in that currency are not available right now. Try again in a little while.",
     "LEADS_DISABLED": "Leads is not switched on for this workspace yet.",
+    "INTEGRATION_NOT_IN_PLAN": "Integrations are not included in your current pack. A larger pack includes them.",
+    "INTEGRATIONS_DISABLED": "Integrations are not switched on for this workspace yet.",
+    "INTEGRATION_NOT_CONNECTED": "HubSpot is not connected.",
+    "INTEGRATION_RECONNECT_REQUIRED": "HubSpot stopped accepting our access. Connect it again in Settings.",
     "STAGE_HAS_LEADS": "This stage still holds leads. Move them to another stage first.",
     "STAGE_HAS_HISTORY": "This stage has lead history and cannot be changed. You can rename it instead.",
     "FUNNEL_HAS_LEADS": "This funnel still holds open leads. Close or move them first."
@@ -3101,6 +3105,7 @@
         "privacy": "Data & privacy",
         "outbound": "Outbound calling",
         "calendar": "Calendar",
+        "integrations": "Integrations",
         "audit": "Audit log"
       },
       "adminOnly": "Only an owner or admin can change this.",
@@ -3698,6 +3703,85 @@
         "emptyUpcoming": "No upcoming appointments. One appears here when an agent books it on a call.",
         "emptyAll": "No agent has tried to book an appointment yet.",
         "label": "Appointments"
+      },
+      "automations": {
+        "title": "Automations",
+        "body": "Send finished calls, missed calls, new leads and stage changes from Oraly to the apps you already use. Switch on the ones you want.",
+        "notYetTitle": "Connecting other apps is not available yet",
+        "notYetBody": "You can choose your automations now. Each one starts after its app is connected here.",
+        "notInPlanTitle": "Your pack does not include automations",
+        "notInPlanBody": "A larger pack includes them. An automation that is already on can still be switched off.",
+        "seePacks": "See packs",
+        "waiting": "On. It starts after {app} is connected.",
+        "waitingSends": "On. Oraly does not send to {app} yet.",
+        "switchLabel": "{name}",
+        "turnedOn": "{name} is on.",
+        "turnedOff": "{name} is off.",
+        "empty": "No automations yet",
+        "emptyBody": "Automations appear here as they are added.",
+        "apps": {
+          "all": "All apps",
+          "on": "{on} of {total} on",
+          "off": "None on",
+          "connected": "Connected",
+          "reconnect": "Needs reconnecting"
+        },
+        "catalog": {
+          "names": {
+            "lead_created_hubspot_contact": "New lead to HubSpot contact",
+            "lead_created_sheets_row": "New lead to Google Sheets row",
+            "stage_changed_hubspot_update": "Stage change to HubSpot contact",
+            "call_completed_sheets_row": "Completed call to Google Sheets row",
+            "call_missed_sheets_row": "Missed call to Google Sheets row"
+          },
+          "descriptions": {
+            "lead_created_hubspot_contact": "When a lead is created, add them to HubSpot as a contact.",
+            "lead_created_sheets_row": "When a lead is created, add a row to a spreadsheet you choose.",
+            "stage_changed_hubspot_update": "When a lead moves to another stage, update the matching HubSpot contact.",
+            "call_completed_sheets_row": "After each call with a real caller, add a row with its summary and outcome.",
+            "call_missed_sheets_row": "When a caller is not answered, add a row with their number and the reason."
+          }
+        },
+        "hubspot": {
+          "notConnected": "HubSpot is not connected.",
+          "asks": "HubSpot will ask you to approve reading and writing contacts, and adding Oraly’s own fields to contacts.",
+          "whoCan": "Only a super admin of the HubSpot account, or someone with its App Marketplace access, can approve this.",
+          "connect": "Connect HubSpot",
+          "connectedTo": "Connected to <b>{account}</b>",
+          "connectedBy": "Connected by {name} on {date}",
+          "connectedOn": "Connected on {date}",
+          "sendsInfo": "The automations you switch on send within about a minute. Leads created before the connection are not sent.",
+          "reconnectTitle": "HubSpot stopped accepting our access",
+          "reconnectBody": "This happens when the Oraly app is removed in HubSpot. Connect again to carry on.",
+          "reconnect": "Connect again",
+          "disconnect": "Disconnect HubSpot",
+          "disconnectTitle": "Disconnect HubSpot?",
+          "disconnectBody": "Oraly will stop using the HubSpot account <b>{account}</b>.",
+          "disconnectKeep": "Contacts already in HubSpot stay as they are.",
+          "disconnectApp": "The Oraly app stays listed in HubSpot until you uninstall it there.",
+          "disconnectConfirm": "Disconnect",
+          "disconnected": "HubSpot is disconnected.",
+          "returned": {
+            "connected": "HubSpot is connected.",
+            "denied": "You cancelled at HubSpot, so nothing was connected.",
+            "scopes_missing": "HubSpot did not give every permission, so nothing was connected. Try again and approve all of them.",
+            "expired": "That connection link expired or was opened in another browser. Start again from this page.",
+            "failed": "HubSpot could not be connected. Try again in a moment."
+          }
+        },
+        "statusReconnect": "On, but nothing is sent until {app} is connected again.",
+        "statusFailing": "The last send to {app} failed. New events are still tried.",
+        "statusFailingBecause": {
+          "rate_limit": "The last send failed: your {app} account reached its request limit. New events are still tried.",
+          "permission": "The last send failed: {app} refused the write. Disconnect {app}, then connect it again and approve every permission.",
+          "rejected": "The last send failed: {app} did not accept that lead’s details. New events are still tried.",
+          "unreachable": "The last send failed: {app} did not answer after several tries. New events are still tried.",
+          "expired": "The last send was dropped after waiting more than 7 days. New events are still tried."
+        },
+        "recentSent": "{count, plural, =0 {Nothing sent in the last 7 days} one {# sent in the last 7 days} other {# sent in the last 7 days}}",
+        "recentPending": "{count, plural, one {# waiting to be sent} other {# waiting to be sent}}",
+        "recentAmbiguous": "{count, plural, one {# lead matched several {app} contacts, so nothing was changed for it.} other {# leads matched several {app} contacts, so nothing was changed for them.}}",
+        "recentFailed": "{count, plural, one {# could not be sent} other {# could not be sent}}"
       }
     },
     "help": {

@@ -33,6 +33,8 @@ import {
   type AdminFeatureFlag,
   type AdminFlagsResponse,
   type AdminFunnelResponse,
+  type AdminCustomerIntegrations,
+  type AdminIntegrationDelivery,
   type AdminJobResponse,
   type AdminKillSwitch,
   type AdminKpisResponse,
@@ -72,6 +74,7 @@ import {
   adminCustomerUpdateRequest,
   adminCustomersQuery,
   adminImpersonateRequest,
+  adminIntegrationDeliveriesQuery,
   adminJobsQuery,
   adminKpisQuery,
   adminMemberUpdateRequest,
@@ -101,6 +104,7 @@ import { AdminAuditService } from './admin-audit.service';
 import { AdminCallsService } from './admin-calls.service';
 import { AdminCustomersService } from './admin-customers.service';
 import { AdminFlagsService } from './admin-flags.service';
+import { AdminIntegrationsService } from './admin-integrations.service';
 import { AdminJobsService } from './admin-jobs.service';
 import { AdminKpisService } from './admin-kpis.service';
 import { AdminNumbersService } from './admin-numbers.service';
@@ -198,6 +202,7 @@ export class AdminCustomersController {
     private readonly impersonation: ImpersonationService,
     private readonly outbound: AdminOutboundService,
     private readonly fx: AdminFxService,
+    private readonly integrations: AdminIntegrationsService,
   ) {}
 
   @Get()
@@ -267,6 +272,19 @@ export class AdminCustomersController {
     @Query() query: Record<string, unknown>,
   ): Promise<Page<AdminJobResponse>> {
     return this.jobs.list(adminJobsQuery.parse({ ...query, tenant_id: uuidParam(id, 'Customer') }));
+  }
+
+  @Get(':id/integrations')
+  integrationsOf(@Param('id') id: string): Promise<AdminCustomerIntegrations> {
+    return this.integrations.overview(uuidParam(id, 'Customer'));
+  }
+
+  @Get(':id/integration-deliveries')
+  integrationDeliveriesOf(
+    @Param('id') id: string,
+    @Query() query: Record<string, unknown>,
+  ): Promise<Page<AdminIntegrationDelivery>> {
+    return this.integrations.deliveries(uuidParam(id, 'Customer'), adminIntegrationDeliveriesQuery.parse(query));
   }
 
   @Get(':id/webhook-events')

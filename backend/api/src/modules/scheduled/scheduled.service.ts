@@ -6,6 +6,7 @@ import { AutoTopupService, BillingService } from '../billing';
 import { ExchangeRatesService } from '../config';
 import { CallReconciliationService, ConcurrencyMonitorService, CallRetentionService, type PurgeTick } from '../calls';
 import { EventsService } from '../events';
+import { type DeliveryTick, IntegrationDeliveryService } from '../integrations';
 import { type HandoffsTick, LeadRulesService, StuckLeadsService, type StuckTick, type TimeRulesTick } from '../leads';
 import { JobRecordsService, LOST_JOB_REASON, type LostJob, type ScheduleSpec, scheduleLockTtlS } from '../jobs';
 import { DailyDigestService, LowBalanceAlertsService, NotificationsService } from '../notifications';
@@ -66,6 +67,7 @@ export class ScheduledJobsService {
     private readonly retention: CallRetentionService,
     private readonly fx: ExchangeRatesService,
     private readonly stuckLeads: StuckLeadsService,
+    private readonly deliveries: IntegrationDeliveryService,
     private readonly leadRules: LeadRulesService,
   ) {}
 
@@ -129,6 +131,11 @@ export class ScheduledJobsService {
   /** §13.11 `number-rental`, hourly: every bought number past its anniversary (NumberRentalService). */
   numberRental(): Promise<{ due: number; charged: number; overdue: number; failed: number; credits: number }> {
     return this.rental.chargeDue();
+  }
+
+  /** ADR 0055 §7 `integration-deliveries`, every minute: leads with an event owed to another app, handed to their queue. */
+  integrationDeliveries(): Promise<DeliveryTick> {
+    return this.deliveries.enqueueDue();
   }
 
   /** CRM §14.5 `stuck-detector`, hourly: leads stuck at a stage, and their stage's playbook once (ADR 0053 §12). */

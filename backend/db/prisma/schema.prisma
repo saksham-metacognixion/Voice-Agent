@@ -410,6 +410,7 @@ model User {
   auditEntries         AuditLog[]
   notificationSettings NotificationSetting[]
   calendarConnections  CalendarConnection[]
+  integrationConnections IntegrationConnection[]
   agentVersions        AgentVersion[]
   supportTickets       SupportTicket[]
   notifications        Notification[]
@@ -531,6 +532,8 @@ model Tenant {
   consentRecords       ConsentRecord[]
   reviewItems          ReviewItem[]
   leadTasks            LeadTask[]
+  workspaceAutomations WorkspaceAutomation[]
+  integrationConnections IntegrationConnection[]
   playbooks            Playbook[]
 
   @@index([planTier])
@@ -2513,4 +2516,111 @@ model Playbook {
 
   @@unique([tenantId, funnelType])
   @@map("playbooks")
+}
+
+/// The integrations catalogue (Settings → Integrations). Global, staff-managed, read-only to
+/// the customer role (as `funnel_templates`).
+model IntegrationAutomation {
+  id          String   @id
+  name        String
+  description String
+  /// lead.created | lead.stage_changed | call.completed | call.missed
+  event       String
+  appName     String   @map("app_name")
+  position    Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  workspaces WorkspaceAutomation[]
+
+  @@map("integration_automations")
+}
+
+/// One row per automation a workspace has ever switched on; switching off keeps the row.
+model WorkspaceAutomation {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  automationId String   @map("automation_id")
+  enabled      Boolean  @default(true)
+  changedBy    String?  @map("changed_by") @db.Uuid
+  changedAt    DateTime @default(now()) @map("changed_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  tenant     Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  automation IntegrationAutomation @relation(fields: [automationId], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, automationId], map: "workspace_automations_tenant_automation_key")
+  @@map("workspace_automations")
+}
+
+/// ADR 0055: a workspace's connection to another product (HubSpot). One per workspace per
+/// provider. The refresh token is an envelope, never the token; access tokens are not stored.
+model IntegrationConnection {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String   @map("tenant_id") @db.Uuid
+  /// hubspot
+  provider         String
+  /// The account as the provider names it (a HubSpot account id).
+  accountId        String   @map("account_id")
+  accountName      String?  @map("account_name")
+  accountEmail     String?  @map("account_email")
+  refreshTokenJson Json     @map("refresh_token_json")
+  scopes           String[] @default([])
+  /// active | needs_reconnect
+  status           String   @default("active")
+  connectedBy      String?  @map("connected_by") @db.Uuid
+  connectedAt      DateTime @default(now()) @map("connected_at")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  connector User?  @relation(fields: [connectedBy], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, provider], map: "integration_connections_tenant_provider_key")
+  @@map("integration_connections")
+}
+
+/// The record in another product that a lead was matched to or created as (ADR 0055 §5).
+model IntegrationLink {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String   @map("tenant_id") @db.Uuid
+  provider   String
+  leadId     String   @map("lead_id") @db.Uuid
+  externalId String   @map("external_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  @@unique([tenantId, provider, leadId], map: "integration_links_tenant_provider_lead_key")
+  @@map("integration_links")
+}
+
+/// The outbox (ADR 0055 §7): one row per (automation, lead event), written by the trigger
+/// `stage_history_integration_delivery`, sent by the `integrations` queue.
+model IntegrationDelivery {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  provider       String
+  automationId   String    @map("automation_id")
+  event          String
+  leadId         String    @map("lead_id") @db.Uuid
+  stageHistoryId String    @map("stage_history_id") @db.Uuid
+  dedupeKey      String    @unique(map: "integration_deliveries_dedupe_key") @map("dedupe_key")
+  /// pending | sent | skipped | ambiguous | failed
+  status         String    @default("pending")
+  reason         String?
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime  @default(now()) @map("next_attempt_at")
+  externalId     String?   @map("external_id")
+  settledAt      DateTime? @map("settled_at")
+  /// The last failed try: which request, the HTTP status, a short word for the cause. Never a response body.
+  lastStep       String?   @map("last_step")
+  lastStatus     Int?      @map("last_status")
+  lastError      String?   @map("last_error")
+  lastAttemptAt  DateTime? @map("last_attempt_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  @@index([leadId, createdAt], map: "integration_deliveries_lead_idx")
+  @@index([tenantId, automationId, settledAt], map: "integration_deliveries_tenant_automation_idx")
+  @@map("integration_deliveries")
 }

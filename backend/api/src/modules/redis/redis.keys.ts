@@ -91,6 +91,8 @@ export const redisKeys = {
   dataExportWindow: (workspaceId: string) => `ratelimit:data-export:{${workspaceId}}`,
   /** ADR 0051: one "Connect Google Calendar" attempt, from the click to Google's redirect back. Read once, 10 min. */
   calendarConnectState: (state: string) => `calendar:connect:${state}`,
+  /** ADR 0055: one "Connect HubSpot" attempt, from the click to the redirect back. Read once, 10 min. */
+  integrationConnectState: (state: string) => `integrations:connect:${state}`,
   /**
    * ADR 0052: one booking at a time per workspace calendar. `SET NX` with the holder's
    * token for as long as the calendar is being checked and written; a booking that cannot
