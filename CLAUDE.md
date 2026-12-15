@@ -362,7 +362,7 @@ job settles.
   event; a transfer event before the row exists settles as `transfer_deferred` (never retried —
   the sweeper would loop on a call that is not ours) and is folded in when the row appears. The
   rate comes from the pricing version the call was rated under, captured once into
-  `calls.transfer_rate`. `transfer_credits_charged` is the second projection; anything summing
+  `calls.transfer_rate`. **The fold and the write of the transfer columns are one step per call** (`pg_advisory_xact_lock('transfer:<call id>')`, the events re-read under it, 15 Dec): each event settles on its own job, and a settlement that read before `transfer_ended` was stored used to write `bridged` over `ended` on a leg already billed. `transfer_credits_charged` is the second projection; anything summing
   call usage counts `reason IN ('call', 'transfer')`. A live agent subscribes to
   `transfer_bridged` at its next publish — `pnpm --filter @portal/api agents:republish --apply`
   once per environment after the deploy.

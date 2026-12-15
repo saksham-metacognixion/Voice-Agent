@@ -2,6 +2,7 @@ import { adminDb } from '@portal/db';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { localClock } from '@portal/schemas';
+import { CallsService } from '../src/modules/calls';
 import { RetellGateway } from '../src/modules/retell';
 import { RuntimeCacheService } from '../src/modules/runtime-cache';
 import { WalletService } from '../src/modules/wallet';
@@ -107,6 +108,30 @@ describe('transfer billing (D16)', () => {
 
     const detail = await getCall(ws, id);
     expect(detail).toMatchObject({ credits_charged: 1, transfer_credits_charged: 0.63, transfer: { status: 'ended', duration_s: 150, rate: 0.25, credits_charged: 0.63 } });
+  });
+
+  it('keeps the newest status when a settlement that read too early writes last', async () => {
+    const ws = await readyWorkspace('transfer-stale-read');
+    const id = callId();
+    const start = Date.now() - 300_000;
+    const meta = { tenant_id: ws.tenantId };
+    await post(lifecycleEvent('call_started', { call_id: id, start_timestamp: start, metadata: meta }));
+    await post(transfer('transfer_bridged', id, start + 30_000));
+    await post(transfer('transfer_ended', id, start + 90_000));
+    await transferBilled(id);
+    await processed(id, 'transfer_ended');
+
+    // A settlement of an earlier event whose read ran before `transfer_ended` was stored.
+    const calls = app.get(CallsService);
+    type Reader = { storedTransferFacts: (...args: unknown[]) => Promise<{ type: string }[]> };
+    const read = (calls as unknown as Reader).storedTransferFacts.bind(calls);
+    vi.spyOn(calls as unknown as Reader, 'storedTransferFacts')
+      .mockImplementationOnce(async (...args) => (await read(...args)).filter((f) => f.type !== 'transfer_ended'))
+      .mockImplementation(read);
+    await calls.settleTransfer(id);
+
+    expect(await adminDb.call.findUnique({ where: { id } })).toMatchObject({ transferStatus: 'ended', transferDurationS: 60 });
+    expect(await transferLedger(ws.tenantId, id)).toHaveLength(1);
   });
 
   it('bills once whatever arrives twice: a re-delivery, a replay, a late call_analyzed', async () => {

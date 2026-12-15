@@ -241,7 +241,7 @@ export class CallsService {
     });
     if (!row) return { outcome: 'transfer_deferred', callId };
 
-    const facts = foldTransfer(await this.storedTransferFacts(callId));
+    let facts = foldTransfer(await this.storedTransferFacts(callId));
     if (facts.status === null) return { outcome: 'transfer_recorded', callId, status: null };
     if (row.status === 'declined') {
       // A declined call never reached the platform, so it cannot have transferred.
@@ -258,17 +258,30 @@ export class CallsService {
       rate = (await adminDb.call.findUnique({ where: { id: callId }, select: { transferRate: true } }))?.transferRate?.toNumber() ?? rate;
     }
 
-    const charge = computeTransferCharge(facts, rate ?? 0);
-    await adminDb.call.update({
-      where: { id: callId },
-      data: {
-        transferStatus: facts.status,
-        transferStartedAt: date(facts.startedAt),
-        transferBridgedAt: date(facts.bridgedAt),
-        transferEndedAt: date(facts.endedAt),
-        transferDurationS: charge.settled ? Math.round(charge.duration_s) : null,
-      },
+    // The fold and the write are one step per call. Each event settles on its own job, and
+    // a settlement that read before a later event was stored must not write its older
+    // status over the newer one: the leg was billed and the row still said "bridged".
+    const folded = await adminDb.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'transfer:' + callId}))`;
+      const latest = foldTransfer(await this.storedTransferFacts(callId, tx));
+      // A bridge that arrived since the first read has no rate captured yet: start again.
+      if (latest.status === null || (latest.bridgedAt !== null && rate === null)) return null;
+      const charge = computeTransferCharge(latest, rate ?? 0);
+      await tx.call.update({
+        where: { id: callId },
+        data: {
+          transferStatus: latest.status,
+          transferStartedAt: date(latest.startedAt),
+          transferBridgedAt: date(latest.bridgedAt),
+          transferEndedAt: date(latest.endedAt),
+          transferDurationS: charge.settled ? Math.round(charge.duration_s) : null,
+        },
+      });
+      return { facts: latest, charge };
     });
+    if (!folded) return this.settleTransfer(callId);
+    facts = folded.facts;
+    const charge = folded.charge;
     if (!charge.settled) {
       if (row.transferStatus !== facts.status) await this.publishCall(row.tenantId, callId, 'transfer', { transfer_status: facts.status });
       return { outcome: 'transfer_recorded', callId, status: facts.status };
@@ -305,8 +318,8 @@ export class CallsService {
   }
 
   /** Every stored Retell event for the call, reduced to what `foldTransfer` reads. */
-  private async storedTransferFacts(callId: string): Promise<TransferEventFact[]> {
-    const rows = await adminDb.webhookEvent.findMany({
+  private async storedTransferFacts(callId: string, db: Pick<typeof adminDb, 'webhookEvent'> = adminDb): Promise<TransferEventFact[]> {
+    const rows = await db.webhookEvent.findMany({
       where: { provider: 'retell', externalId: callId, eventType: { in: [...RETELL_TRANSFER_EVENTS, 'call_ended', 'call_analyzed'] } },
       select: { eventType: true, payloadJson: true, receivedAt: true },
     });
