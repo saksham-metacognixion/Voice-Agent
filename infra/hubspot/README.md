@@ -4,11 +4,12 @@ The HubSpot app a workspace connects to from Settings → Integrations (ADR 0055
 HubSpot has no form for creating an app on this account: the app is the config in this folder,
 uploaded with HubSpot's CLI (`@hubspot/cli`, a dev dependency of the repo).
 
-One project per environment. Only `dev/` exists so far.
+One project per environment.
 
 | Folder | App | Distribution | Redirect URL |
 | --- | --- | --- | --- |
 | `dev/` | Oraly (dev) | private, OAuth, allowlisted accounts | `http://localhost:4000/integrations/hubspot/callback` |
+| `staging/` | Oraly (staging) | private, OAuth, allowlisted accounts | `https://api-staging.oraly.ai/integrations/hubspot/callback` |
 
 ## First upload
 
@@ -21,6 +22,23 @@ One project per environment. Only `dev/` exists so far.
    and set `HUBSPOT_REDIRECT_URI` to the redirect URL above.
 
 A private app installs only into accounts on its allowlist (the project's settings in HubSpot).
+
+## Staging
+
+`staging/` was uploaded on 15 Dec 2026 (project `oraly-staging`, build 1). Its keys reach the
+box through SSM like every other secret (ADR 0015): add three lines to the staging environment
+file kept outside the repo, then push and deploy.
+
+```
+HUBSPOT_CLIENT_ID=<the app's client ID>
+HUBSPOT_CLIENT_SECRET=<the app's client secret>
+HUBSPOT_REDIRECT_URI=https://api-staging.oraly.ai/integrations/hubspot/callback
+```
+
+`infra/scripts/ssm-put-env.sh staging <file>`, then a deploy (a push to `develop`, or re-run
+`deploy-staging`): the box reads SSM only when `deploy.sh` runs. Without the three keys the
+Connect button answers "not available". A workspace also needs the `leads` flag and a plan with
+integrations before it can connect.
 
 ## Changing the app
 
