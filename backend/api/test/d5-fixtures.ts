@@ -368,12 +368,15 @@ export class FakeRetellGateway {
     }));
   }
 
-  createPhoneNumber(input: { numberToken: string; agentId: string; country: 'US' | 'CA'; areaCode?: number; tollFree?: boolean; provider?: 'twilio' | 'telnyx'; nickname: string; allowedInboundCountries?: string[] }) {
+  async createPhoneNumber(input: { numberToken: string; agentId: string; country: 'US' | 'CA'; areaCode?: number; tollFree?: boolean; provider?: 'twilio' | 'telnyx'; nickname: string; allowedInboundCountries?: string[] }) {
+    const area = input.areaCode ?? (input.country === 'CA' ? 450 : 620);
+    // A real carrier never sells a number somebody holds. A random draw can: the suites share
+    // one database, and a draw that met an earlier file's number failed the activation on
+    // `phone_numbers_e164_held_key` three times over (CI, 17 Dec).
+    const e164 = await this.unheldNumber(String(area));
     return this.record('createPhoneNumber', [input], () => {
       // The platform on staging, 19 Nov: its second carrier does not sell Canadian numbers.
       if (input.provider === 'telnyx' && input.country === 'CA') throw notFoundLike(400, 'Unsupported country for phone number.');
-      const area = input.areaCode ?? (input.country === 'CA' ? 450 : 620);
-      const e164 = nanpNumber(String(area));
       const number: FakePhoneNumber = {
         phone_number: e164,
         phone_number_type: input.provider === 'telnyx' ? 'retell-telnyx' : 'retell-twilio',
@@ -388,6 +391,15 @@ export class FakeRetellGateway {
       this.phoneNumbers.set(e164, number);
       return { ...number };
     });
+  }
+
+  private async unheldNumber(areaCode: string): Promise<string> {
+    for (let draw = 0; draw < 50; draw += 1) {
+      const e164 = nanpNumber(areaCode);
+      if (this.phoneNumbers.has(e164)) continue;
+      if (!(await adminDb.phoneNumber.findFirst({ where: { e164 }, select: { id: true } }))) return e164;
+    }
+    throw new Error(`no free +1${areaCode} number after 50 draws`);
   }
 
   importPhoneNumber(input: { numberToken: string; agentId: string; e164: string; terminationUri: string; sipUsername?: string; sipPassword?: string; transport?: 'TCP' | 'UDP' | 'TLS'; nickname: string }) {
