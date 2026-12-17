@@ -621,6 +621,117 @@ Exit check: `backend/api/test/d31-lead-postcall.e2e.test.ts` (22),
 `backend/api/src/modules/leads/postcall.rules.test.ts` (15). Migration
 `20261208100000_lead_postcall`.
 
+### 17. Calling consent recorded and removed on a lead that exists (17 Dec)
+
+Until now consent could only be given with `POST /leads`. A lead that arrives without it (a
+HubSpot import, an inbound caller) had no way to gain it, so it could never become dialable.
+Decided by Saksham on 17 Dec; nothing here was in the CRM spec's route list.
+
+- **`POST /leads/:id/consent`** (owner, admin, editor): `source` (the five ways, never `none`),
+  `given_by` (who agreed), `given_at` (not later than now; five minutes of clock slack) and
+  `evidence` (what they agreed to and where), all required. One transaction: a `granted`
+  `consent_records` row (`given_by` is a new column; the member is `attested_by_user_id`), the
+  lead's `consent_source` / `consent_at`, a `consent` timeline row and `lead.consent_recorded`
+  in `audit_log`. The audit row holds the source and the date, never the evidence or the name:
+  those stay on the append-only record. Recording again adds a row; the lead shows the newest.
+- **`POST /leads/:id/consent/withdraw`** ("Remove consent"): a `withdrawn` row beside the grants,
+  the lead back to `none`, its `queued` `call_queue` rows cancelled, `lead.consent_withdrawn`.
+  A lead with no consent is answered as it is and nothing is written. Nothing is ever deleted:
+  `consent_records` refuses UPDATE and DELETE for every role, as before.
+- **Consent is the lead's alone.** The same person's lead in another funnel stays `none`. The
+  two existing carriers are unchanged and are the spec's: a hand-off copies it to the new lead
+  (CRM §5.5) and a merge moves it between two leads of one contact.
+- **A number on `dnc_entries` is refused** (`409 DNC_LISTED`): someone who asked not to be
+  called is taken off that list first, on purpose.
+- **Recording consent rings nobody.** It writes no `call_queue` row, changes no next action and
+  touches no outbound code; there is still no dialer and no lead source in `decideOutbound()`.
+  The e2e file asserts the absence (`call_queue`, `dial_attempts`, `outbound_calls`, `calls`,
+  call ledger rows). When the dialer is built it reads `consent_source` through that one gate.
+- **Consent held in HubSpot is not consent here.** The import still writes `none` and no
+  consent record, and a repeat import never touches consent (ADR 0055; counsel's answer on
+  sign-off row 12 is still owed).
+- `GET /leads/:id` answers `consent`: the newest grant (who, when, how, evidence, who recorded
+  it and when), null while the lead has none. A lead that took its consent from a hand-off or
+  a merge has no record of its own and reads from its own columns.
+- The portal: "Record consent" / "View consent" on each row of the leads list (editor and up),
+  one dialog (`LeadConsentDialog`), the form's rules in the pure `consentProblems()`.
+- Deploy: the migration is additive (`consent_records.given_by`, the wider
+  `lead_activities_type_check`). `consent` is a new `leadActivityType`; no deployed portal
+  reads a lead's timeline yet, so the order does not matter for this one.
+
+Not built: consent on several leads at once, a consent filter in the list's UI (the API has
+`?consent=`), the console's view of the history.
+
+Exit check: `test/d38-lead-consent.e2e.test.ts` (17).
+
+### 18. Consent heard on a call: the model suggests, a person confirms (17 Dec)
+
+A caller who tells the agent "yes, call me back" has agreed, and until now a team member had to
+notice that and type it into §17's form. Decided by Saksham on 17 Dec; counsel has not yet said
+what counts as valid consent, so nothing here grants anything on its own.
+
+- **The read that already happens finds it.** `lead-postcall`'s one model read answers one more
+  part, `consent: {agent_question, caller_reply}`. No second model call, no extra cost per call.
+  The model is told that only plain agreement to be phoned in future counts and that giving a
+  number is not agreeing.
+- **Code decides whether that is evidence**: the pure `consentEvidence()` in
+  `shared/schemas/src/lead-decision.ts`. The reply must be the caller's own turn in a transcript
+  with speaker labels, never right after a negation; a quoted question must be the agent's turn
+  directly before it and be a question; without a question the reply must be at least four words
+  and not a bare "yes". A do-not-call request on the same call means no evidence. What is kept
+  is the transcript's own whole turns, never the model's wording.
+- **A suggestion is a `consent_suggestions` row**, written in the post-call transaction: the
+  lead, the call, the call's end time, the caller's number, the agent's question, the caller's
+  words, `pending`, and an expiry `CONSENT_SUGGESTION_DAYS` (30) ahead. One per call, one
+  `pending` per lead (a newer call's replaces the older as `superseded`). None is written when
+  the lead already holds consent, the number is on `dnc_entries`, the lead is closing as lost,
+  or a withdrawal is on record since the call ended. Behind its own flag,
+  `leads_consent_suggestions` (off, rollout 0), separate from `leads_auto_apply`.
+- **Only a person grants.** `POST /leads/:id/consent-suggestions/:suggestionId/confirm` and
+  `/reject {reason?}` (owner, admin, editor). Confirm, under the lead's row lock: refused for a
+  do-not-call number (`409 DNC_LISTED`) and for a suggestion that is settled, expired or older
+  than a withdrawal (`409 CONSENT_SUGGESTION_SETTLED`); then a `granted` `consent_records` row
+  with `source = call`, `captured_at` = the call's end, the call id, the member as
+  `attested_by_user_id` and **the words copied into `evidence_text`**, so the record outlives the
+  transcript. The lead reads `consent_source = call`. Reject writes no consent record. Both
+  write a timeline row and `audit_log` (`lead.consent_confirmed`,
+  `lead.consent_suggestion_rejected`), without the words. `call` cannot be chosen in the manual
+  form or on `POST /leads` (`typedConsentSource`).
+- **The database holds the rules the service could forget.** A `granted` record with
+  `source = call` needs `attested_by_user_id` (check constraint), so no job can write one. The
+  customer role cannot insert a suggestion and can update only its settlement columns. A settled
+  suggestion never changes status again (trigger). A `withdrawn` consent record cancels the
+  lead's pending suggestion; so does deleting or merging the lead.
+- **A do-not-call entry now removes consent** (new, and wider than suggestions): the trigger
+  `dnc_entries_withdraw_consent` runs on every insert into `dnc_entries`, whoever wrote it. For
+  each lead of that number it cancels pending suggestions and, where the lead held consent,
+  writes a `withdrawn` record, sets the lead to `none` and adds a timeline row. Before this a
+  lead marked do-not-call kept its consent on record. Taking the number off the list restores
+  nothing.
+- **Nothing here dials.** No `call_queue`, `dial_attempts`, `outbound_calls` or `calls` row is
+  written by a suggestion, a confirm or a reject; the e2e file asserts the absence.
+- **Retention**: the hourly purge expires the call's pending suggestion and blanks the question
+  and the words on every suggestion of that call. A confirmed consent record keeps its copy:
+  that is the point of copying it.
+- `GET /leads/:id` answers `consent_suggestion` (pending and unexpired, the number masked for a
+  viewer); list rows answer `consent_suggested`. The portal: "Heard on a call" under the
+  consent column and "Review consent" on the row, which opens the dialog on the call's time,
+  number, question and reply with "Confirm consent", "Not consent" and "Record by hand".
+- Deploy: additive migration (`consent_suggestions`, `'call'` in the lead's consent sources, the
+  check, four triggers, the flag row). `call` is a new `consentSource`: **portal and console
+  before the API**, as with any new enum value.
+
+Not measured: how often the real model finds consent that is there, or suggests it where it is
+not. The scripted provider and the pure rules are tested; an accuracy run on labelled
+transcripts costs money and has not been run. The negation guard knows English only. Keep the
+flag off for customers until that run and counsel's answer.
+
+Not built: a list filter for leads with a suggestion, a notification when one arrives, the
+console's view, expiring rows by a sweep (an expired row is simply never shown or confirmable).
+
+Exit check: `test/d39-consent-suggestions.e2e.test.ts` (20), `consentEvidence` in
+`shared/schemas/src/lead-decision.test.ts` (8).
+
 ## Alternatives considered
 
 - **A second gate function for leads.** Two lists of rules drift; the D18 addenda are five

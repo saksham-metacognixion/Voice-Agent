@@ -421,6 +421,32 @@ purchase … credited`. Alerts: `low-balance <ws>: balance … ≤ … — alert
   secret: the email sender logs recipient (masked) and subject only; webhook handlers log
   event type and ids.
 
+### When something fails: reading the logs on the instance
+
+Session Manager onto the box, then `cd /opt/voice-agent`. Each service keeps its last 100 MB
+(`json-file`, 20 MB × 5), so a busy week may be all there is.
+
+| Question | Command |
+| -------- | ------- |
+| What failed in the last hour | `sudo docker compose logs --since 1h api worker \| grep -E 'ERROR\|WARN'` |
+| One request, from the id the browser was sent (`X-Request-Id` in the network tab; also `request_id` in the audit rows) | `sudo docker compose logs api \| grep 'req=<id>'` |
+| Everything one workspace was refused | `sudo docker compose logs --since 24h api \| grep 'ws=<workspace id>'` |
+| Every 5xx | `sudo docker compose logs api \| grep -E '\[Request\].* 5[0-9]{2} '` |
+| Jobs that gave up | `sudo docker compose logs worker \| grep 'gave up'` |
+| One job (ids are deterministic: `lpc-<call id>`, `intd-<lead id>`, …) | `sudo docker compose logs worker \| grep '<job id>'` |
+| Why a container restarted | `sudo docker compose ps` then `sudo docker compose logs --tail 200 <service>` |
+
+- **Every request answered 4xx or 5xx is one `[Request]` line**: method, the route as its pattern,
+  status, our error code, milliseconds, `req=`, and where known `ws=`, `user=`, `staff=`,
+  `view_as=` and the ids from the path. A 4xx is `WARN`, a 5xx `ERROR`. Successful requests and
+  `/health*` are not logged. A line never holds a query string, a body, a header or a path
+  parameter named like a credential (`common/http/request-log.ts`).
+- **A 5xx also has an `[Http]` line with the stack**, ending in the same `req=`.
+- **A failed job is a `WARN` per attempt** (`attempt 2/8 failed: …`) and one `ERROR` with the
+  stack when the last attempt fails (`… (gave up)`). `stalled` means the worker died or was
+  blocked mid-job; the queue runs it again.
+- A process that could not start logs the stack under `[Bootstrap]` (API) or `[Worker]`.
+
 ## The portal (S3 + CloudFront, ADR 0008 / 0017)
 
 One CloudFormation stack per app per environment, in **the same account and region as the

@@ -1,8 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, withWorkspace } from '@portal/db';
 import {
+  AUTOMATION_FAILURES_MAX,
   AUTOMATION_RECENT_DAYS,
   type AutomationFacts,
+  type AutomationFailure,
+  type AutomationFailuresResponse,
   type AutomationItem,
   type AutomationRecent,
   type AutomationsResponse,
@@ -11,6 +14,8 @@ import {
   type SetAutomationRequest,
   automationId,
   automationStatusOf,
+  checkFailureKindOf,
+  connectionCheckOf,
   deliveryFailureKindOf,
   integrationGate,
 } from '@portal/schemas';
@@ -48,7 +53,7 @@ export class AutomationsService {
         where: { tenantId: ctx.workspaceId },
       });
       const byId = new Map(choices.map((c) => [c.automationId, c]));
-      const connections = new Map((await db.integrationConnection.findMany({ where: { tenantId: ctx.workspaceId }, select: { provider: true, status: true } })).map((c) => [c.provider, c.status]));
+      const connections = new Map((await db.integrationConnection.findMany({ where: { tenantId: ctx.workspaceId }, select: CONNECTION_FACTS })).map((c) => [c.provider, c]));
       const sends = await recentSends(db, ctx.workspaceId);
       // One the workspace's flags do not allow is listed only while it is on, so it can be stopped.
       return catalogue
@@ -132,14 +137,63 @@ export class AutomationsService {
       const choice = await db.workspaceAutomation.findUnique({
         where: { tenantId_automationId: { tenantId: ctx.workspaceId, automationId: id } },
       });
-      const connection = await db.integrationConnection.findFirst({ where: { tenantId: ctx.workspaceId, provider: row.appName.toLowerCase() }, select: { provider: true, status: true } });
-      return toItem(row, choice, connection?.status === 'active' || connection?.status === 'needs_reconnect' ? connection.status : null, (await recentSends(db, ctx.workspaceId)).get(id));
+      const connection = await db.integrationConnection.findFirst({ where: { tenantId: ctx.workspaceId, provider: row.appName.toLowerCase() }, select: CONNECTION_FACTS });
+      return toItem(row, choice, connectionOf(new Map(connection ? [[connection.provider, connection]] : []), row), (await recentSends(db, ctx.workspaceId)).get(id));
+    });
+  }
+
+  /**
+   * The sends of the last days that did not reach the other app, newest first: those that
+   * failed and those whose lead matched several records there. The cause is a kind, never the
+   * other product's words. Only owners and admins reach this, so the lead is named in full.
+   */
+  async failures(ctx: WorkspaceContext): Promise<AutomationFailuresResponse> {
+    const since = new Date(Date.now() - AUTOMATION_RECENT_DAYS * 24 * 60 * 60_000);
+    return withWorkspace(ctx, async (db) => {
+      const rows = await db.integrationDelivery.findMany({
+        where: { tenantId: ctx.workspaceId, status: { in: ['failed', 'ambiguous'] }, settledAt: { gte: since } },
+        orderBy: [{ settledAt: 'desc' }, { id: 'desc' }],
+        take: AUTOMATION_FAILURES_MAX + 1,
+        select: { id: true, automationId: true, event: true, status: true, reason: true, lastStatus: true, lastError: true, attempts: true, leadId: true, settledAt: true },
+      });
+      const shown = rows.slice(0, AUTOMATION_FAILURES_MAX);
+      const leads = await db.lead.findMany({
+        where: { tenantId: ctx.workspaceId, id: { in: [...new Set(shown.map((r) => r.leadId))] }, deletedAt: null, mergedIntoId: null },
+        select: { id: true, contact: { select: { firstName: true, lastName: true, phoneE164: true } } },
+      });
+      const byId = new Map(leads.map((lead) => [lead.id, lead.contact]));
+      const items = shown.flatMap((row): AutomationFailure[] => {
+        if (!row.settledAt || (row.status !== 'failed' && row.status !== 'ambiguous')) return [];
+        const person = byId.get(row.leadId);
+        return [
+          {
+            id: row.id,
+            automation_id: row.automationId,
+            event: row.event as IntegrationEvent,
+            status: row.status,
+            kind: row.status === 'failed' ? deliveryFailureKindOf(row) : null,
+            lead: person ? { id: row.leadId, name: [person.firstName, person.lastName].filter(Boolean).join(' ') || null, phone: person.phoneE164 } : null,
+            attempts: row.attempts,
+            at: row.settledAt.toISOString(),
+          },
+        ];
+      });
+      return { items, more: rows.length > AUTOMATION_FAILURES_MAX };
     });
   }
 }
 
+const CONNECTION_FACTS = { provider: true, status: true, verifiedAt: true, checkAttempts: true, checkStatus: true, checkError: true } satisfies Prisma.IntegrationConnectionSelect;
+type ConnectionRow = Prisma.IntegrationConnectionGetPayload<{ select: typeof CONNECTION_FACTS }>;
+
 type Db = Parameters<Parameters<typeof withWorkspace>[1]>[0];
-type Connection = AutomationFacts['connection'];
+/** The app's connection as an automation's status reads it; null when the app is not connected. */
+interface Connection {
+  status: NonNullable<AutomationFacts['connection']>;
+  check: NonNullable<AutomationFacts['check']>;
+  /** Why its check failed, while `check` is `failed`. */
+  checkFailure: DeliveryFailureKind | null;
+}
 interface Sends {
   recent: AutomationRecent;
   lastOutcome: AutomationFacts['lastOutcome'];
@@ -150,9 +204,11 @@ interface Sends {
 const NO_SENDS: Sends = { recent: { sent: 0, ambiguous: 0, failed: 0, pending: 0 }, lastOutcome: null, lastFailure: null };
 
 /** The state of the connection an automation's app would send over; the provider is the app's name in lower case. */
-function connectionOf(connections: Map<string, string>, row: CatalogueRow): Connection {
-  const status = connections.get(row.appName.toLowerCase());
-  return status === 'active' || status === 'needs_reconnect' ? status : null;
+function connectionOf(connections: Map<string, ConnectionRow>, row: CatalogueRow): Connection | null {
+  const held = connections.get(row.appName.toLowerCase());
+  if (!held || (held.status !== 'active' && held.status !== 'needs_reconnect')) return null;
+  const check = connectionCheckOf(held);
+  return { status: held.status, check, checkFailure: check === 'failed' ? checkFailureKindOf({ lastStatus: held.checkStatus, lastError: held.checkError }) : null };
 }
 
 /** Per automation: what was sent, matched several, failed or still waits over the last days, and how the newest send of the last day ended. */
@@ -193,9 +249,9 @@ async function recentSends(db: Db, workspaceId: string): Promise<Map<string, Sen
   return out;
 }
 
-function toItem(row: CatalogueRow, choice: ChoiceRow | null, connection: Connection, sends: Sends = NO_SENDS): AutomationItem {
+function toItem(row: CatalogueRow, choice: ChoiceRow | null, connection: Connection | null, sends: Sends = NO_SENDS): AutomationItem {
   const enabled = choice?.enabled === true;
-  const status = automationStatusOf({ enabled, connection, lastOutcome: sends.lastOutcome });
+  const status = automationStatusOf({ enabled, connection: connection?.status ?? null, lastOutcome: sends.lastOutcome, check: connection?.check });
   return {
     id: row.id,
     name: row.name,
@@ -205,7 +261,8 @@ function toItem(row: CatalogueRow, choice: ChoiceRow | null, connection: Connect
     enabled,
     status,
     recent: sends.recent,
-    last_failure: status === 'failing' ? sends.lastFailure : null,
+    // A send that failed says more than the check does; with none, the failing thing is the check.
+    last_failure: status !== 'failing' ? null : sends.lastOutcome === 'failed' ? sends.lastFailure : (connection?.checkFailure ?? null),
     changed_at: choice?.changedAt.toISOString() ?? null,
   };
 }

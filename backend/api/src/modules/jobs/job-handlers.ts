@@ -73,13 +73,21 @@ export class WorkerRuntime implements OnApplicationShutdown {
         { connection: bullConnection(process.env.REDIS_URL, 'worker'), prefix, concurrency: CONCURRENCY[name] },
       );
       worker.on('failed', (job, error) => {
-        this.log.warn(`${name}/${job?.name ?? '?'} ${job?.id ?? '?'} attempt ${job?.attemptsMade ?? '?'} failed: ${error.message}`);
+        const attempts = job?.opts.attempts ?? 1;
+        const line = `${name}/${job?.name ?? '?'} ${job?.id ?? '?'} attempt ${job?.attemptsMade ?? '?'}/${attempts} failed: ${error.message}`;
         // Only the last attempt is news: the earlier ones are the retry policy working.
-        if (job && job.attemptsMade >= (job.opts.attempts ?? 1)) {
+        // It is the one logged as an error, with the stack; job ids are deterministic and
+        // name the call, agent or workspace, and the payload is never logged.
+        if (job && job.attemptsMade >= attempts) {
+          this.log.error(`${line} (gave up)`, error.stack);
           reportError(error, { tags: { queue: name, job: job.name }, extra: { job_id: job.id, attempts: job.attemptsMade } });
+        } else {
+          this.log.warn(line);
         }
       });
       worker.on('error', (error) => this.log.warn(`worker ${name}: ${error.message}`));
+      // A job whose lock ran out: the process died mid-job or the event loop was blocked.
+      worker.on('stalled', (jobId) => this.log.warn(`${name} ${jobId} stalled; the queue will run it again`));
       this.workers.push(worker);
     }
     await Promise.all(this.workers.map((w) => w.waitUntilReady()));

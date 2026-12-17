@@ -89,7 +89,7 @@ async function bootstrap() {
 }
 
 bootstrap().catch(async (error: unknown) => {
-  Logger.error(error instanceof Error ? error.message : String(error), undefined, 'Worker');
+  Logger.error(error instanceof Error ? error.message : String(error), error instanceof Error ? error.stack : undefined, 'Worker');
   await disconnect().catch(() => undefined);
   process.exit(1);
 });

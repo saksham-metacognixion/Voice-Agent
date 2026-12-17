@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type JudgeInput, type JudgedStage, type ModelCallReading, judgeDecision, modelCallReading, quotedInTranscript, testDecisionRequest } from './lead-decision.js';
+import { type JudgeInput, type JudgedStage, type ModelCallReading, consentEvidence, judgeDecision, modelCallReading, quotedInTranscript, testDecisionRequest } from './lead-decision.js';
 
 const field = (key: string, required = true, type: 'text' | 'bool' | 'number' | 'enum' = 'text', choices?: string[]) => ({ key, type, required_to_exit: required, enum: choices });
 
@@ -220,5 +220,54 @@ describe('testDecisionRequest', () => {
     expect(testDecisionRequest.safeParse({ transcript: 'hi', stage_id }).success).toBe(false);
     expect(testDecisionRequest.safeParse({ transcript: 'x'.repeat(30_001), stage_id }).success).toBe(false);
     expect(testDecisionRequest.safeParse({ transcript: TRANSCRIPT, stage_id }).success).toBe(true);
+  });
+});
+
+describe('consentEvidence: what counts as the caller agreeing to be called (ADR 0053 §18)', () => {
+  const Q = 'May we call you back about your quote next week?';
+  const talk = (reply: string, question = Q) => `Agent: Hello, how can I help?\nUser: I need a quote.\nAgent: ${question}\nUser: ${reply}`;
+  const reading = (agent_question: string, caller_reply: string, dnc_requested = false) => ({ consent: { agent_question, caller_reply }, dnc_requested });
+
+  it('keeps the transcript’s own turns, whole, for a reply straight after the agent’s question', () => {
+    expect(consentEvidence(reading('call you back about your quote', 'Yes'), talk('Yes, please do.'))).toEqual({ agent_question: Q, caller_words: 'Yes, please do.' });
+  });
+
+  it('nothing when the model’s reply is empty, or only the question is given', () => {
+    expect(consentEvidence(reading(Q, ''), talk('Yes.'))).toBeNull();
+    expect(consentEvidence(reading('', ''), talk('Yes.'))).toBeNull();
+  });
+
+  it('a reply the caller never said, or that only the agent said, is nothing', () => {
+    expect(consentEvidence(reading(Q, 'you can call me any time'), talk('I would rather not.'))).toBeNull();
+    expect(consentEvidence(reading('', 'call you back about your quote next week'), talk('No thanks.'))).toBeNull();
+  });
+
+  it('a bare yes counts only as the answer to the quoted question, which must be the agent’s and a question', () => {
+    expect(consentEvidence(reading('', 'Yes'), talk('Yes.'))).toBeNull();
+    expect(consentEvidence(reading('how can I help', 'Yes'), talk('Yes.'))).toBeNull();
+    expect(consentEvidence(reading('We will call you back next week', 'Yes'), talk('Yes.', 'We will call you back next week.'))).toBeNull();
+    expect(consentEvidence(reading('Is this a good number', 'Yes'), `Agent: Is this a good number?\nUser: Yes.\nAgent: ${Q}\nUser: Let me think about it.`)).toEqual({ agent_question: 'Is this a good number?', caller_words: 'Yes.' });
+  });
+
+  it('consent offered unasked needs a sentence of its own', () => {
+    const said = 'Agent: Anything else?\nUser: You can call me back on this number any time.';
+    expect(consentEvidence(reading('', 'You can call me back on this number'), said)).toEqual({ agent_question: null, caller_words: 'You can call me back on this number any time.' });
+    expect(consentEvidence(reading('', 'call me'), said)).toBeNull();
+  });
+
+  it('a reply that follows a negation is the opposite of consent', () => {
+    expect(consentEvidence(reading(Q, 'want you to call me'), talk('I do not want you to call me.'))).toBeNull();
+  });
+
+  it('a do-not-call request on the same call, or a transcript with no speaker labels, is nothing', () => {
+    expect(consentEvidence(reading(Q, 'Yes', true), talk('Yes, please do.'))).toBeNull();
+    expect(consentEvidence(reading(Q, 'Yes please do'), `${Q} Yes please do`)).toBeNull();
+  });
+
+  it('modelCallReading empties a missing or malformed consent instead of failing the reading', () => {
+    const base = { attempt_outcome: 'reached', summary: '', sentiment: 'neutral', field_updates: [], objections: [], dnc_requested: false, stage_decision: {} };
+    expect(modelCallReading.parse(base).consent).toEqual({ agent_question: '', caller_reply: '' });
+    expect(modelCallReading.parse({ ...base, consent: 'yes' }).consent).toEqual({ agent_question: '', caller_reply: '' });
+    expect(modelCallReading.parse({ ...base, consent: { caller_reply: 7 } }).consent).toEqual({ agent_question: '', caller_reply: '' });
   });
 });

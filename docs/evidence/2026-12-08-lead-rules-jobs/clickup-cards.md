@@ -1,5 +1,7 @@
 # QA cards to file: time rules and hand-offs (CRM §5.4, §5.5, §5.7, §14.5; ADR 0053 §15)
 
+**Filed in ClickUp "Unit Testing" on 9 Dec 2026** (tag `adr-0053`). Do not file again.
+
 Not filed yet. List "Unit Testing" (`1300240000010014`), tag `adr-0053`, Test Framework
 Vitest. All ran green on 8 Dec 2026. The code is not committed yet, so no commit is named.
 

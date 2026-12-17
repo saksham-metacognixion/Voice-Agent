@@ -437,6 +437,7 @@
     "NUMBER_STAFF_PAUSED": "This number has been paused by our support team. You cannot reactivate it from your dashboard. Please contact support for assistance.",
     "WORKSPACE_TIMEZONE_INVALID": "Your workspace time zone is not one we recognise, so calling hours cannot be checked. Correct it in Settings → Workspace → Time zone.",
     "DESTINATION_INVALID": "This call has no phone number we can call back.",
+    "CONSENT_SUGGESTION_SETTLED": "This suggestion is no longer waiting. Reload to see the lead as it is now.",
     "DNC_LISTED": "This number is on your do-not-call list.",
     "NO_PRIOR_CONTACT": "Your agent can only call back someone who called you recently.",
     "OUTSIDE_CALLING_WINDOW": "It is outside the legal calling hours where this person lives.",
@@ -469,7 +470,9 @@
     "INTEGRATION_RECONNECT_REQUIRED": "HubSpot stopped accepting our access. Connect it again in Settings.",
     "STAGE_HAS_LEADS": "This stage still holds leads. Move them to another stage first.",
     "STAGE_HAS_HISTORY": "This stage has lead history and cannot be changed. You can rename it instead.",
-    "FUNNEL_HAS_LEADS": "This funnel still holds open leads. Close or move them first."
+    "FUNNEL_HAS_LEADS": "This funnel still holds open leads. Close or move them first.",
+    "INTEGRATION_PERMISSION_MISSING": "Connect HubSpot again to import contacts. Importing needs permission to read your segments.",
+    "IMPORT_IN_PROGRESS": "An import is already running. Wait for it to finish, then start another."
   },
   "validation": {
     "required": "Required",
@@ -3731,6 +3734,7 @@
             "lead_created_hubspot_contact": "New lead to HubSpot contact",
             "lead_created_sheets_row": "New lead to Google Sheets row",
             "stage_changed_hubspot_update": "Stage change to HubSpot contact",
+            "dnc_changed_hubspot_contact": "Do not call to HubSpot contact",
             "call_completed_sheets_row": "Completed call to Google Sheets row",
             "call_missed_sheets_row": "Missed call to Google Sheets row"
           },
@@ -3738,19 +3742,34 @@
             "lead_created_hubspot_contact": "When a lead is created, add them to HubSpot as a contact.",
             "lead_created_sheets_row": "When a lead is created, add a row to a spreadsheet you choose.",
             "stage_changed_hubspot_update": "When a lead moves to another stage, update the matching HubSpot contact.",
+            "dnc_changed_hubspot_contact": "When a lead is put on or taken off your do-not-call list, mark the matching HubSpot contact.",
             "call_completed_sheets_row": "After each call with a real caller, add a row with its summary and outcome.",
             "call_missed_sheets_row": "When a caller is not answered, add a row with their number and the reason."
           }
         },
         "hubspot": {
           "notConnected": "HubSpot is not connected.",
-          "asks": "HubSpot will ask you to approve reading and writing contacts, and adding Oraly’s own fields to contacts.",
+          "asks": "HubSpot will ask you to approve reading and writing contacts, reading your contact segments, and adding Oraly’s own fields to contacts.",
           "whoCan": "Only a super admin of the HubSpot account, or someone with its App Marketplace access, can approve this.",
           "connect": "Connect HubSpot",
           "connectedTo": "Connected to <b>{account}</b>",
           "connectedBy": "Connected by {name} on {date}",
           "connectedOn": "Connected on {date}",
-          "sendsInfo": "The automations you switch on send within about a minute. Leads created before the connection are not sent.",
+          "sendsInfo": "The automations you switch on send within about a minute.",
+          "earlier": {
+            "waiting": "{count, plural, one {# lead is not in HubSpot yet.} other {# leads are not in HubSpot yet.}}",
+            "sending": "{count, plural, one {Sending # earlier lead to HubSpot.} other {Sending # earlier leads to HubSpot.}}",
+            "switchOn": "Switch on “{name}” below to send them.",
+            "send": "Send them to HubSpot",
+            "confirmTitle": "{count, plural, one {Send # lead to HubSpot?} other {Send # leads to HubSpot?}}",
+            "confirmBody": "Each lead becomes a HubSpot contact. A contact with the same email or phone number is updated, not duplicated.",
+            "confirmTime": "{minutes, plural, one {This takes about # minute.} other {This takes about # minutes.}}",
+            "confirmWho": "Won, lost and deleted leads are not sent.",
+            "confirmMore": "{now} are sent now. Come back for the other {rest} when these are done.",
+            "confirm": "Send",
+            "started": "{count, plural, one {# lead is on its way to HubSpot.} other {# leads are on their way to HubSpot.}}",
+            "nothingLeft": "Every lead is already in HubSpot or on its way."
+          },
           "reconnectTitle": "HubSpot stopped accepting our access",
           "reconnectBody": "This happens when the Oraly app is removed in HubSpot. Connect again to carry on.",
           "reconnect": "Connect again",
@@ -3767,9 +3786,107 @@
             "scopes_missing": "HubSpot did not give every permission, so nothing was connected. Try again and approve all of them.",
             "expired": "That connection link expired or was opened in another browser. Start again from this page.",
             "failed": "HubSpot could not be connected. Try again in a moment."
+          },
+          "import": {
+            "title": "Import contacts",
+            "intro": "Bring the contacts of a HubSpot segment into your leads.",
+            "open": "Import contacts",
+            "reconnect": "Connect again",
+            "reconnectTitle": "Connect HubSpot again to import contacts",
+            "reconnectBody": "Importing needs permission to read your HubSpot segments, and this account was connected before Oraly asked for it. Everything else stays as it is.",
+            "planFull": "Your plan has no room for more leads, so nothing can be imported right now.",
+            "seePacks": "See packs",
+            "unnamedList": "A HubSpot segment",
+            "running": "Importing from <b>{list}</b>",
+            "progressLabel": "Import progress",
+            "checked": "{read} contacts checked",
+            "checkedOf": "{read} of {size} contacts checked",
+            "addedSoFar": "{count} imported so far",
+            "canLeave": "You can leave this page. The import carries on.",
+            "lastTitle": "Last import",
+            "failedTitle": "The import did not finish",
+            "failed": {
+              "list_gone": "The segment was deleted in HubSpot while it was being imported.",
+              "funnel_gone": "The workflow these contacts were going into was archived.",
+              "not_connected": "HubSpot was disconnected while the import was running.",
+              "not_in_plan": "Your plan no longer includes integrations.",
+              "permission": "HubSpot refused to show the segment. Connect HubSpot again, then import.",
+              "unreachable": "HubSpot did not answer. Try again in a few minutes. Contacts already imported are not added twice.",
+              "interrupted": "The import stopped part way. Start it again. Contacts already imported are not added twice."
+            },
+            "summary": {
+              "imported": "Imported",
+              "existing": "Already in your leads",
+              "skipped": "Skipped",
+              "noPhone": "No phone number",
+              "invalidPhone": "Phone number not valid",
+              "gone": "Deleted in HubSpot during the import",
+              "filled": "Missing details filled in"
+            },
+            "existingKept": "Nothing you entered in Oraly was changed. Only empty names and emails were filled in from HubSpot.",
+            "stopped": {
+              "plan_limit": "The import stopped when your plan had no room for more leads. The rest of the segment was not imported.",
+              "max_leads": "One import brings in up to {max} contacts. Import the same segment again for the rest.",
+              "max_read": "One import checks up to {max} contacts of a segment. The contacts after that were not checked."
+            },
+            "seeLeads": "See your leads",
+            "dialogTitle": "Import contacts from HubSpot",
+            "dialogBody": "Choose a segment, which HubSpot used to call a list. Each of its contacts with a phone number becomes a lead.",
+            "list": {
+              "label": "HubSpot segment",
+              "search": "Search segments by name",
+              "empty": "This HubSpot account has no contact segments. Create one in HubSpot, then come back.",
+              "noMatch": "No segment has that name.",
+              "more": "Not every segment is shown. Search by name to find another.",
+              "size": "{count, plural, one {# contact} other {# contacts}}"
+            },
+            "workflow": {
+              "label": "Where should these contacts go?",
+              "hint": "They start at the first stage of the workflow you choose.",
+              "default": "Default",
+              "stages": "Stages: {names}",
+              "one": "They go into <b>{name}</b>.",
+              "oneAt": "They go into <b>{name}</b> and start at {stage}.",
+              "noneTitle": "Create a lead workflow first",
+              "noneBody": "A workflow is the set of stages a lead moves through. Imported contacts need one to go into.",
+              "noneLink": "Create a workflow"
+            },
+            "rules": {
+              "consent": "Imported contacts have no calling consent, so Oraly will not call them.",
+              "existing": "Someone who is already a lead is not added again. Only an empty name or email is filled in. Nothing you entered is changed.",
+              "noPhone": "Contacts without a valid phone number are skipped.",
+              "hubspotUntouched": "Nothing is changed in HubSpot.",
+              "hubspotFields": "“{name}” is on, so each imported contact gets Oraly’s fields in HubSpot. Nothing else in HubSpot changes."
+            },
+            "start": "Start import",
+            "started": "Import started.",
+            "existingUntouched": "People who were already leads were left exactly as they were."
           }
         },
         "statusReconnect": "On, but nothing is sent until {app} is connected again.",
+        "statusChecking": "On. The connection to {app} is being checked. Events are sent in the meantime.",
+        "statusCheckFailing": "Oraly could not confirm the connection to {app}. Events are still tried.",
+        "statusCheckFailingBecause": {
+          "rate_limit": "Oraly could not confirm the connection: your {app} account reached its request limit. Events are still tried.",
+          "permission": "Oraly could not confirm the connection: {app} refused the write. Disconnect {app}, then connect it again and approve every permission.",
+          "unreachable": "Oraly could not confirm the connection: {app} did not answer. Events are still tried."
+        },
+        "failures": {
+          "title": "Sends that did not go through",
+          "period": "The last 7 days, newest first.",
+          "more": "Only the newest {count} are listed.",
+          "unnamedLead": "Lead with no name",
+          "goneLead": "Deleted lead",
+          "cause": {
+            "ambiguous": "Matched several {app} contacts, so nothing was changed.",
+            "rate_limit": "Your {app} account reached its request limit.",
+            "permission": "{app} refused the write.",
+            "rejected": "{app} did not accept this lead’s details.",
+            "unreachable": "{app} did not answer after several tries.",
+            "expired": "Dropped after waiting more than 7 days.",
+            "unknown": "Could not be sent."
+          }
+        },
         "statusFailing": "The last send to {app} failed. New events are still tried.",
         "statusFailingBecause": {
           "rate_limit": "The last send failed: your {app} account reached its request limit. New events are still tried.",
@@ -4404,6 +4521,101 @@
         },
         "stagesFull": "This funnel has all {max} stages your plan includes."
       }
+    },
+    "leads": {
+      "title": "Leads",
+      "subtitle": "Every lead in this workspace, whether it was created in Oraly or imported from HubSpot.",
+      "workflows": "Workflows",
+      "total": "{count, plural, one {# lead} other {# leads}}",
+      "columns": {
+        "name": "Name",
+        "phone": "Phone",
+        "source": "Source",
+        "place": "Stage",
+        "consent": "Calling consent",
+        "added": "Added",
+        "actions": "Actions"
+      },
+      "noName": "No name",
+      "source": {
+        "hubspot": "HubSpot",
+        "oraly": "Oraly"
+      },
+      "consent": {
+        "none": "None",
+        "recorded": "Recorded",
+        "record": "Record consent",
+        "manage": "View consent",
+        "review": "Review consent",
+        "suggested": "Heard on a call",
+        "reviewTitle": "Review calling consent",
+        "reviewBody": "On a call, <b>{name}</b> seemed to agree to be called. Nothing is recorded until you confirm.",
+        "reviewBodyNoName": "On a call, this person seemed to agree to be called. Nothing is recorded until you confirm.",
+        "reviewNote": "These words come from the call’s transcript, which can mishear. Listen to the call if you are not sure. Confirming does not start a call.",
+        "openCall": "Open the call",
+        "confirm": "Confirm consent",
+        "reject": "Not consent",
+        "byHand": "Record by hand",
+        "rejectedToast": "Suggestion dismissed",
+        "suggestionGone": "This suggestion is no longer waiting. Someone settled it, the consent was removed, or the number is on your do-not-call list.",
+        "how": {
+          "web_form": "Web form",
+          "phone_optin": "Agreed by phone",
+          "written": "In writing",
+          "existing_customer": "Existing customer",
+          "other": "Other",
+          "call": "Agreed on a call"
+        },
+        "recordTitle": "Record calling consent",
+        "recordBody": "Write down that <b>{name}</b> agreed to be called. This applies to this lead only.",
+        "recordBodyNoName": "Write down that this person agreed to be called. This applies to this lead only.",
+        "givenBy": "Who agreed",
+        "givenAt": "Date they agreed",
+        "source": "How they agreed",
+        "sourcePlaceholder": "Choose one",
+        "evidence": "What they agreed to",
+        "evidenceHint": "For example: ticked “Call me about my quote” on the website form.",
+        "noCall": "Recording consent does not start a call.",
+        "save": "Record consent",
+        "problems": {
+          "givenBy": "Enter who agreed.",
+          "date": "Choose the date they agreed.",
+          "future": "The date cannot be in the future.",
+          "source": "Choose how they agreed.",
+          "evidence": "Describe what they agreed to.",
+          "evidenceLong": "Keep this under {max} characters."
+        },
+        "viewTitle": "Calling consent",
+        "viewBody": "The consent on record for <b>{name}</b>.",
+        "viewBodyNoName": "The consent on record for this lead.",
+        "rows": {
+          "givenBy": "Who agreed",
+          "givenAt": "Date",
+          "source": "How",
+          "evidence": "What they agreed to",
+          "recordedBy": "Recorded by",
+          "call": "Call",
+          "asked": "Your agent asked",
+          "said": "They said"
+        },
+        "notOnRecord": "Not on record",
+        "formerMember": "A former member",
+        "noneNow": "This lead has no calling consent now.",
+        "recordNew": "Record new consent",
+        "remove": "Remove consent",
+        "removeTitle": "Remove calling consent?",
+        "removeBody": "This lead will show no calling consent, and Oraly will not call it. The earlier record stays in the history.",
+        "reason": "Reason",
+        "removeConfirm": "Remove consent",
+        "recordedToast": "Calling consent recorded",
+        "removedToast": "Calling consent removed"
+      },
+      "consentNote": "Oraly never calls a lead with no calling consent.",
+      "empty": "No leads yet",
+      "emptyBody": "Leads created in Oraly and contacts imported from HubSpot appear here. An owner or admin can import contacts in Settings.",
+      "emptyBodyImport": "Leads created in Oraly and contacts imported from HubSpot appear here.",
+      "emptyImport": "Import from HubSpot",
+      "loadFailed": "Your leads could not be loaded"
     }
   },
   "impersonation": {

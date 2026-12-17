@@ -2,7 +2,8 @@ import { HUBSPOT_SCOPES } from '@portal/schemas';
 
 /*
  * HubSpot, as far as `HubSpotGateway` uses it: the dated OAuth token, introspect and revoke
- * endpoints, and the contacts it searches, creates and updates with their properties. The real gateway runs against it, so its request shapes and its reading of
+ * endpoints, the contacts it searches, creates, updates and reads in batches with their
+ * properties, and the contact lists it searches and pages through. The real gateway runs against it, so its request shapes and its reading of
  * HubSpot's answers are under test too.
  */
 
@@ -52,6 +53,20 @@ export class FakeHubSpot {
   /** The next n contact writes or searches get no answer at all: the request throws this. */
   dropCrm: { error: Error; times: number } | null = null;
 
+  /** The account's contact lists, with their members in record-id order as HubSpot pages them. */
+  lists: { id: string; hubId: number; name: string; processingType: string; objectTypeId: string; members: string[] }[] = [];
+
+  /** A list the business made in HubSpot. */
+  seedList(account: FakeHubSpotAccount, name: string, members: FakeContact[], over: { processingType?: string; objectTypeId?: string } = {}): { id: string; members: string[] } {
+    const list = { id: String(700 + ++this.n), hubId: account.hubId, name, processingType: over.processingType ?? 'MANUAL', objectTypeId: over.objectTypeId ?? '0-1', members: members.map((m) => m.id).sort((x, y) => Number(x) - Number(y)) };
+    this.lists.push(list);
+    return list;
+  }
+
+  deleteList(id: string): void {
+    this.lists = this.lists.filter((l) => l.id !== id);
+  }
+
   /** A contact the business already had in HubSpot. */
   seedContact(account: FakeHubSpotAccount, properties: Record<string, string>): FakeContact {
     const contact = { id: String(9000 + ++this.n), hubId: account.hubId, properties: { ...properties }, updates: 0 };
@@ -95,6 +110,45 @@ export class FakeHubSpot {
     if (this.failCrm && this.failCrm.times > 0) {
       this.failCrm.times -= 1;
       return answer(this.failCrm.status, { status: 'error', ...this.failCrm.body }, this.failCrm.retryAfter ? { 'retry-after': this.failCrm.retryAfter } : {});
+    }
+    if (path.startsWith('/crm/lists/')) {
+      if (!account.scopes.includes('crm.lists.read')) return answer(403, { status: 'error', category: 'MISSING_SCOPES', message: 'This app hasn\'t been granted all required scopes' });
+      const mine = this.lists.filter((l) => l.hubId === account.hubId);
+      const view = (l: (typeof mine)[number]) => ({ listId: l.id, name: l.name, objectTypeId: l.objectTypeId, processingType: l.processingType, processingStatus: 'COMPLETE', listVersion: 1 });
+      if (path === '/crm/lists/2026-09/search' && method === 'POST') {
+        const wanted = String(parsed.query ?? '').toLowerCase();
+        const types = (parsed.processingTypes as string[] | undefined) ?? [];
+        const found = mine.filter((l) => l.name.toLowerCase().includes(wanted) && (!parsed.objectTypeId || l.objectTypeId === parsed.objectTypeId) && (types.length === 0 || types.includes(l.processingType)));
+        const count = Number(parsed.count ?? 20);
+        const offset = Number(parsed.offset ?? 0);
+        const pageOf = found.slice(offset, offset + count);
+        return answer(200, { total: found.length, offset: offset + pageOf.length, hasMore: offset + pageOf.length < found.length, lists: pageOf.map((l) => ({ ...view(l), additionalProperties: { hs_list_size: String(l.members.length) } })) });
+      }
+      const members = /^\/crm\/lists\/2026-09\/(\d+)\/memberships\?(.*)$/.exec(path);
+      if (members && method === 'GET') {
+        const list = mine.find((l) => l.id === members[1]);
+        if (!list) return answer(404, { status: 'error', category: 'OBJECT_NOT_FOUND' });
+        const query = new URLSearchParams(members[2]);
+        const limit = Number(query.get('limit') ?? 100);
+        const start = query.get('after') ? Number(query.get('after')) : 0;
+        const ids = list.members.slice(start, start + limit);
+        const end = start + ids.length;
+        return answer(200, { results: ids.map((recordId) => ({ recordId, membershipTimestamp: '2026-12-01T00:00:00.000Z' })), ...(end < list.members.length ? { paging: { next: { after: String(end) } } } : {}) });
+      }
+      const one = /^\/crm\/lists\/2026-09\/(\d+)$/.exec(path);
+      if (one && method === 'GET') {
+        const list = mine.find((l) => l.id === one[1]);
+        if (!list) return answer(404, { status: 'error', category: 'OBJECT_NOT_FOUND' });
+        return answer(200, { list: { ...view(list), size: list.members.length } });
+      }
+    }
+    if (path === '/crm/v3/objects/contacts/batch/read' && method === 'POST') {
+      const inputs = (parsed.inputs as { id: string }[]).map((i) => i.id);
+      const wanted = parsed.properties as string[];
+      const found = this.contactsOf(account).filter((c) => inputs.includes(c.id));
+      const results = found.map((c) => ({ id: c.id, properties: Object.fromEntries(wanted.map((name) => [name, c.properties[name] ?? null])) }));
+      // HubSpot answers 207 with the ones it has when some are gone.
+      return answer(found.length < inputs.length ? 207 : 200, { status: 'COMPLETE', results, ...(found.length < inputs.length ? { numErrors: 1, errors: [{ status: 'error', category: 'OBJECT_NOT_FOUND' }] } : {}) });
     }
     const unknown = (properties: Record<string, string>) => Object.keys(properties).filter((name) => !STANDARD.includes(name) && !known.has(name));
     if (path === '/crm/objects/2026-09/contacts/search') {

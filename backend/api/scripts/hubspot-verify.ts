@@ -21,7 +21,7 @@ import { adminDb, disconnect } from '@portal/db';
 import { AppModule } from '../src/app.module';
 import { isDevEnv } from '../src/common/env';
 import { HubSpotConnectionService, HubSpotGateway, IntegrationDeliveryService } from '../src/modules/integrations';
-import { contactLookup } from '../src/modules/integrations/hubspot-contact';
+import { contactLookup, dncProperties } from '../src/modules/integrations/hubspot-contact';
 import { LeadsService } from '../src/modules/leads/leads.service';
 
 const arg = (flag: string) => {
@@ -83,6 +83,13 @@ async function main() {
         found = (await hubspot.findContacts(accessToken, lookup)).map((c) => c.id);
       }
       check('the contact is found again by its phone number alone', found.length === 1 && found[0] === contactId, `${found.length} match(es)`);
+
+      // The do-not-call mark, as HubSpot itself takes it: the field is created, then written and read back.
+      await hubspot.ensureContactProperties(accessToken);
+      const marked = await hubspot.updateContact(accessToken, contactId, dncProperties(true));
+      const read = await fetch(`https://api.hubapi.com/crm/v3/objects/contacts/${contactId}?properties=oraly_do_not_call`, { headers: { authorization: `Bearer ${accessToken}` } });
+      const value = read.ok ? ((await read.json()) as { properties?: Record<string, string | null> }).properties?.oraly_do_not_call : null;
+      check('HubSpot took the do-not-call field and its value', marked === 'updated' && value === 'true', `update ${marked}, read back ${String(value)} (HTTP ${read.status})`);
     }
   } finally {
     if (!process.argv.includes('--keep') && workspaceId) {

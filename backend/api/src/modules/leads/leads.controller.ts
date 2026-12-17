@@ -9,6 +9,9 @@ import {
   type LeadsPage,
   createLeadRequest,
   leadDncRequest,
+  recordLeadConsentRequest,
+  withdrawLeadConsentRequest,
+  rejectConsentSuggestionRequest,
   leadHandoffRequest,
   leadMergeRequest,
   leadNoteRequest,
@@ -106,6 +109,34 @@ export class LeadsController {
   @Roles('owner', 'admin', 'editor')
   markDnc(@Ctx() ctx: WorkspaceContext, @Param('id') id: string, @Body() body: unknown): Promise<LeadDetail> {
     return this.leads.markDnc(ctx, id, leadDncRequest.parse(body ?? {}).reason);
+  }
+
+  @Post(':id/consent')
+  @HttpCode(200)
+  @Roles('owner', 'admin', 'editor')
+  recordConsent(@Ctx() ctx: WorkspaceContext, @Param('id') id: string, @Body() body: unknown): Promise<LeadDetail> {
+    return this.leads.recordConsent(ctx, id, recordLeadConsentRequest.parse(body ?? {}));
+  }
+
+  @Post(':id/consent/withdraw')
+  @HttpCode(200)
+  @Roles('owner', 'admin', 'editor')
+  withdrawConsent(@Ctx() ctx: WorkspaceContext, @Param('id') id: string, @Body() body: unknown): Promise<LeadDetail> {
+    return this.leads.withdrawConsent(ctx, id, withdrawLeadConsentRequest.parse(body ?? {}).reason);
+  }
+
+  @Post(':id/consent-suggestions/:suggestionId/confirm')
+  @HttpCode(200)
+  @Roles('owner', 'admin', 'editor')
+  confirmConsentSuggestion(@Ctx() ctx: WorkspaceContext, @Param('id') id: string, @Param('suggestionId') suggestionId: string): Promise<LeadDetail> {
+    return this.leads.confirmConsentSuggestion(ctx, id, suggestionId);
+  }
+
+  @Post(':id/consent-suggestions/:suggestionId/reject')
+  @HttpCode(200)
+  @Roles('owner', 'admin', 'editor')
+  rejectConsentSuggestion(@Ctx() ctx: WorkspaceContext, @Param('id') id: string, @Param('suggestionId') suggestionId: string, @Body() body: unknown): Promise<LeadDetail> {
+    return this.leads.rejectConsentSuggestion(ctx, id, suggestionId, rejectConsentSuggestionRequest.parse(body ?? {}).reason);
   }
 
   @Post(':id/merge')

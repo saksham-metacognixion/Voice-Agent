@@ -1,11 +1,18 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query, Req, Res } from '@nestjs/common';
 import {
+  type AutomationFailuresResponse,
   type AutomationItem,
   type AutomationsResponse,
+  type IntegrationBackfillResponse,
+  type IntegrationBackfillStatus,
   type IntegrationConnectResponse,
   type IntegrationDisconnectResponse,
+  type HubSpotImportStatus,
+  type HubSpotListsResponse,
   type IntegrationsOverview,
+  hubspotListsQuery,
   setAutomationRequest,
+  startHubSpotImportRequest,
 } from '@portal/schemas';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { portalUrl } from '../../common/env';
@@ -13,7 +20,9 @@ import { type ConnectCookieScope, clearConnectCookie, readConnectCookie, setConn
 import { Ctx, Public, RequireEmailVerified, Roles } from '../auth';
 import type { WorkspaceContext } from '../auth';
 import { AutomationsService } from './automations.service';
+import { HubSpotBackfillService } from './hubspot-backfill.service';
 import { HubSpotConnectionService } from './hubspot-connection.service';
+import { HubSpotImportService } from './hubspot-import.service';
 import { HUBSPOT_CALLBACK_PATH, HubSpotConfig } from './hubspot.config';
 
 /** The automation catalogue and the workspace's switches (Settings → Integrations). */
@@ -25,6 +34,12 @@ export class AutomationsController {
   @Roles('owner', 'admin')
   list(@Ctx() ctx: WorkspaceContext): Promise<AutomationsResponse> {
     return this.automations.list(ctx);
+  }
+
+  @Get('failures')
+  @Roles('owner', 'admin')
+  failures(@Ctx() ctx: WorkspaceContext): Promise<AutomationFailuresResponse> {
+    return this.automations.failures(ctx);
   }
 
   @Put(':id')
@@ -49,7 +64,43 @@ export class IntegrationsController {
   constructor(
     private readonly hubspot: HubSpotConnectionService,
     private readonly config: HubSpotConfig,
+    private readonly backfill: HubSpotBackfillService,
+    private readonly imports: HubSpotImportService,
   ) {}
+
+  @Get('hubspot/lists')
+  @Roles('owner', 'admin')
+  lists(@Ctx() ctx: WorkspaceContext, @Query() query: unknown): Promise<HubSpotListsResponse> {
+    return this.imports.lists(ctx, hubspotListsQuery.parse(query ?? {}).query || null);
+  }
+
+  @Get('hubspot/import')
+  @Roles('owner', 'admin')
+  importStatus(@Ctx() ctx: WorkspaceContext): Promise<HubSpotImportStatus> {
+    return this.imports.status(ctx);
+  }
+
+  @Post('hubspot/import')
+  @HttpCode(200)
+  @Roles('owner', 'admin')
+  @RequireEmailVerified()
+  startImport(@Ctx() ctx: WorkspaceContext, @Body() body: unknown): Promise<HubSpotImportStatus> {
+    return this.imports.start(ctx, startHubSpotImportRequest.parse(body ?? {}));
+  }
+
+  @Get('hubspot/backfill')
+  @Roles('owner', 'admin')
+  backfillStatus(@Ctx() ctx: WorkspaceContext): Promise<IntegrationBackfillStatus> {
+    return this.backfill.status(ctx);
+  }
+
+  @Post('hubspot/backfill')
+  @HttpCode(200)
+  @Roles('owner', 'admin')
+  @RequireEmailVerified()
+  startBackfill(@Ctx() ctx: WorkspaceContext): Promise<IntegrationBackfillResponse> {
+    return this.backfill.start(ctx);
+  }
 
   @Get()
   @Roles('owner', 'admin')

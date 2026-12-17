@@ -127,6 +127,7 @@ export const FEATURE_FLAGS = [
   { key: 'outbound_calls', description: 'Phase 2 outbound calling UI.', defaultOn: false, rolloutPct: 0 },
   { key: 'leads', description: 'The Leads module: funnels, lead import and the board (ADR 0053).', defaultOn: false, rolloutPct: 0 },
   { key: 'leads_auto_apply', description: 'Leads: a stage decision read from a call moves the lead without a person. Off = every move waits for review (ADR 0053 §16; the CRM §16 accuracy bar comes first).', defaultOn: false, rolloutPct: 0 },
+  { key: 'leads_consent_suggestions', description: 'Leads: the after-call read suggests calling consent it heard on a call, for a member to confirm (ADR 0053 §18). Off until the accuracy run.', defaultOn: false, rolloutPct: 0 },
   { key: 'integrations', description: 'Settings → Integrations and call automations for a workspace without Leads. The leads flag opens them too.', defaultOn: false, rolloutPct: 0 },
   { key: 'hear_my_greeting', description: 'W3 15-second greeting preview call (P2).', defaultOn: false, rolloutPct: 0 },
 ] as const;

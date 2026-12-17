@@ -9,7 +9,8 @@ One project per environment.
 | Folder | App | Distribution | Redirect URL |
 | --- | --- | --- | --- |
 | `dev/` | Oraly (dev) | private, OAuth, allowlisted accounts | `http://localhost:4000/integrations/hubspot/callback` |
-| `staging/` | Oraly (staging) | private, OAuth, allowlisted accounts | `https://api-staging.oraly.ai/integrations/hubspot/callback` |
+| `staging/` | Oraly (staging) | marketplace (unlisted), OAuth, any account, 25 installs | `https://api-staging.oraly.ai/integrations/hubspot/callback` |
+| `prod/` | Oraly | marketplace (unlisted), OAuth, any account, 25 installs | `https://api.oraly.ai/integrations/hubspot/callback` |
 
 ## First upload
 
@@ -22,6 +23,13 @@ One project per environment.
    and set `HUBSPOT_REDIRECT_URI` to the redirect URL above.
 
 A private app installs only into accounts on its allowlist (the project's settings in HubSpot).
+The allowlist offers only HubSpot accounts the developer's own login belongs to, 10 at most.
+
+A `marketplace` app installs into any account from its install link without being listed:
+25 installs until HubSpot reviews it, after the Acceptable Use Policy is accepted on the app's
+Distribution tab, and the person connecting types "I accept the risk" on HubSpot's warning.
+Staging was switched from private on 15 Dec 2026 by uploading again (build 2): same app, same
+client ID and secret.
 
 ## Staging
 
@@ -40,7 +48,24 @@ HUBSPOT_REDIRECT_URI=https://api-staging.oraly.ai/integrations/hubspot/callback
 Connect button answers "not available". A workspace also needs the `leads` flag and a plan with
 integrations before it can connect.
 
+## Production
+
+`prod/` is written and **not uploaded yet** (15 Dec 2026). When production is ready for it:
+`cd infra/hubspot/prod && pnpm exec hs project upload`, accept the Acceptable Use Policy on the
+app's Distribution tab, then put its three keys in the production environment file as for
+staging, with `HUBSPOT_REDIRECT_URI=https://api.oraly.ai/integrations/hubspot/callback`. It is
+a separate app from staging's, with its own client ID and secret, and its 25 installs are real
+customers: ask HubSpot for its review before that many have connected.
+
 ## Changing the app
 
 Edit `src/app/app-hsmeta.json` and upload again. A redirect URL must be HTTPS, except
 `http://localhost`.
+
+**A new scope is uploaded before the API that asks for it is deployed.** The consent URL lists
+every scope in `HUBSPOT_SCOPES`, and HubSpot refuses one the app does not declare, so nobody
+could connect in between. An account that connected earlier keeps its old grant until its owner
+connects again.
+
+`crm.lists.read` was added to all three projects on 17 Dec 2026 (bringing a list's contacts in
+as leads, ADR 0055 inbound) and **none of them has been uploaded with it yet**.

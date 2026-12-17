@@ -131,6 +131,8 @@ export function registerRequestLimits(
 interface ReplyLike {
   header(name: string, value: string): unknown;
   code(status: number): { send(body: unknown): unknown };
+  /** Where the request log reads the code from (request-log.ts). */
+  request?: object;
 }
 
 const MESSAGES = {
@@ -154,6 +156,7 @@ function refuse(
   }
   if (verdict.code === 'RATE_LIMITED')
     void reply.header('retry-after', String(verdict.retryAfterSeconds));
+  if (reply.request) (reply.request as { errorCode?: string }).errorCode = verdict.code;
   return reply
     .code(ERROR_STATUS[verdict.code])
     .send({ code: verdict.code, message: MESSAGES[verdict.code] });

@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest';
 import {
   appGroups,
   appKey,
+  backfillPanel,
   showNotYetNotice,
   showPlanNotice,
   switchBlock,
   connectionOf,
   connectionPanel,
+  failingCause,
+  failureCause,
+  failureLead,
+  failuresOf,
+  hasFailedSends,
   integrationReturn,
   rowNotice,
 } from './automations-view';
@@ -77,10 +83,69 @@ describe('an app\'s connection panel', () => {
     expect(rowNotice({ status: 'needs_reconnect' }, true)).toBe('reconnect');
     expect(rowNotice({ status: 'failing' }, true)).toBe('failing');
     expect(rowNotice({ status: 'running' }, true)).toBe('running');
+    expect(rowNotice({ status: 'checking' }, true)).toBe('checking');
+  });
+
+  it('blames the check when a failing automation has no failed send', () => {
+    const recent = { sent: 0, ambiguous: 0, failed: 0, pending: 0 };
+    expect(failingCause({ recent })).toBe('check');
+    expect(failingCause({ recent: { ...recent, failed: 1 } })).toBe('send');
+  });
+
+  it('asks for the failed sends only when an automation of the app has some', () => {
+    const recent = { sent: 4, ambiguous: 0, failed: 0, pending: 2 };
+    expect(hasFailedSends([{ recent }])).toBe(false);
+    expect(hasFailedSends([{ recent }, { recent: { ...recent, failed: 1 } }])).toBe(true);
+    expect(hasFailedSends([{ recent: { ...recent, ambiguous: 1 } }])).toBe(true);
+    expect(hasFailedSends([])).toBe(false);
+  });
+
+  it('keeps the failed sends of the open app only, in the order given', () => {
+    const failures = [{ automation_id: 'a', n: 1 }, { automation_id: 'z', n: 2 }, { automation_id: 'b', n: 3 }];
+    expect(failuresOf(failures, [{ id: 'b' }, { id: 'a' }]).map((f) => f.n)).toEqual([1, 3]);
+    expect(failuresOf(undefined, [{ id: 'a' }])).toEqual([]);
+  });
+
+  it('names a cause for every failed send', () => {
+    expect(failureCause({ status: 'ambiguous', kind: null })).toBe('ambiguous');
+    expect(failureCause({ status: 'failed', kind: 'rate_limit' })).toBe('rate_limit');
+    expect(failureCause({ status: 'failed', kind: null })).toBe('unknown');
+  });
+
+  it('shows who a failed send was for: name, else number, else that it cannot', () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    expect(failureLead({ id, name: ' Dana Roy ', phone: '+15145550123' })).toEqual({ kind: 'name', text: 'Dana Roy' });
+    expect(failureLead({ id, name: null, phone: '+15145550123' })).toEqual({ kind: 'phone', text: '+15145550123' });
+    expect(failureLead({ id, name: '', phone: null })).toEqual({ kind: 'unnamed' });
+    expect(failureLead(null)).toEqual({ kind: 'gone' });
   });
 
   it('reads only a known outcome from the address', () => {
     for (const outcome of ['connected', 'denied', 'scopes_missing', 'expired', 'failed'] as const) expect(integrationReturn(outcome)).toBe(outcome);
     for (const value of [null, '', 'CONNECTED', 'ok', '<script>']) expect(integrationReturn(value)).toBeNull();
+  });
+});
+
+describe('backfillPanel', () => {
+  const status = (over: Partial<Parameters<typeof backfillPanel>[0] & object>) => ({ eligible: 0, sending: 0, block: null, max: 5000, per_minute: 100, ...over });
+
+  it('says nothing before the answer, without a connection, or with nothing to send', () => {
+    expect(backfillPanel(undefined)).toEqual({ kind: 'none' });
+    expect(backfillPanel(status({ eligible: 4, block: 'not_connected' }))).toEqual({ kind: 'none' });
+    expect(backfillPanel(status({}))).toEqual({ kind: 'none' });
+  });
+
+  it('shows a request in progress before anything else', () => {
+    expect(backfillPanel(status({ eligible: 9, sending: 40 }))).toEqual({ kind: 'sending', sending: 40 });
+  });
+
+  it('asks for the automation first, then offers the send with its time', () => {
+    expect(backfillPanel(status({ eligible: 12, block: 'automation_off' }))).toEqual({ kind: 'switch_on', eligible: 12 });
+    expect(backfillPanel(status({ eligible: 250 }))).toEqual({ kind: 'offer', eligible: 250, now: 250, minutes: 3, more: false });
+    expect(backfillPanel(status({ eligible: 1 }))).toMatchObject({ minutes: 1 });
+  });
+
+  it('sends the first batch only when there are more than one request takes', () => {
+    expect(backfillPanel(status({ eligible: 7200 }))).toEqual({ kind: 'offer', eligible: 7200, now: 5000, minutes: 50, more: true });
   });
 });

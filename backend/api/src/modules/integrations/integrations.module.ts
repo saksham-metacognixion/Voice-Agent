@@ -1,35 +1,47 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import type { Job } from 'bullmq';
 import { PlatformConfigModule } from '../config';
-import { type IntegrationDeliveryJob, JOBS, JobHandlerRegistry, QUEUES } from '../jobs';
+import { type IntegrationCheckJob, type IntegrationDeliveryJob, type IntegrationImportJob, JOBS, JobHandlerRegistry, QUEUES } from '../jobs';
 import { AutomationsService } from './automations.service';
+import { HubSpotBackfillService } from './hubspot-backfill.service';
 import { HubSpotConnectionService } from './hubspot-connection.service';
+import { HubSpotImportService } from './hubspot-import.service';
 import { HubSpotConfig } from './hubspot.config';
 import { HubSpotGateway } from './hubspot.gateway';
+import { IntegrationAlertsService } from './integration-alerts.service';
 import { IntegrationDeliveryService } from './integration-delivery.service';
 import { AutomationsController, HubSpotCallbackController, IntegrationsController } from './integrations.controller';
 
 /**
- * The integrations catalogue, its switches, the HubSpot connection and the sending of lead
- * events over it (ADR 0055). Only `HubSpotGateway` talks to HubSpot. Imports `config` (and
- * the global `crypto`, `redis` and `jobs`); only `scheduled` imports it, for the outbox tick.
+ * The integrations catalogue, its switches, the HubSpot connection, the sending of lead
+ * events over it and the bringing in of a HubSpot list's contacts as leads (ADR 0055). Only `HubSpotGateway` talks to HubSpot. Imports `config` (and
+ * the global `crypto`, `redis`, `jobs` and `alerts`); only `scheduled` imports it, for the outbox tick.
  */
 @Module({
   imports: [PlatformConfigModule],
   controllers: [AutomationsController, IntegrationsController, HubSpotCallbackController],
   // A factory: the constructor's `env` parameter is for tests, not for the injector.
-  providers: [{ provide: HubSpotConfig, useFactory: () => new HubSpotConfig() }, HubSpotGateway, HubSpotConnectionService, AutomationsService, IntegrationDeliveryService],
-  exports: [HubSpotConnectionService, IntegrationDeliveryService],
+  providers: [{ provide: HubSpotConfig, useFactory: () => new HubSpotConfig() }, HubSpotGateway, HubSpotConnectionService, AutomationsService, IntegrationDeliveryService, HubSpotBackfillService, HubSpotImportService, IntegrationAlertsService],
+  exports: [HubSpotConnectionService, IntegrationDeliveryService, IntegrationAlertsService, HubSpotImportService],
 })
 export class IntegrationsModule implements OnModuleInit {
   constructor(
     private readonly registry: JobHandlerRegistry,
     private readonly deliveries: IntegrationDeliveryService,
+    private readonly connections: HubSpotConnectionService,
+    private readonly imports: HubSpotImportService,
   ) {}
 
   onModuleInit(): void {
     this.registry.register<IntegrationDeliveryJob>(QUEUES.integrations, JOBS.integrationDelivery, (job: Job<IntegrationDeliveryJob>) =>
       this.deliveries.sendForLead(job.data.tenantId, job.data.leadId),
     );
+    this.registry.register<IntegrationCheckJob>(QUEUES.integrations, JOBS.integrationCheck, async (job: Job<IntegrationCheckJob>) => ({
+      outcome: await this.connections.verify(job.data.tenantId),
+    }));
+    // The queue's last try closes the run as failed instead of throwing: nothing would ever close it otherwise.
+    this.registry.register<IntegrationImportJob>(QUEUES.integrations, JOBS.integrationImport, async (job: Job<IntegrationImportJob>) => ({
+      outcome: await this.imports.run(job.data.tenantId, job.data.importId, job.attemptsMade + 1 >= (job.opts.attempts ?? 1)),
+    }));
   }
 }

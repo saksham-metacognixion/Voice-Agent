@@ -25,8 +25,8 @@ export const NAV_GROUPS: Array<{ key: 'build' | 'operate' | 'account'; items: Na
     key: 'operate',
     items: [
       { key: 'calls', href: routes.app.calls, icon: PhoneCall },
-      // Opens the funnels list until the C1 board exists; then `href` becomes `routes.app.leads` (ADR 0053 §14).
-      { key: 'leads', href: routes.app.leadFunnels, section: routes.app.leads, icon: Users, flag: 'leads' },
+      // The leads list; its header links to the workflows (C6). The C1 board will replace the list (ADR 0053 §14).
+      { key: 'leads', href: routes.app.leads, section: routes.app.leads, icon: Users, flag: 'leads' },
       { key: 'wallet', href: routes.app.wallet, icon: Wallet },
     ],
   },

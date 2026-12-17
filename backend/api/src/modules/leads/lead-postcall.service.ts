@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Prisma, adminDb, isUniqueViolation } from '@portal/db';
-import { type JudgedStageDecision, type ModelCallReading, captureField, judgeDecision, ruleTaskTitle } from '@portal/schemas';
+import { CONSENT_SUGGESTION_DAYS, type ConsentEvidence, type JudgedStageDecision, type ModelCallReading, captureField, consentEvidence, judgeDecision, ruleTaskTitle } from '@portal/schemas';
 import { z } from 'zod';
 import { maskNumber } from '../../common/mask';
 import { PlatformConfigService } from '../config';
@@ -10,7 +10,7 @@ import { CALL_READING_SYSTEM_PROMPT, buildCallReadingPrompt } from './call-readi
 import { STORED_LEAD } from './funnels.service';
 import { LeadRulesService } from './lead-rules.service';
 import { LIVE_STATUSES, readFields } from './lead-view';
-import { AUTO_APPLY_FLAG, callSkipped, conversationHappened, heldDecision, mergeCallFields, otherParty } from './postcall.rules';
+import { AUTO_APPLY_FLAG, CONSENT_SUGGESTIONS_FLAG, callSkipped, conversationHappened, heldDecision, mergeCallFields, otherParty } from './postcall.rules';
 
 /** CRM §14.4's budget for the read. */
 const READ_TIMEOUT_MS = 20_000;
@@ -149,7 +149,10 @@ export class LeadPostcallService {
     });
     const { decision, held } = heldDecision(judged.decision, flags[AUTO_APPLY_FLAG] === true);
 
-    const written = await adminDb.$transaction((tx) => this.write(tx, { call, lead, stage, reading, decision, held, fieldUpdates: judged.field_updates, now }));
+    // Consent the caller gave on this call is only ever a suggestion for a member (ADR 0053 §18).
+    const consent = flags[CONSENT_SUGGESTIONS_FLAG] === true ? consentEvidence(reading, transcript) : null;
+
+    const written = await adminDb.$transaction((tx) => this.write(tx, { call, lead, stage, reading, decision, held, fieldUpdates: judged.field_updates, consent, now }));
     if (!written) return { outcome: 'skipped', why: 'processed' };
 
     this.log.log(
@@ -277,7 +280,7 @@ export class LeadPostcallService {
   /** Everything a read call changes, in one transaction. Null when the call was already processed. */
   private async write(
     tx: Tx,
-    input: { call: CallRow; lead: LeadRow; stage: StageRow; reading: ModelCallReading; decision: JudgedStageDecision; held: boolean; fieldUpdates: Parameters<typeof mergeCallFields>[1]; now: Date },
+    input: { call: CallRow; lead: LeadRow; stage: StageRow; reading: ModelCallReading; decision: JudgedStageDecision; held: boolean; fieldUpdates: Parameters<typeof mergeCallFields>[1]; consent: ConsentEvidence | null; now: Date },
   ): Promise<{ result: 'moved' | 'review' | 'nothing'; handOff: boolean } | null> {
     const { call, lead, stage, reading, decision, held, now } = input;
     if (!(await this.claim(tx, call, lead.id, now))) return null;
@@ -354,6 +357,8 @@ export class LeadPostcallService {
     }
 
     await tx.lead.update({ where: { id: lead.id }, data });
+    const closing = moves && decision.decision === 'lost';
+    if (input.consent && !dnc && !closing && fresh.deletedAt === null && isLive(fresh.status)) await this.suggestConsent(tx, call, lead, fresh.consentSource, input.consent, now);
     if (merged.written.length) {
       await tx.leadActivity.create({
         data: { ...base, type: 'field_update', actorType: 'ai', payloadJson: json({ via: 'call', fields: merged.written, unconfirmed: input.fieldUpdates.filter((u) => merged.written.includes(u.key) && !u.confirmed).map((u) => u.key) }) },
@@ -381,14 +386,49 @@ export class LeadPostcallService {
   }
 
   /**
+   * What the caller agreed to on this call, left for a member to confirm or reject (ADR 0053
+   * §18). **This grants nothing**: no consent record, no change to the lead's consent, nothing
+   * queued. Nothing is suggested for a lead that already holds consent, a number on the
+   * do-not-call list, or consent taken back since the call ended. One per call; a newer call's
+   * suggestion replaces the one still waiting.
+   */
+  private async suggestConsent(tx: Tx, call: CallRow, lead: LeadRow, consentSource: string, evidence: ConsentEvidence, now: Date): Promise<void> {
+    if (consentSource !== 'none') return;
+    const callAt = call.endedAt ?? now;
+    if (await tx.dncEntry.findUnique({ where: { tenantId_e164: { tenantId: call.tenantId, e164: lead.contact.phoneE164 } }, select: { id: true } })) return;
+    if (await tx.consentRecord.findFirst({ where: { leadId: lead.id, kind: 'withdrawn', createdAt: { gte: callAt } }, select: { id: true } })) return;
+    if (await tx.consentSuggestion.findUnique({ where: { callId: call.id }, select: { id: true } })) return;
+
+    await tx.consentSuggestion.updateMany({ where: { leadId: lead.id, status: 'pending' }, data: { status: 'cancelled', cancelReason: 'superseded', resolvedAt: now } });
+    const made = await tx.consentSuggestion.create({
+      data: {
+        tenantId: call.tenantId,
+        leadId: lead.id,
+        contactId: lead.contactId,
+        callId: call.id,
+        callAt,
+        callerNumber: otherParty(call),
+        agentQuestion: evidence.agent_question,
+        callerWords: evidence.caller_words,
+        expiresAt: new Date(now.getTime() + CONSENT_SUGGESTION_DAYS * 86_400_000),
+      },
+      select: { id: true },
+    });
+    // No call id on the row: the words live on the suggestion, and this line outlives the transcript.
+    await tx.leadActivity.create({ data: { tenantId: call.tenantId, leadId: lead.id, type: 'consent', actorType: 'ai', payloadJson: json({ kind: 'suggested', suggestion_id: made.id }) } });
+  }
+
+  /**
    * "Consent withdrawal on a call → dnc within the same post-call job" (CRM §15): the number goes
    * on the workspace's do-not-call list, the withdrawal is recorded, and nothing queued for the
    * person survives. Written whatever else the call decided, and never held for a person.
    */
   private async recordDnc(tx: Tx, call: CallRow, lead: LeadRow): Promise<void> {
     const e164 = lead.contact.phoneE164;
-    const added = await tx.dncEntry.createMany({ data: [{ tenantId: call.tenantId, e164, source: 'lead', reason: DNC_REASON }], skipDuplicates: true });
+    // The withdrawal and the lead's own consent first: the list's trigger then finds nothing left to withdraw for this lead.
     await tx.consentRecord.create({ data: { tenantId: call.tenantId, contactId: lead.contactId, leadId: lead.id, kind: 'withdrawn', source: 'call', capturedAt: call.endedAt, callId: call.id } });
+    await tx.lead.update({ where: { id: lead.id }, data: { consentSource: 'none', consentAt: null } });
+    const added = await tx.dncEntry.createMany({ data: [{ tenantId: call.tenantId, e164, source: 'lead', reason: DNC_REASON }], skipDuplicates: true });
     const leads = await tx.lead.findMany({ where: { contactId: lead.contactId, tenantId: call.tenantId }, select: { id: true } });
     await tx.callQueue.updateMany({ where: { leadId: { in: leads.map((l) => l.id) }, state: 'queued' }, data: { state: 'cancelled', blockedReason: 'dnc' } });
     if (added.count !== 1) return;

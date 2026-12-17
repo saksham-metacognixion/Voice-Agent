@@ -14,6 +14,16 @@ export const HUBSPOT_OWN_PROPERTIES = [
   { name: 'oraly_lead_status', label: 'Oraly lead status', type: 'string', fieldType: 'text' },
   { name: 'oraly_lost_reason', label: 'Oraly lost reason', type: 'string', fieldType: 'text' },
   { name: 'oraly_stage_changed_at', label: 'Oraly stage changed at', type: 'datetime', fieldType: 'date' },
+  {
+    name: 'oraly_do_not_call',
+    label: 'Oraly do not call',
+    type: 'bool',
+    fieldType: 'booleancheckbox',
+    options: [
+      { label: 'Yes', value: 'true', displayOrder: 0 },
+      { label: 'No', value: 'false', displayOrder: 1 },
+    ],
+  },
 ] as const;
 /** The standard contact fields we read to match a lead and fill only when empty. */
 export const HUBSPOT_STANDARD_PROPERTIES = ['firstname', 'lastname', 'phone', 'email'] as const;
@@ -60,6 +70,31 @@ export interface HubSpotContact {
   id: string;
   /** The standard fields as HubSpot holds them; an empty one is null. */
   properties: Record<string, string | null>;
+}
+
+/** What a contact is brought in with: the standard fields and the mobile number, the phone when `phone` is empty. */
+export const HUBSPOT_IMPORT_PROPERTIES = ['firstname', 'lastname', 'email', 'phone', 'mobilephone'] as const;
+/** Lists one search answers at most. An account with more is searched by name. */
+export const HUBSPOT_LISTS_PAGE = 100;
+/** Contacts one batch read takes. */
+export const HUBSPOT_BATCH_READ_MAX = 100;
+/** HubSpot's object type id for contacts: the only lists we show. */
+const CONTACT_OBJECT_TYPE = '0-1';
+const LIST_KINDS: Record<string, 'manual' | 'dynamic' | 'snapshot'> = { MANUAL: 'manual', DYNAMIC: 'dynamic', SNAPSHOT: 'snapshot' };
+
+export interface HubSpotListSummary {
+  id: string;
+  name: string;
+  kind: 'manual' | 'dynamic' | 'snapshot';
+  /** Members, when HubSpot said. */
+  size: number | null;
+}
+
+export interface HubSpotListMembers {
+  /** Contact ids, in the list's own order (by record id). */
+  ids: string[];
+  /** Where the next page starts; null at the end of the list. */
+  next: string | null;
 }
 
 export interface ContactLookup {
@@ -245,6 +280,82 @@ export class HubSpotGateway {
     for (const property of HUBSPOT_OWN_PROPERTIES) await made('property', '/crm/v3/properties/contacts', { ...property, groupName: HUBSPOT_PROPERTY_GROUP });
   }
 
+  /**
+   * The account's contact lists, by name when `query` is given. One page: `more` says the
+   * account has others. Needs the lists permission (`HUBSPOT_IMPORT_SCOPE`).
+   */
+  async searchLists(accessToken: string, query: string | null): Promise<{ lists: HubSpotListSummary[]; more: boolean }> {
+    const res = await this.api('lists', accessToken, 'POST', '/crm/lists/2026-09/search', {
+      ...(query ? { query } : {}),
+      objectTypeId: CONTACT_OBJECT_TYPE,
+      processingTypes: Object.keys(LIST_KINDS),
+      additionalProperties: ['hs_list_size'],
+      listIds: [],
+      count: HUBSPOT_LISTS_PAGE,
+      offset: 0,
+    });
+    if (!res.ok) throw await refusal('lists', res);
+    const body = await json(res);
+    const rows = Array.isArray(body?.lists) ? body.lists : null;
+    if (!rows) throw new HubSpotUnavailable('lists', res.status, null, UNREADABLE);
+    return { lists: rows.flatMap((row) => listSummary(row) ?? []), more: body?.hasMore === true };
+  }
+
+  /** One contact list. Null: HubSpot has no such list (deleted, or a list of another object). */
+  async list(accessToken: string, listId: string): Promise<HubSpotListSummary | null> {
+    if (!/^\d{1,20}$/.test(listId)) return null;
+    const res = await this.api('list', accessToken, 'GET', `/crm/lists/2026-09/${listId}`, undefined);
+    if (res.status === 404) return null;
+    if (!res.ok) throw await refusal('list', res);
+    const body = await json(res);
+    return listSummary(body?.list);
+  }
+
+  /** One page of a list's members. Null: the list is gone. */
+  async listMembers(accessToken: string, listId: string, after: string | null, limit: number): Promise<HubSpotListMembers | null> {
+    if (!/^\d{1,20}$/.test(listId)) return null;
+    const query = new URLSearchParams({ limit: String(limit), ...(after ? { after } : {}) });
+    const res = await this.api('members', accessToken, 'GET', `/crm/lists/2026-09/${listId}/memberships?${query.toString()}`, undefined);
+    if (res.status === 404) return null;
+    if (!res.ok) throw await refusal('members', res);
+    const body = await json(res);
+    const results = Array.isArray(body?.results) ? body.results : null;
+    if (!results) throw new HubSpotUnavailable('members', res.status, null, UNREADABLE);
+    const paging = body?.paging as { next?: { after?: unknown } } | undefined;
+    return {
+      ids: results.flatMap((r) => {
+        const id = recordId((r as { recordId?: unknown }).recordId);
+        return id ? [id] : [];
+      }),
+      next: text(paging?.next?.after),
+    };
+  }
+
+  /**
+   * The contacts behind ids, `HUBSPOT_BATCH_READ_MAX` at most. One HubSpot no longer has is
+   * simply absent from the answer (it answers 207 for a partly found batch).
+   */
+  async readContacts(accessToken: string, ids: readonly string[]): Promise<HubSpotContact[]> {
+    const inputs = ids.filter((id) => /^\d{1,20}$/.test(id)).slice(0, HUBSPOT_BATCH_READ_MAX);
+    if (inputs.length === 0) return [];
+    const res = await this.api('read', accessToken, 'POST', '/crm/v3/objects/contacts/batch/read', {
+      properties: HUBSPOT_IMPORT_PROPERTIES,
+      propertiesWithHistory: [],
+      inputs: inputs.map((id) => ({ id })),
+    });
+    if (!res.ok) throw await refusal('read', res);
+    const body = await json(res);
+    const results = Array.isArray(body?.results) ? body.results : null;
+    if (!results) throw new HubSpotUnavailable('read', res.status, null, UNREADABLE);
+    return results.flatMap((r) => {
+      const row = r as { id?: unknown; properties?: unknown };
+      const id = recordId(row.id);
+      if (!id) return [];
+      const held = row.properties && typeof row.properties === 'object' ? (row.properties as Record<string, unknown>) : {};
+      return [{ id, properties: Object.fromEntries(HUBSPOT_IMPORT_PROPERTIES.map((name) => [name, text(held[name])])) }];
+    });
+  }
+
   private api(step: string, accessToken: string, method: string, path: string, body: unknown): Promise<Response> {
     return this.send(step, `${API_URL}${path}`, { method, headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   }
@@ -290,6 +401,25 @@ function networkWord(error: unknown): string {
   if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) return 'timeout';
   const code = error instanceof Error ? (error.cause as { code?: unknown } | undefined)?.code : undefined;
   return errorWords(code) ?? 'network';
+}
+
+/** A record id as HubSpot sends it: digits, as a string or a number. */
+function recordId(value: unknown): string | null {
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) return String(value);
+  return typeof value === 'string' && /^\d{1,20}$/.test(value) ? value : null;
+}
+
+/** Null for anything that is not a contact list we can name. */
+function listSummary(value: unknown): HubSpotListSummary | null {
+  if (!value || typeof value !== 'object') return null;
+  const row = value as Record<string, unknown>;
+  const id = recordId(row.listId);
+  const name = text(row.name);
+  const kind = typeof row.processingType === 'string' ? LIST_KINDS[row.processingType] : undefined;
+  if (!id || !name || !kind || (row.objectTypeId !== undefined && row.objectTypeId !== CONTACT_OBJECT_TYPE)) return null;
+  const extra = row.additionalProperties && typeof row.additionalProperties === 'object' ? (row.additionalProperties as Record<string, unknown>).hs_list_size : undefined;
+  const size = Number(row.size ?? extra);
+  return { id, name, kind, size: (row.size ?? extra) !== undefined && Number.isSafeInteger(size) && size >= 0 ? size : null };
 }
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);

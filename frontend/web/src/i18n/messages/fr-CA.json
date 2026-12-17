@@ -437,6 +437,7 @@
     "NUMBER_STAFF_PAUSED": "Ce numéro a été mis en pause par notre équipe de soutien. Vous ne pouvez pas le réactiver depuis votre tableau de bord. Veuillez communiquer avec le soutien.",
     "WORKSPACE_TIMEZONE_INVALID": "Le fuseau horaire de votre espace de travail n’est pas reconnu : les heures d’appel ne peuvent pas être vérifiées. Corrigez-le dans Paramètres → Espace de travail → Fuseau horaire.",
     "DESTINATION_INVALID": "Cet appel n’a aucun numéro de téléphone que nous pouvons rappeler.",
+    "CONSENT_SUGGESTION_SETTLED": "Cette suggestion n’est plus en attente. Rechargez la page pour voir l’état actuel du client potentiel.",
     "DNC_LISTED": "Ce numéro figure sur votre liste de numéros exclus.",
     "NO_PRIOR_CONTACT": "Votre agent peut seulement rappeler une personne qui vous a appelé récemment.",
     "OUTSIDE_CALLING_WINDOW": "Nous sommes en dehors des heures d’appel permises là où vit cette personne.",
@@ -469,7 +470,9 @@
     "INTEGRATION_RECONNECT_REQUIRED": "HubSpot n’accepte plus notre accès. Reconnectez-le dans les paramètres.",
     "STAGE_HAS_LEADS": "Cette étape contient encore des clients potentiels. Déplacez-les d’abord vers une autre étape.",
     "STAGE_HAS_HISTORY": "Cette étape a un historique de clients potentiels et ne peut pas être modifiée. Vous pouvez la renommer.",
-    "FUNNEL_HAS_LEADS": "Cet entonnoir contient encore des clients potentiels ouverts. Fermez-les ou déplacez-les d’abord."
+    "FUNNEL_HAS_LEADS": "Cet entonnoir contient encore des clients potentiels ouverts. Fermez-les ou déplacez-les d’abord.",
+    "INTEGRATION_PERMISSION_MISSING": "Reconnectez HubSpot pour importer des contacts. L’importation demande la permission de lire vos segments.",
+    "IMPORT_IN_PROGRESS": "Une importation est déjà en cours. Attendez qu’elle se termine avant d’en lancer une autre."
   },
   "validation": {
     "required": "Obligatoire",
@@ -3731,6 +3734,7 @@
             "lead_created_hubspot_contact": "Nouveau client potentiel vers un contact HubSpot",
             "lead_created_sheets_row": "Nouveau client potentiel vers une ligne Google Sheets",
             "stage_changed_hubspot_update": "Changement d’étape vers le contact HubSpot",
+            "dnc_changed_hubspot_contact": "Ne pas appeler vers le contact HubSpot",
             "call_completed_sheets_row": "Appel terminé vers une ligne Google Sheets",
             "call_missed_sheets_row": "Appel manqué vers une ligne Google Sheets"
           },
@@ -3738,19 +3742,34 @@
             "lead_created_hubspot_contact": "Quand un client potentiel est créé, l’ajouter à HubSpot comme contact.",
             "lead_created_sheets_row": "Quand un client potentiel est créé, ajouter une ligne à la feuille de calcul de votre choix.",
             "stage_changed_hubspot_update": "Quand un client potentiel change d’étape, mettre à jour le contact HubSpot correspondant.",
+            "dnc_changed_hubspot_contact": "Quand le numéro d’un prospect est ajouté à votre liste de numéros à ne pas appeler ou en est retiré, marquer le contact HubSpot correspondant.",
             "call_completed_sheets_row": "Après chaque appel avec un vrai appelant, ajouter une ligne avec son résumé et son résultat.",
             "call_missed_sheets_row": "Quand un appel reste sans réponse, ajoute une ligne avec le numéro de la personne et la raison."
           }
         },
         "hubspot": {
           "notConnected": "HubSpot n’est pas connecté.",
-          "asks": "HubSpot vous demandera d’autoriser la lecture et la modification des contacts, ainsi que l’ajout des champs d’Oraly aux contacts.",
+          "asks": "HubSpot vous demandera d’autoriser la lecture et la modification des contacts, la lecture de vos segments de contacts, ainsi que l’ajout des champs d’Oraly aux contacts.",
           "whoCan": "Seul un super administrateur du compte HubSpot, ou une personne ayant accès à son marché des applications, peut l’autoriser.",
           "connect": "Connecter HubSpot",
           "connectedTo": "Connecté à <b>{account}</b>",
           "connectedBy": "Connecté par {name} le {date}",
           "connectedOn": "Connecté le {date}",
-          "sendsInfo": "Les automatisations activées envoient en une minute environ. Les prospects créés avant la connexion ne sont pas envoyés.",
+          "sendsInfo": "Les automatisations que vous activez envoient en une minute environ.",
+          "earlier": {
+            "waiting": "{count, plural, one {# prospect n’est pas encore dans HubSpot.} other {# prospects ne sont pas encore dans HubSpot.}}",
+            "sending": "{count, plural, one {Envoi de # prospect antérieur vers HubSpot.} other {Envoi de # prospects antérieurs vers HubSpot.}}",
+            "switchOn": "Activez « {name} » ci-dessous pour les envoyer.",
+            "send": "Les envoyer vers HubSpot",
+            "confirmTitle": "{count, plural, one {Envoyer # prospect vers HubSpot?} other {Envoyer # prospects vers HubSpot?}}",
+            "confirmBody": "Chaque prospect devient un contact HubSpot. Un contact qui a le même courriel ou le même numéro de téléphone est mis à jour, sans doublon.",
+            "confirmTime": "{minutes, plural, one {Cela prend environ # minute.} other {Cela prend environ # minutes.}}",
+            "confirmWho": "Les prospects gagnés, perdus ou supprimés ne sont pas envoyés.",
+            "confirmMore": "{now} sont envoyés maintenant. Revenez pour les {rest} autres une fois ceux-ci terminés.",
+            "confirm": "Envoyer",
+            "started": "{count, plural, one {# prospect est en route vers HubSpot.} other {# prospects sont en route vers HubSpot.}}",
+            "nothingLeft": "Tous les prospects sont déjà dans HubSpot ou en route."
+          },
           "reconnectTitle": "HubSpot n’accepte plus notre accès",
           "reconnectBody": "Cela se produit lorsque l’application Oraly est retirée dans HubSpot. Reconnectez-le pour continuer.",
           "reconnect": "Reconnecter",
@@ -3767,9 +3786,107 @@
             "scopes_missing": "HubSpot n’a pas accordé toutes les autorisations : rien n’a été connecté. Réessayez en les approuvant toutes.",
             "expired": "Ce lien de connexion a expiré ou a été ouvert dans un autre navigateur. Recommencez à partir de cette page.",
             "failed": "Impossible de connecter HubSpot. Réessayez dans un moment."
+          },
+          "import": {
+            "title": "Importer des contacts",
+            "intro": "Ajoutez les contacts d’un segment HubSpot à vos clients potentiels.",
+            "open": "Importer des contacts",
+            "reconnect": "Reconnecter",
+            "reconnectTitle": "Reconnectez HubSpot pour importer des contacts",
+            "reconnectBody": "L’importation demande la permission de lire vos segments HubSpot, et ce compte a été connecté avant qu’Oraly la demande. Tout le reste demeure tel quel.",
+            "planFull": "Votre formule n’a plus de place pour d’autres clients potentiels. Rien ne peut donc être importé pour l’instant.",
+            "seePacks": "Voir les forfaits",
+            "unnamedList": "Un segment HubSpot",
+            "running": "Importation à partir de <b>{list}</b>",
+            "progressLabel": "Progression de l’importation",
+            "checked": "{read} contacts vérifiés",
+            "checkedOf": "{read} contacts vérifiés sur {size}",
+            "addedSoFar": "{count} importés jusqu’ici",
+            "canLeave": "Vous pouvez quitter cette page. L’importation se poursuit.",
+            "lastTitle": "Dernière importation",
+            "failedTitle": "L’importation ne s’est pas terminée",
+            "failed": {
+              "list_gone": "Le segment a été supprimé dans HubSpot pendant l’importation.",
+              "funnel_gone": "Le parcours qui devait recevoir ces contacts a été archivé.",
+              "not_connected": "HubSpot a été déconnecté pendant l’importation.",
+              "not_in_plan": "Votre formule ne comprend plus les intégrations.",
+              "permission": "HubSpot a refusé d’afficher le segment. Reconnectez HubSpot, puis importez de nouveau.",
+              "unreachable": "HubSpot n’a pas répondu. Réessayez dans quelques minutes. Les contacts déjà importés ne sont pas ajoutés deux fois.",
+              "interrupted": "L’importation s’est arrêtée en cours de route. Relancez-la. Les contacts déjà importés ne sont pas ajoutés deux fois."
+            },
+            "summary": {
+              "imported": "Importés",
+              "existing": "Déjà parmi vos clients potentiels",
+              "skipped": "Ignorés",
+              "noPhone": "Sans numéro de téléphone",
+              "invalidPhone": "Numéro de téléphone non valide",
+              "gone": "Supprimés dans HubSpot pendant l’importation",
+              "filled": "Renseignements manquants ajoutés"
+            },
+            "existingKept": "Rien de ce que vous avez saisi dans Oraly n’a changé. Seuls les noms et les courriels vides ont été remplis à partir de HubSpot.",
+            "stopped": {
+              "plan_limit": "L’importation s’est arrêtée quand votre formule n’a plus eu de place pour d’autres clients potentiels. Le reste du segment n’a pas été importé.",
+              "max_leads": "Une importation ajoute jusqu’à {max} contacts. Importez le même segment de nouveau pour le reste.",
+              "max_read": "Une importation vérifie jusqu’à {max} contacts d’un segment. Les contacts suivants n’ont pas été vérifiés."
+            },
+            "seeLeads": "Voir vos clients potentiels",
+            "dialogTitle": "Importer des contacts de HubSpot",
+            "dialogBody": "Choisissez un segment, que HubSpot appelait auparavant une liste. Chaque contact du segment qui a un numéro de téléphone devient un client potentiel.",
+            "list": {
+              "label": "Segment HubSpot",
+              "search": "Chercher un segment par son nom",
+              "empty": "Ce compte HubSpot n’a aucun segment de contacts. Créez-en un dans HubSpot, puis revenez ici.",
+              "noMatch": "Aucun segment ne porte ce nom.",
+              "more": "Les segments ne sont pas tous affichés. Cherchez par nom pour en trouver un autre.",
+              "size": "{count, plural, one {# contact} other {# contacts}}"
+            },
+            "workflow": {
+              "label": "Où ces contacts doivent-ils aller?",
+              "hint": "Ils commencent à la première étape du parcours que vous choisissez.",
+              "default": "Par défaut",
+              "stages": "Étapes : {names}",
+              "one": "Ils vont dans <b>{name}</b>.",
+              "oneAt": "Ils vont dans <b>{name}</b> et commencent à l’étape {stage}.",
+              "noneTitle": "Créez d’abord un parcours de clients potentiels",
+              "noneBody": "Un parcours est la suite d’étapes que traverse un client potentiel. Les contacts importés doivent aller dans un parcours.",
+              "noneLink": "Créer un parcours"
+            },
+            "rules": {
+              "consent": "Les contacts importés n’ont aucun consentement aux appels. Oraly ne les appellera donc pas.",
+              "existing": "Une personne qui est déjà un client potentiel n’est pas ajoutée de nouveau. Seuls un nom ou un courriel vides sont remplis. Rien de ce que vous avez saisi ne change.",
+              "noPhone": "Les contacts sans numéro de téléphone valide sont ignorés.",
+              "hubspotUntouched": "Rien n’est modifié dans HubSpot.",
+              "hubspotFields": "« {name} » est activé. Chaque contact importé reçoit donc les champs d’Oraly dans HubSpot. Rien d’autre ne change dans HubSpot."
+            },
+            "start": "Lancer l’importation",
+            "started": "Importation lancée.",
+            "existingUntouched": "Les personnes qui étaient déjà des clients potentiels sont restées exactement telles quelles."
           }
         },
         "statusReconnect": "Activée, mais rien n’est envoyé tant que {app} n’est pas reconnecté.",
+        "statusChecking": "Activée. La connexion à {app} est en cours de vérification. Les événements sont envoyés entre-temps.",
+        "statusCheckFailing": "Oraly n’a pas pu confirmer la connexion à {app}. Les événements sont tout de même tentés.",
+        "statusCheckFailingBecause": {
+          "rate_limit": "Oraly n’a pas pu confirmer la connexion : votre compte {app} a atteint sa limite de requêtes. Les événements sont tout de même tentés.",
+          "permission": "Oraly n’a pas pu confirmer la connexion : {app} a refusé l’écriture. Déconnectez {app}, puis connectez-le de nouveau en approuvant toutes les autorisations.",
+          "unreachable": "Oraly n’a pas pu confirmer la connexion : {app} n’a pas répondu. Les événements sont tout de même tentés."
+        },
+        "failures": {
+          "title": "Envois qui n’ont pas abouti",
+          "period": "Les 7 derniers jours, du plus récent au plus ancien.",
+          "more": "Seuls les {count} plus récents sont affichés.",
+          "unnamedLead": "Client potentiel sans nom",
+          "goneLead": "Client potentiel supprimé",
+          "cause": {
+            "ambiguous": "Correspondait à plusieurs contacts {app} : rien n’a été modifié.",
+            "rate_limit": "Votre compte {app} a atteint sa limite de requêtes.",
+            "permission": "{app} a refusé l’écriture.",
+            "rejected": "{app} n’a pas accepté les renseignements de ce client potentiel.",
+            "unreachable": "{app} n’a pas répondu après plusieurs tentatives.",
+            "expired": "Abandonné après plus de 7 jours d’attente.",
+            "unknown": "Envoi impossible."
+          }
+        },
         "statusFailing": "Le dernier envoi à {app} a échoué. Les nouveaux événements sont tout de même tentés.",
         "statusFailingBecause": {
           "rate_limit": "Le dernier envoi a échoué : votre compte {app} a atteint sa limite de requêtes. Les nouveaux événements sont tout de même tentés.",
@@ -4404,6 +4521,101 @@
         },
         "stagesFull": "Cet entonnoir compte les {max} étapes comprises dans votre formule."
       }
+    },
+    "leads": {
+      "title": "Clients potentiels",
+      "subtitle": "Tous les clients potentiels de cet espace de travail, qu’ils aient été créés dans Oraly ou importés de HubSpot.",
+      "workflows": "Parcours",
+      "total": "{count, plural, one {# client potentiel} other {# clients potentiels}}",
+      "columns": {
+        "name": "Nom",
+        "phone": "Téléphone",
+        "source": "Source",
+        "place": "Étape",
+        "consent": "Consentement aux appels",
+        "added": "Ajouté",
+        "actions": "Actions"
+      },
+      "noName": "Sans nom",
+      "source": {
+        "hubspot": "HubSpot",
+        "oraly": "Oraly"
+      },
+      "consent": {
+        "none": "Aucun",
+        "recorded": "Consigné",
+        "record": "Consigner le consentement",
+        "manage": "Voir le consentement",
+        "review": "Vérifier le consentement",
+        "suggested": "Entendu pendant un appel",
+        "reviewTitle": "Vérifier le consentement aux appels",
+        "reviewBody": "Pendant un appel, <b>{name}</b> a semblé accepter d’être appelé. Rien n’est consigné tant que vous n’avez pas confirmé.",
+        "reviewBodyNoName": "Pendant un appel, cette personne a semblé accepter d’être appelée. Rien n’est consigné tant que vous n’avez pas confirmé.",
+        "reviewNote": "Ces mots viennent de la transcription de l’appel, qui peut contenir des erreurs. Écoutez l’appel en cas de doute. Confirmer ne lance aucun appel.",
+        "openCall": "Ouvrir l’appel",
+        "confirm": "Confirmer le consentement",
+        "reject": "Ce n’est pas un consentement",
+        "byHand": "Consigner à la main",
+        "rejectedToast": "Suggestion écartée",
+        "suggestionGone": "Cette suggestion n’est plus en attente. Quelqu’un l’a traitée, le consentement a été retiré ou le numéro figure sur votre liste de numéros à ne pas appeler.",
+        "how": {
+          "web_form": "Formulaire Web",
+          "phone_optin": "Accord donné par téléphone",
+          "written": "Par écrit",
+          "existing_customer": "Client existant",
+          "other": "Autre",
+          "call": "Accord donné pendant un appel"
+        },
+        "recordTitle": "Consigner le consentement aux appels",
+        "recordBody": "Notez que <b>{name}</b> a accepté d’être appelé. Cela s’applique à ce client potentiel seulement.",
+        "recordBodyNoName": "Notez que cette personne a accepté d’être appelée. Cela s’applique à ce client potentiel seulement.",
+        "givenBy": "Qui a donné son accord",
+        "givenAt": "Date de l’accord",
+        "source": "Comment l’accord a été donné",
+        "sourcePlaceholder": "Choisissez une option",
+        "evidence": "Ce que la personne a accepté",
+        "evidenceHint": "Par exemple : a coché « Appelez-moi au sujet de ma soumission » dans le formulaire du site Web.",
+        "noCall": "Consigner le consentement ne lance aucun appel.",
+        "save": "Consigner le consentement",
+        "problems": {
+          "givenBy": "Indiquez qui a donné son accord.",
+          "date": "Choisissez la date de l’accord.",
+          "future": "La date ne peut pas être dans le futur.",
+          "source": "Choisissez comment l’accord a été donné.",
+          "evidence": "Décrivez ce que la personne a accepté.",
+          "evidenceLong": "Limitez ce texte à {max} caractères."
+        },
+        "viewTitle": "Consentement aux appels",
+        "viewBody": "Le consentement consigné pour <b>{name}</b>.",
+        "viewBodyNoName": "Le consentement consigné pour ce client potentiel.",
+        "rows": {
+          "givenBy": "Qui a donné son accord",
+          "givenAt": "Date",
+          "source": "Comment",
+          "evidence": "Ce que la personne a accepté",
+          "recordedBy": "Consigné par",
+          "call": "Appel",
+          "asked": "Votre agent a demandé",
+          "said": "La personne a répondu"
+        },
+        "notOnRecord": "Non consigné",
+        "formerMember": "Un ancien membre",
+        "noneNow": "Ce client potentiel n’a plus de consentement aux appels.",
+        "recordNew": "Consigner un nouveau consentement",
+        "remove": "Retirer le consentement",
+        "removeTitle": "Retirer le consentement aux appels?",
+        "removeBody": "Ce client potentiel n’aura plus de consentement aux appels, et Oraly ne l’appellera pas. L’inscription précédente reste dans l’historique.",
+        "reason": "Raison",
+        "removeConfirm": "Retirer le consentement",
+        "recordedToast": "Consentement aux appels consigné",
+        "removedToast": "Consentement aux appels retiré"
+      },
+      "consentNote": "Oraly n’appelle jamais un client potentiel sans consentement aux appels.",
+      "empty": "Aucun client potentiel pour l’instant",
+      "emptyBody": "Les clients potentiels créés dans Oraly et les contacts importés de HubSpot s’affichent ici. Un propriétaire ou un administrateur peut importer des contacts dans les paramètres.",
+      "emptyBodyImport": "Les clients potentiels créés dans Oraly et les contacts importés de HubSpot s’affichent ici.",
+      "emptyImport": "Importer de HubSpot",
+      "loadFailed": "Impossible de charger vos clients potentiels"
     }
   },
   "impersonation": {

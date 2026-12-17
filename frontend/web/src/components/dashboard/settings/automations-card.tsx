@@ -1,6 +1,17 @@
 'use client';
 
-import { disconnectHubSpot, isApiError, setAutomation, startHubSpotConnect, useApi, useGetIntegrations, useListAutomations } from '@portal/api-client';
+import {
+  disconnectHubSpot,
+  isApiError,
+  setAutomation,
+  startHubSpotBackfill,
+  startHubSpotConnect,
+  useApi,
+  useGetHubSpotBackfill,
+  useGetIntegrations,
+  useListAutomationFailures,
+  useListAutomations,
+} from '@portal/api-client';
 import type { AutomationItem, AutomationsResponse, IntegrationConnection, IntegrationItem, IntegrationsOverview } from '@portal/schemas';
 import {
   Alert,
@@ -23,11 +34,18 @@ import * as React from 'react';
 import { track } from '@/src/analytics/posthog';
 import { ConfirmDialog } from '@/src/components/dashboard/confirm-dialog';
 import { LoadError } from '@/src/components/dashboard/query-states';
+import { HubSpotImport } from '@/src/components/dashboard/settings/hubspot-import';
 import {
   type AppGroup,
   appGroups,
+  backfillPanel,
   connectionOf,
   connectionPanel,
+  failingCause,
+  failureCause,
+  failureLead,
+  failuresOf,
+  hasFailedSends,
   integrationReturn,
   showNotYetNotice,
   showPlanNotice,
@@ -36,7 +54,7 @@ import {
 } from '@/src/dashboard/automations-view';
 import { useServerCopy } from '@/src/i18n/server-copy';
 import { errorMessage } from '@/src/lib/errors';
-import { formatDate } from '@/src/lib/format';
+import { formatDate, formatDateTime, formatPhone } from '@/src/lib/format';
 import { useUrlQuery } from '@/src/lib/use-url-query';
 import { integrationAppPath, routes, settingsPath } from '@/src/routes';
 
@@ -129,6 +147,7 @@ function AutomationList({ list }: { list: AutomationsResponse }) {
               <AutomationRow key={item.id} list={list} item={item} connectable={openConnection !== undefined} />
             ))}
           </ul>
+          {hasFailedSends(open.items) ? <FailedSends automations={open.items} app={open.name} /> : null}
         </section>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
@@ -229,13 +248,17 @@ function RowStatus({ item, connectable }: { item: AutomationItem; connectable: b
   const notice = rowNotice(item, connectable);
   if (notice === null) return null;
   const app = item.app_name;
-  const warning = { connect_app: 'waiting', no_sends_yet: 'waitingSends', reconnect: 'statusReconnect', failing: 'statusFailing' } as const;
+  const warning = { connect_app: 'waiting', no_sends_yet: 'waitingSends', reconnect: 'statusReconnect' } as const;
   const { sent, pending, ambiguous, failed } = item.recent;
-  const sending = notice === 'running' || notice === 'failing';
+  const sending = notice === 'running' || notice === 'failing' || notice === 'checking';
   return (
     <div className="mt-1 flex flex-col gap-0.5 text-xs">
-      {notice !== 'running' ? (
-        <p className="text-warning-emphasis">{notice === 'failing' && item.last_failure ? t(`statusFailingBecause.${item.last_failure}`, { app }) : t(warning[notice], { app })}</p>
+      {notice === 'checking' ? (
+        <p className="text-muted-foreground">{t('statusChecking', { app })}</p>
+      ) : notice === 'failing' ? (
+        <p className="text-warning-emphasis">{failingLine(t, item, app)}</p>
+      ) : notice !== 'running' ? (
+        <p className="text-warning-emphasis">{t(warning[notice], { app })}</p>
       ) : null}
       {sending ? (
         <p className="text-muted-foreground">
@@ -246,6 +269,78 @@ function RowStatus({ item, connectable }: { item: AutomationItem; connectable: b
       ) : null}
       {sending && ambiguous > 0 ? <p className="text-warning-emphasis">{t('recentAmbiguous', { count: ambiguous, app })}</p> : null}
     </div>
+  );
+}
+
+const CHECK_KINDS = ['rate_limit', 'permission', 'unreachable'] as const;
+
+/** A failing automation's sentence: the send that failed, or the connection's check when no send did. */
+function failingLine(t: ReturnType<typeof useTranslations>, item: AutomationItem, app: string): string {
+  const kind = item.last_failure;
+  if (failingCause(item) === 'send') return kind ? t(`statusFailingBecause.${kind}`, { app }) : t('statusFailing', { app });
+  const known = CHECK_KINDS.find((k) => k === kind);
+  return known ? t(`statusCheckFailingBecause.${known}`, { app }) : t('statusCheckFailing', { app });
+}
+
+/**
+ * Under an app's automations: the sends of the last 7 days that did not reach it, with the
+ * lead and the cause. Mounted only while a row above counts one, so a healthy app asks nothing.
+ */
+function FailedSends({ automations, app }: { automations: AutomationItem[]; app: string }) {
+  const t = useTranslations('dashboard.settings.automations.failures');
+  const copy = useServerCopy();
+  const api = useApi();
+  const query = useListAutomationFailures(api, { staleTime: 30_000 });
+  const names = new Map(automations.map((a) => [a.id, copy.automationName(a.id, a.name)]));
+  const items = failuresOf(query.data?.items, automations);
+  // The counts and the list are two reads: a send can leave the period between them.
+  if (query.isSuccess && items.length === 0) return null;
+
+  return (
+    <section aria-labelledby="automation-failures-heading" className="flex flex-col gap-2 pt-2">
+      <div>
+        <h4 id="automation-failures-heading" className="text-sm font-semibold">
+          {t('title')}
+        </h4>
+        <p className="text-sm text-muted-foreground">{t('period')}</p>
+      </div>
+      {query.isPending ? (
+        <Skeleton className="h-24 w-full" aria-busy />
+      ) : query.isError ? (
+        <LoadError compact error={query.error} onRetry={() => void query.refetch()} />
+      ) : (
+        <>
+          <ul className="divide-y divide-border rounded-lg border border-border">
+            {items.map((failure) => {
+              const lead = failureLead(failure.lead);
+              return (
+                <li key={failure.id} className="flex flex-col gap-0.5 p-4 text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+                    {lead.kind === 'name' ? (
+                      <span dir="auto" className="min-w-0 font-medium [overflow-wrap:anywhere]">
+                        {lead.text}
+                      </span>
+                    ) : lead.kind === 'phone' ? (
+                      <span dir="ltr" className="font-medium">
+                        {formatPhone(lead.text)}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">{t(lead.kind === 'gone' ? 'goneLead' : 'unnamedLead')}</span>
+                    )}
+                    <time dateTime={failure.at} className="text-xs text-muted-foreground">
+                      {formatDateTime(failure.at)}
+                    </time>
+                  </div>
+                  <p className="text-muted-foreground">{names.get(failure.automation_id)}</p>
+                  <p>{t(`cause.${failureCause(failure)}`, { app })}</p>
+                </li>
+              );
+            })}
+          </ul>
+          {query.data.more ? <p className="text-xs text-muted-foreground">{t('more', { count: items.length })}</p> : null}
+        </>
+      )}
+    </section>
   );
 }
 
@@ -308,9 +403,12 @@ function useHubSpotConnect() {
 /** The HubSpot account of the workspace, above HubSpot's automations: connect, see, reconnect, disconnect. */
 function HubSpotPanel({ list, item }: { list: AutomationsResponse; item: IntegrationItem | undefined }) {
   const t = useTranslations('dashboard.settings.automations.hubspot');
+  const copy = useServerCopy();
   const { connect, busy, error } = useHubSpotConnect();
   const panel = connectionPanel(item, list);
   const connection = item?.connection ?? null;
+  // With this automation on, an imported lead is sent back to its own HubSpot contact: the import says so.
+  const newLead = list.items.find((a) => a.id === NEW_LEAD_AUTOMATION);
   if (panel === 'none' || panel === 'not_in_plan') return null;
 
   return (
@@ -340,8 +438,85 @@ function HubSpotPanel({ list, item }: { list: AutomationsResponse; item: Integra
         </Alert>
       ) : null}
       {panel === 'connected' ? <p className="text-sm text-muted-foreground">{t('sendsInfo')}</p> : null}
+      {panel === 'connected' ? <EarlierLeads /> : null}
+      {panel === 'connected' ? (
+        <HubSpotImport
+          onReconnect={() => void connect(true)}
+          reconnecting={busy}
+          sendsBack={newLead?.enabled ? copy.automationName(newLead.id, newLead.name) : null}
+        />
+      ) : null}
       {error ? <Alert variant="danger">{error}</Alert> : null}
       {connection ? <DisconnectHubSpot connection={connection} /> : null}
+    </div>
+  );
+}
+
+const BACKFILL_KEY = ['getHubSpotBackfill'];
+const NEW_LEAD_AUTOMATION = 'lead_created_hubspot_contact';
+
+/** Leads from before the connection: how many are not in HubSpot, and the one button that sends them. */
+function EarlierLeads() {
+  const t = useTranslations('dashboard.settings.automations.hubspot.earlier');
+  const copy = useServerCopy();
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const [open, setOpen] = React.useState(false);
+  const status = useGetHubSpotBackfill(api);
+  const sending = (status.data?.sending ?? 0) > 0;
+  const refetch = status.refetch;
+  // While a request is being sent the count goes down by itself.
+  React.useEffect(() => {
+    if (!sending) return;
+    const timer = window.setInterval(() => void refetch(), 15_000);
+    return () => window.clearInterval(timer);
+  }, [sending, refetch]);
+  const view = backfillPanel(status.data);
+  if (view.kind === 'none') return null;
+
+  async function start() {
+    const result = await startHubSpotBackfill(api);
+    track('integration_backfill_started', { provider: 'hubspot', queued: result.queued });
+    await queryClient.invalidateQueries({ queryKey: BACKFILL_KEY });
+    await queryClient.invalidateQueries({ queryKey: ['listAutomations'] });
+    toast.success(result.queued > 0 ? t('started', { count: result.queued }) : t('nothingLeft'));
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-2 border-t border-border pt-3">
+      {view.kind === 'sending' ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          {t('sending', { count: view.sending })}
+        </p>
+      ) : (
+        <p className="text-sm font-medium">{t('waiting', { count: view.eligible })}</p>
+      )}
+      {view.kind === 'switch_on' ? (
+        <p className="text-sm text-muted-foreground">
+          {t('switchOn', { name: copy.automationName(NEW_LEAD_AUTOMATION, 'New lead to HubSpot contact') })}
+        </p>
+      ) : null}
+      {view.kind === 'offer' ? (
+        <>
+          <Button variant="outline" onClick={() => setOpen(true)}>
+            {t('send')}
+          </Button>
+          <ConfirmDialog
+            open={open}
+            onOpenChange={setOpen}
+            title={t('confirmTitle', { count: view.now })}
+            description={t('confirmBody')}
+            consequences={[
+              t('confirmTime', { minutes: view.minutes }),
+              t('confirmWho'),
+              ...(view.more ? [t('confirmMore', { now: view.now, rest: view.eligible - view.now })] : []),
+            ]}
+            confirmLabel={t('confirm')}
+            destructive={false}
+            onConfirm={start}
+          />
+        </>
+      ) : null}
     </div>
   );
 }

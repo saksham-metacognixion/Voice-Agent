@@ -109,7 +109,7 @@ again at step 2.
 - **Never**: HubSpot's own lifecycle stage or lead status, a transcript, a recording link, or any
   card field the business captured, until the owner asks for a field mapping.
 
-A do-not-call request on our side is not sent in this build. HubSpot removing or changing a
+A do-not-call request on our side was not sent in the first build; since 15 Dec it is (see "Do-not-call and earlier leads" below). HubSpot removing or changing a
 contact changes nothing on our side: there is no inbound path.
 
 ### 7. Delivery is an outbox row and a queue of its own
@@ -295,19 +295,236 @@ A row that failed, or failed once and then went through, now says why. Four colu
   automation's status is `failing`. The row shows `statusFailingBecause.<kind>` in the three
   locales, and the plain "failing" line when no kind is known.
 
+### Do-not-call and earlier leads, 15 Dec
+
+Two things the first build left out, built on Saksham's go-ahead. Bringing HubSpot contacts in
+is still not built and needs its own decision.
+
+**Do-not-call.** A third HubSpot automation, `dnc_changed_hubspot_contact` (event
+`lead.dnc_changed`, off until the customer switches it on).
+
+- The trigger `dnc_entries_integration_delivery` (after insert or delete on `dnc_entries`) writes
+  one outbox row per live lead of the workspace whose contact has that number, in the list
+  write's own transaction. So every way onto or off the list is covered: the lead card, the
+  do-not-call page, a caller who asks on a call. Such a row has no `stage_history_id`
+  (the column is nullable now).
+- The send (`sendDnc`) writes one field, `oraly_do_not_call` (a checkbox of ours, sixth in the
+  `oraly` group), with **the list as it stands when the row is sent**, not what the row was
+  written for. Added and removed before the first send ends "false" whatever the order.
+- It marks a contact that exists (the stored link, else the email and phone match) and never
+  creates one: no contact is `skipped: no_contact`, several are `ambiguous`.
+- While the automation is on, the ordinary sends carry the field too, so a contact created
+  later says where its number stands from the start.
+- Nothing of HubSpot's own is changed: no subscription status, no "do not contact" of theirs.
+  The business decides what the checkbox means in its HubSpot lists and workflows.
+- Checked against a real HubSpot account on 15 Dec (`verify:hubspot`): the field is created,
+  written `true` and read back.
+
+**Earlier leads.** `GET|POST /integrations/hubspot/backfill` (owner/admin; the POST needs a
+verified email), `HubSpotBackfillService`.
+
+- Counted and sent: the workspace's open and parked leads that have no HubSpot link and no send
+  waiting or ambiguous. Won, lost, deleted and merged leads are left out.
+- The POST writes ordinary `lead.created` outbox rows under the "new lead" automation, each
+  pointing at the lead's newest stage row, so the contact carries the stage the lead is at now.
+  Matching, fill-only-empty and retries are the ordinary send's. It needs that automation on
+  (`409 CONFLICT`) and an active connection (`409 INTEGRATION_NOT_CONNECTED`).
+- At most `BACKFILL_MAX_LEADS` (5,000) a request, due `BACKFILL_PER_MINUTE` (100) a minute apart,
+  so a new lead is never behind a large request. Under the advisory lock
+  `integration-backfill:<ws>`; a second press queues only what is left. One audit row,
+  `integration.backfill_started`.
+- The portal shows the count and one button in the HubSpot panel (`EarlierLeads`, states from
+  the pure `backfillPanel()`), behind a confirmation that says how long it takes.
+
+After the 15 Dec review of this addendum:
+
+- `sending` counts only rows a backfill wrote (`:backfill:` in the `dedupe_key`). Counted over
+  every pending row, an ordinary stage change on a retry hid the button and the panel said
+  "sending earlier leads" about it.
+- The count and the insert are one predicate (`ELIGIBLE`): a lead with no stage row to send is
+  neither counted nor queued. A lead whose newest send HubSpot refused as invalid
+  (`failed: rejected_400`) is left out as well, since the same details are refused again; any
+  later event of the lead makes it eligible once more. The panel does not list such leads;
+  staff see them on the console's deliveries tab.
+- **One person, two leads.** A hand-off leaves the source lead open beside the new one, links
+  are per lead, and HubSpot's search lags behind a create, so two sends at the same moment
+  could each find nothing and each make a contact. Two things prevent it. Every send without a
+  link of its own first reuses the link of another lead of the same `contact_id`
+  (`sharedContact`: written by id, no search, then linked to this lead too). And a backfill
+  makes the leads of one person due `BACKFILL_SAME_PERSON_GAP_MINUTES` (5) apart, so the first
+  has made the contact before the second is sent. What is left: a hand-off made in the same
+  minute the source lead was created, outside a backfill, can still send both at once.
+- A backfill row that was only given a later slot (never tried, no reason) does not hold back
+  a newer event of the same lead: when a do-not-call or stage change is due, the backfill row
+  is sent first, at once. A row postponed by a failed try or a lost grant still stops the lead.
+- **Deploy order: the portal and the console before the API.** The migration adds the
+  `lead.dnc_changed` catalogue row before anything restarts, and the clients parse responses
+  against `integrationEvent`: an old portal fails to load the Integrations tab, and an old
+  console the deliveries tab once a do-not-call row exists. The new portal against the old API
+  is safe (the backfill GET is a 404 and the section shows nothing).
+- The confirmation no longer says "open leads only": parked leads are sent too.
+
+### A proved connection, the failed sends and ops alerts, 15 Dec
+
+The card's three open items. Backend only so far: the portal does not show `checking` or the
+list yet.
+
+**"On only after a test record arrived."** No test contact is written into the customer's
+HubSpot: their workflows could email it, and it could count as a contact they pay HubSpot
+for. The connection is proved instead (`HubSpotConnectionService.verify`): a fresh token, our
+own contact properties made (a write to the account's schema, harmless to repeat) and one
+search for an address under the reserved `.invalid` domain (a read that matches nobody). It
+runs inside the callback, after the connection is stored, and never fails the connection.
+
+- `integration_connections.verified_at` is set by a check that passed **or by the first lead
+  that arrived** (`markDelivered`), whichever is first. A failed check records `checked_at`,
+  `check_attempts` and what it met (`check_step`, `check_status`, `check_error`: machine words).
+- `automationStatusOf` reads `running` only for a proved connection. Unproved it reads
+  `checking`, and `failing` once the check has failed `CONNECTION_CHECK_FAILURES` (3) times,
+  with `last_failure` from `checkFailureKindOf`. A failed send still outranks the check.
+- Sends are **not** held back while a connection is unproved: the status is what is shown, and
+  a lead that goes through is the proof.
+- The every-minute tick hands unproved active connections to the `integrations` queue
+  (`integration-check`, `intc-<workspace id>`, one attempt): 2 minutes after a failed check,
+  30 minutes once it has failed three times, 50 a tick.
+- The same account connected again keeps its proof; another account starts unproved.
+- The migration marks a connection that already delivered a lead as proved. Any other
+  existing connection is checked by the first tick after the deploy.
+
+**Recent failures.** `GET /automations/failures` (owner/admin, `AutomationsService.failures`):
+the sends of the last 7 days that failed or matched several contacts, newest first, 20 at
+most with `more`. Each names the automation, the lead (name and phone: only owners and admins
+reach it; null once the lead is deleted or merged), the tries and a kind of cause
+(`deliveryFailureKindOf`), never HubSpot's words. This replaces "the panel does not list such
+leads" above.
+
+**Ops alerts.** `IntegrationAlertsService.evaluate` runs with the tick. A send is in trouble
+when it failed for good in the last 24 hours (not `expired`: that is an owner who did not
+reconnect) or still waits after 3 tries. Five in one workspace raise
+`integration_deliveries_failing` (warning); three workspaces at once raise one
+`integration_provider_failing` (critical) and none per workspace; a connection whose check
+failed three times raises `integration_check_failing`. One alert per incident a day
+(`alert:integration:{provider}:{scope}`, `SET NX`); Redis silent sends nothing. The fields are
+counts, ids and the recorded machine words. The plan is the pure `alertsFor()`.
+
+Not done: the portal's `checking` notice and failures list, and the console does not show a
+connection's check yet (staff read it from the alert).
+
+**Deploy order, again: the portal and the console before the API.** `checking` is a new value
+of `automationStatus`, and an old portal fails to parse the automations list while any
+automation reads it.
+
+Exit check: `test/d36-hubspot-deliveries.e2e.test.ts` (44, ten of them these),
+`modules/integrations/integration-alerts.test.ts` (6), `shared/schemas/src/integrations.test.ts` (11).
+
+### Inbound: a HubSpot list's contacts as leads, 17 Dec
+
+Built on Saksham's go-ahead, ahead of the sign-off and ahead of counsel's answer (row 12). §1
+kept inbound out for two reasons, and this build answers each in the narrowest way:
+
+- **Consent.** A lead brought in carries `consent_source: none` and no `consent_records` row.
+  It is on the board and can be worked by hand; nothing may ring it, and no part of the import
+  can record consent. Whether consent held in HubSpot may ever count stays with counsel, and
+  nothing here depends on the answer.
+- **The import wizard's rules.** There is no mapping: a contact is its first name, last name,
+  email and phone, and nothing else is read. Validation is the lead's own (`toLeadPhone`, the
+  workspace country for a number with no country code). The duplicate rule is the board's: one
+  lead per person per funnel. `import_jobs` and `intake_channels` are left for the CSV wizard.
+
+**What the owner does.** Settings → Integrations → HubSpot: pick one of the account's contact
+lists and a funnel, press Import. One run reads one list into one funnel.
+
+**Permission.** `crm.lists.read` joins `HUBSPOT_SCOPES` (five now, still all or nothing). An
+account connected before 17 Dec lacks it: it keeps sending, and `hubspotImportBlockOf()`
+answers `permission_missing` (`409 INTEGRATION_PERMISSION_MISSING`) until the owner connects
+again. **The app project must be uploaded before the API is deployed**: the consent URL asks
+for the five scopes, and HubSpot refuses a scope the app does not declare.
+
+**HubSpot calls** (the gateway, nothing else): `POST /crm/lists/2026-09/search` (contact lists,
+one page of 100, by name), `GET /crm/lists/2026-09/{id}` (name and size, and "is it there"),
+`GET /crm/lists/2026-09/{id}/memberships` (ids, 50 a page, ordered by record id) and
+`POST /crm/v3/objects/contacts/batch/read` (the five properties). Read from HubSpot's
+reference on 17 Dec; the page sizes' maxima, the 404 for a missing list and the 207 for a
+partly found batch are not stated there and are to be confirmed on the real-account run.
+
+**The run** is an `integration_imports` row (one `running` per workspace and provider, by a
+partial unique index) and an `integration-import` job on the `integrations` queue
+(`hsimp-<id>`, five tries, 15 s to 120 s apart). `HubSpotImportService.run` reads a page,
+closes nothing over the network, then writes the page in **one transaction**: the leads,
+their links, the run's counts and its `cursor`. A retry therefore starts at a page nothing of
+which was written, and the counts are exact. Each page asks the plan and the flags again. A
+429 is waited out in place (three times, 15 s at most) before the try is given up. On the
+queue's last try the run is closed `failed` instead of thrown; a run nothing moved for 15
+minutes is closed `interrupted` by the next request.
+
+**Per contact**, in order: HubSpot no longer has it → `gone`; a lead of the funnel is linked
+to it → `existing`; no number → `no_phone`; no real number among `phone` and `mobilephone` →
+`invalid_phone`; the person (by phone) has any lead in the funnel that is not deleted, closed
+ones included → `existing`, and that lead is linked to the contact; otherwise a new lead at
+the funnel's entry stage, `source: hubspot`, with a `stage_history` entry row, a timeline row
+(`via: hubspot_import`) and an `integration_links` row. A person closed as Lost is not brought
+back by a repeat: only a lead the business deleted is.
+
+**Caps.** 5,000 new leads and 50,000 members read per run; the plan's "leads stored" under the
+`leads:<ws>` lock. A run that stops on a cap is `done` with `stopped` (`plan_limit`,
+`max_leads`, `max_read`) and does not count the person it stopped at; the next run starts at
+the top of the list and skips everyone already here.
+
+**Outbound beside it.** The entry row fires the outbox trigger like any new lead. With the
+"new lead" automation on, that send finds the stored link, so it writes our `oraly_*`
+properties onto the contact the lead came from and creates nothing; the sends of a large run
+are spread at 100 a minute like a backfill. With the automation off nothing is written to
+HubSpot at all.
+
+Routes (owner/admin): `GET /integrations/hubspot/lists?query=`, `GET /integrations/hubspot/import`,
+`POST /integrations/hubspot/import {list_id, funnel_id}`. Codes: `INTEGRATION_PERMISSION_MISSING`,
+`IMPORT_IN_PROGRESS`, `PLAN_LIMIT`, and the connection's own.
+
+**The portal.** "Import contacts" in the HubSpot panel: a list picker with search, the workflow
+asked for only when the workspace has several (one is used without asking; none explains and
+links to creating one), progress while the run goes, then a summary: imported, already in your
+leads, skipped with the reason for each. The word "funnel" is not used there or on the leads
+list; "workflow" is (« parcours », «مسار»). The C6 screens still say "funnel": renaming them is
+a product-wide wording decision and is left open. `/app/leads/` became a plain list of every
+lead with a Source column (HubSpot, Oraly, or the source's own words), because the import
+needed somewhere to land before the C1 board exists.
+
+Not built: ongoing sync (a contact added to the list later arrives on the next run), custom
+field mapping, a source filter on the leads list, the console's view of a run, a frame on
+`lead:{id}` per imported lead. A list longer than 50,000 members is never read past that
+point: every run starts at the top.
+
+**Importing again fills what is empty, and only that** (17 Dec, Saksham's decision). A contact
+that is already a lead of the funnel, whether found by its stored link or by its phone number,
+has its **empty** first name, last name and email filled from HubSpot. A detail that holds
+anything is left alone, so whatever was typed or changed in Oraly wins; the write names the
+empty value again, so a detail typed between the read and the write stays. Never read from
+HubSpot for an existing lead: the phone, the stage, the owner, the tags, the card fields, the
+source and the consent. A detail cleared on purpose in Oraly is empty and is filled again:
+nothing records why a detail is empty, and tracking that was judged not worth it for now.
+Before this, the fill happened for a lead found by phone and not for a linked one, and was
+reported nowhere. The lead gets a `field_update` timeline row (`via: hubspot_import`, the
+filled field names, never the values) and the run counts it in `updated_count`
+(`counts.updated`, a part of `existing`); the summary shows "Missing details filled in".
+
+Exit check: `test/d37-hubspot-import.e2e.test.ts` (30).
+
 ## Sign-off list for Pramod
 
 | # | Question | Proposed |
 | --- | --- | --- |
 | 1 | Remove the spec's "no integrations" constraint in a new spec version | Yes, for named connectors only |
 | 2 | Direction of the first HubSpot build | Out only (§1) |
-| 3 | The four scopes (§4) | As listed |
+| 3 | The four scopes (§4) | As listed, plus `crm.lists.read` since 17 Dec for inbound |
 | 4 | Several HubSpot contacts match one lead | Change nothing, show it (§5) |
 | 5 | Fields written (§6): no lifecycle stage, no transcript, no captured fields | As listed |
-| 6 | Send a do-not-call request to HubSpot | Not in this build |
+| 6 | Send a do-not-call request to HubSpot | Built 15 Dec as an automation of its own, off by default: a checkbox field of ours on the contact, nothing of HubSpot's own changed |
 | 7 | Plan gate | Growth and above, as the catalogue has it |
 | 8 | Second connector | Mailchimp, out only, leads with an email; Salesforce after |
 | 9 | How a lead enters a Mailchimp audience | Decided in Mailchimp's ADR; the options are Mailchimp's double opt-in email, or only tagging people already in the audience |
-| 10 | Distribution for design partners and for launch | `private` with an allowlist for design partners; `marketplace` before general availability |
+| 10 | Distribution for design partners and for launch | `private` with an allowlist for design partners; `marketplace` before general availability. Staging was switched to `marketplace` (unlisted, 25 installs) on 15 Dec; `infra/hubspot/prod/` is written the same way and not uploaded |
 | 11 | Send the leads a workspace already had when it connects | Not in the first build: only leads created or moved after connecting |
-| 12 | Counsel: sending lead data to another product, and consent held in another CRM | Asked before inbound is designed |
+| 12 | Counsel: sending lead data to another product, and consent held in another CRM | Still open. Inbound was built on 17 Dec without waiting: a lead brought in carries no consent and cannot be rung, whatever the answer |
+| 13 | "An automation shows as on only after a test record arrived" | Built 15 Dec as a check of the connection that writes no contact, or the first real lead, whichever comes first. A test contact in the customer's HubSpot is not written |
+| 14 | Bring a HubSpot list's contacts in as leads | Built 17 Dec: one list into one funnel on request, name, email and phone only, no consent on the lead, nobody brought in twice |
+| 15 | Ongoing sync from HubSpot (a new contact arrives by itself) | Not built. Needs HubSpot webhooks and a public route; proposed only after row 12 is answered |

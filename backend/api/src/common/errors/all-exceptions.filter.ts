@@ -29,16 +29,19 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const http = host.switchToHttp();
     const reply = http.getResponse<FastifyReply>();
     const { status, body, logAs } = this.translate(exception);
+    // Optional-chained: a filter that throws while logging or reporting would swallow the answer.
+    const request = http.getRequest?.<{ id?: unknown; method?: string; routeOptions?: { url?: string }; errorCode?: string }>();
+    // The request log's line (common/http/request-log.ts) names the code a request ended on.
+    if (request) request.errorCode = body.code;
 
     if (logAs === 'error') {
+      // `req=` is the id on the request log's line and in X-Request-Id.
       this.logger.error(
-        `${body.code}: ${body.message}`,
+        `${body.code}: ${describe(exception)} (${request?.method ?? '?'} ${request?.routeOptions?.url ?? '?'} req=${String(request?.id ?? '?')})`,
         exception instanceof Error ? exception.stack : String(exception),
       );
       // D14: every error we log as a bug also reaches Sentry (a no-op without SENTRY_DSN).
       // A 4xx is the caller's mistake and never does.
-      // Optional-chained: a filter that throws while reporting would swallow the answer.
-      const request = http.getRequest?.<{ method?: string; routeOptions?: { url?: string } }>();
       reportError(exception, { tags: { code: body.code, route: `${request?.method ?? '?'} ${request?.routeOptions?.url ?? '?'}` } });
     }
 
@@ -117,6 +120,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
       logAs: 'error',
     };
   }
+}
+
+/** The error's own words for the log. The client is sent `body.message`, never this. */
+function describe(exception: unknown): string {
+  const text = exception instanceof Error ? `${exception.name}: ${exception.message}` : String(exception);
+  const line = text.replace(/\s+/g, ' ').trim();
+  return line.length > 500 ? `${line.slice(0, 500)}…` : line;
 }
 
 /**

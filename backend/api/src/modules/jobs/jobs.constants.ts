@@ -74,6 +74,10 @@ export const JOBS = {
   leadPostcall: 'lead-postcall',
   /** ADR 0055 §7: send one lead's pending `integration_deliveries` rows, oldest first. `jobId = intd-<lead id>`, freed when it settles. */
   integrationDelivery: 'integration-delivery',
+  /** ADR 0055 addendum: prove one workspace's connection to another app (`HubSpotConnectionService.verify`). `jobId = intc-<workspace id>`, freed when it settles. */
+  integrationCheck: 'integration-check',
+  /** ADR 0055 inbound: read one HubSpot list into leads, page by page (`HubSpotImportService.run`). `jobId = hsimp-<import id>`; a retry carries on from the run's stored place. */
+  integrationImport: 'integration-import',
   /** D17: the inbound path saw a "Test forwarding" come back. `jobId = fwdtest-landed-<test id>`. */
   forwardingTestLanded: 'forwarding-test-landed',
   /** D17: the ring window of a forwarding test is over; `not_landed` unless it landed. `jobId = fwdtest-expire-<test id>`, delayed. */
@@ -223,6 +227,15 @@ export interface BookingFollowUpJob {
 export interface IntegrationDeliveryJob {
   tenantId: string;
   leadId: string;
+}
+
+export interface IntegrationCheckJob {
+  tenantId: string;
+}
+
+export interface IntegrationImportJob {
+  tenantId: string;
+  importId: string;
 }
 
 export interface LeadPostcallJob {

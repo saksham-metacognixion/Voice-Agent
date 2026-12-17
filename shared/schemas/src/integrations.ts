@@ -8,7 +8,7 @@ import { isoDateTime } from './common.js';
  * 0055); for an app with no connector yet a switched-on automation reads `not_running`.
  */
 
-export const INTEGRATION_EVENTS = ['lead.created', 'lead.stage_changed', 'call.completed', 'call.missed'] as const;
+export const INTEGRATION_EVENTS = ['lead.created', 'lead.stage_changed', 'lead.dnc_changed', 'call.completed', 'call.missed'] as const;
 export const integrationEvent = z.enum(INTEGRATION_EVENTS);
 export type IntegrationEvent = z.infer<typeof integrationEvent>;
 
@@ -41,7 +41,7 @@ export const catalogueAutomation = z.object({
 });
 export type CatalogueAutomation = z.infer<typeof catalogueAutomation>;
 
-export const AUTOMATION_STATUSES = ['off', 'not_running', 'running', 'needs_reconnect', 'failing'] as const;
+export const AUTOMATION_STATUSES = ['off', 'not_running', 'checking', 'running', 'needs_reconnect', 'failing'] as const;
 export const automationStatus = z.enum(AUTOMATION_STATUSES);
 export type AutomationStatus = z.infer<typeof automationStatus>;
 
@@ -51,18 +51,40 @@ export interface AutomationFacts {
   connection: 'active' | 'needs_reconnect' | null;
   /** The newest send that settled as sent or failed, in the last day. */
   lastOutcome?: 'sent' | 'failed' | null;
+  /**
+   * Whether the connection has been proved to work (`connectionCheckOf`). Left out, it is
+   * taken as proved.
+   */
+  check?: ConnectionCheck;
+}
+
+/**
+ * A connection is proved once a check of it passed or a lead arrived over it. `pending`: not
+ * proved yet, and the check has not failed often enough to say so; `failed`: it has.
+ */
+export type ConnectionCheck = 'verified' | 'pending' | 'failed';
+/** Failed checks of an unproved connection before its automations read `failing` instead of `checking`. */
+export const CONNECTION_CHECK_FAILURES = 3;
+
+export function connectionCheckOf(facts: { verifiedAt: Date | string | null; checkAttempts: number }): ConnectionCheck {
+  if (facts.verifiedAt) return 'verified';
+  return facts.checkAttempts >= CONNECTION_CHECK_FAILURES ? 'failed' : 'pending';
 }
 
 /**
  * What a workspace's switch means right now. On without a working connection sends nothing
- * (`not_running`, or `needs_reconnect` when the other product refused our access); `failing`
- * is a connection that works whose newest send did not.
+ * (`not_running`, or `needs_reconnect` when the other product refused our access). It reads
+ * `running` only once the connection is proved: until then `checking`, and `failing` when the
+ * check keeps failing. `failing` is also a proved connection whose newest send did not go.
  */
 export function automationStatusOf(facts: AutomationFacts): AutomationStatus {
   if (!facts.enabled) return 'off';
   if (facts.connection === null) return 'not_running';
   if (facts.connection === 'needs_reconnect') return 'needs_reconnect';
-  return facts.lastOutcome === 'failed' ? 'failing' : 'running';
+  if (facts.lastOutcome === 'failed') return 'failing';
+  const check = facts.check ?? 'verified';
+  if (check === 'verified') return 'running';
+  return check === 'failed' ? 'failing' : 'checking';
 }
 
 /** How an outbox row ended. `ambiguous`: several records matched the lead, so none was written. */
@@ -110,6 +132,14 @@ export function deliveryFailureKindOf(facts: DeliveryFailureFacts): DeliveryFail
   return null;
 }
 
+/** Why a connection's check failed, in the kinds a send's failure uses. Null when it is none of them. */
+export function checkFailureKindOf(facts: { lastStatus: number | null; lastError: string | null }): DeliveryFailureKind | null {
+  if (facts.lastStatus === 429) return 'rate_limit';
+  if (facts.lastStatus === 403 || facts.lastError?.includes('MISSING_SCOPES')) return 'permission';
+  if (facts.lastStatus === null || facts.lastStatus >= 500) return 'unreachable';
+  return null;
+}
+
 export const automationItem = z.object({
   id: automationId,
   name: z.string(),
@@ -120,7 +150,7 @@ export const automationItem = z.object({
   enabled: z.boolean(),
   status: automationStatus,
   recent: automationRecent,
-  /** Why the newest send failed, while `status` is `failing`; null otherwise, and when the cause is none of the kinds. */
+  /** Why the newest send (or the connection's check) failed, while `status` is `failing`; null otherwise, and when the cause is none of the kinds. */
   last_failure: deliveryFailureKind.nullable(),
   /** When the switch was last moved in this workspace; null when it never was. */
   changed_at: isoDateTime.nullable(),
@@ -135,6 +165,36 @@ export const automationsResponse = z.object({
   connect_available: z.boolean(),
 });
 export type AutomationsResponse = z.infer<typeof automationsResponse>;
+
+/** How many sends that did not go through `GET /automations/failures` answers, newest first. */
+export const AUTOMATION_FAILURES_MAX = 20;
+
+/**
+ * One send that did not reach the other app, over the last `AUTOMATION_RECENT_DAYS` days.
+ * `ambiguous`: the lead matched several records there, so none was written.
+ */
+export const automationFailure = z.object({
+  id: z.string().uuid(),
+  automation_id: automationId,
+  event: integrationEvent,
+  status: z.enum(['failed', 'ambiguous']),
+  /** Why it failed; null for `ambiguous`, and when the cause is none of the kinds. */
+  kind: deliveryFailureKind.nullable(),
+  /** The lead it was for; null once the lead is deleted or merged away. */
+  lead: z.object({ id: z.string().uuid(), name: z.string().nullable(), phone: z.string().nullable() }).nullable(),
+  /** How many times it was tried. */
+  attempts: z.number().int().min(0),
+  at: isoDateTime,
+});
+export type AutomationFailure = z.infer<typeof automationFailure>;
+
+/** GET /automations/failures. */
+export const automationFailuresResponse = z.object({
+  items: z.array(automationFailure),
+  /** True when there were more than `AUTOMATION_FAILURES_MAX` in the period. */
+  more: z.boolean(),
+});
+export type AutomationFailuresResponse = z.infer<typeof automationFailuresResponse>;
 
 export const setAutomationRequest = z.object({ enabled: z.boolean() });
 export type SetAutomationRequest = z.infer<typeof setAutomationRequest>;
@@ -153,7 +213,12 @@ export type IntegrationProvider = z.infer<typeof integrationProvider>;
  * a lead matches, the contact schema to create our own properties once. A grant that lacks
  * one is refused whole (`scopes_missing`).
  */
-export const HUBSPOT_SCOPES = ['oauth', 'crm.objects.contacts.read', 'crm.objects.contacts.write', 'crm.schemas.contacts.write'] as const;
+export const HUBSPOT_SCOPES = ['oauth', 'crm.objects.contacts.read', 'crm.objects.contacts.write', 'crm.schemas.contacts.write', 'crm.lists.read'] as const;
+/**
+ * What reading the account's lists needs. Asked for since 17 Dec; an account connected before
+ * then lacks it, keeps sending, and connects again before it can bring contacts in.
+ */
+export const HUBSPOT_IMPORT_SCOPE = 'crm.lists.read';
 
 /** `needs_reconnect`: the other product refused our stored grant; the owner connects again. */
 export const integrationConnectionStatus = z.enum(['active', 'needs_reconnect']);
@@ -192,6 +257,175 @@ export type IntegrationConnectResponse = z.infer<typeof integrationConnectRespon
 /** DELETE /integrations/hubspot. `revoked` is false when the product could not be told; our copy is gone either way. */
 export const integrationDisconnectResponse = z.object({ disconnected: z.literal(true), revoked: z.boolean() });
 export type IntegrationDisconnectResponse = z.infer<typeof integrationDisconnectResponse>;
+
+/**
+ * Leads from before the connection, sent on request (ADR 0055 addendum). A lead counts while
+ * it is open or parked, has no contact of the other product linked and nothing waiting to be
+ * sent. One request queues at most `BACKFILL_MAX_LEADS`, spread at `BACKFILL_PER_MINUTE` so
+ * new leads are never behind them.
+ */
+export const BACKFILL_MAX_LEADS = 5_000;
+export const BACKFILL_PER_MINUTE = 100;
+/**
+ * Two leads of one person in a request are due this far apart, so the second finds the
+ * contact the first one made. Longer than the first retry of a failed send (1 minute).
+ */
+export const BACKFILL_SAME_PERSON_GAP_MINUTES = 5;
+
+/** Why the leads cannot be sent now. `automation_off`: the "new lead" automation of the app is switched off. */
+export const integrationBackfillBlock = z.enum(['not_connected', 'automation_off']);
+export type IntegrationBackfillBlock = z.infer<typeof integrationBackfillBlock>;
+
+/** GET /integrations/hubspot/backfill. */
+export const integrationBackfillStatus = z.object({
+  /** Leads a request would send, all of them (a request takes `max` at most). */
+  eligible: z.number().int().min(0),
+  /** Earlier leads still waiting to be sent: rows a request here queued, no other kind. */
+  sending: z.number().int().min(0),
+  block: integrationBackfillBlock.nullable(),
+  max: z.number().int().min(1),
+  per_minute: z.number().int().min(1),
+});
+export type IntegrationBackfillStatus = z.infer<typeof integrationBackfillStatus>;
+
+/** POST /integrations/hubspot/backfill. */
+export const integrationBackfillResponse = z.object({
+  queued: z.number().int().min(0),
+  /** Eligible leads left for another request. */
+  remaining: z.number().int().min(0),
+});
+export type IntegrationBackfillResponse = z.infer<typeof integrationBackfillResponse>;
+
+/** About how long `count` queued leads take, in whole minutes (1 at least). */
+export function backfillMinutes(count: number, perMinute: number = BACKFILL_PER_MINUTE): number {
+  return Math.max(1, Math.ceil(count / perMinute));
+}
+
+/*
+ * Contacts brought in from a HubSpot list as leads (ADR 0055, inbound). One run reads one list
+ * into one funnel. A lead it makes carries no consent to be called.
+ */
+
+/** New leads one run makes at most; the rest of the list is left for another run. */
+export const HUBSPOT_IMPORT_MAX_LEADS = 5_000;
+/** List members one run reads at most, so a repeat over a long list still ends. */
+export const HUBSPOT_IMPORT_MAX_READ = 50_000;
+/** Members read from HubSpot per page, and written in one transaction. */
+export const HUBSPOT_IMPORT_PAGE = 50;
+/** A run nothing has moved for this long was lost with its worker: the next request closes it and starts. */
+export const HUBSPOT_IMPORT_STALE_MS = 15 * 60_000;
+/** The `source` of a lead a run makes. */
+export const HUBSPOT_LEAD_SOURCE = 'hubspot';
+
+/** `manual`: a static list; `dynamic`: a filter HubSpot keeps up to date; `snapshot`: a filter applied once. */
+export const hubspotListKind = z.enum(['manual', 'dynamic', 'snapshot']);
+export type HubSpotListKind = z.infer<typeof hubspotListKind>;
+
+export const hubspotList = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: hubspotListKind,
+  /** Contacts in the list, when HubSpot said. */
+  size: z.number().int().min(0).nullable(),
+});
+export type HubSpotList = z.infer<typeof hubspotList>;
+
+/** GET /integrations/hubspot/lists. */
+export const hubspotListsQuery = z.object({ query: z.string().trim().max(100).optional() });
+export type HubSpotListsQuery = z.infer<typeof hubspotListsQuery>;
+export const hubspotListsResponse = z.object({
+  items: z.array(hubspotList),
+  /** True when the account has more lists than were returned: search by name to find the rest. */
+  more: z.boolean(),
+});
+export type HubSpotListsResponse = z.infer<typeof hubspotListsResponse>;
+
+/**
+ * Why a run ended before the end of the list. `plan_limit`: the plan stores no more leads;
+ * `max_leads` / `max_read`: the run's own caps, and another run carries on.
+ */
+export const hubspotImportStop = z.enum(['plan_limit', 'max_leads', 'max_read']);
+export type HubSpotImportStop = z.infer<typeof hubspotImportStop>;
+
+/**
+ * Why a run failed, as far as a customer can act on it. `list_gone`: the list was deleted in
+ * HubSpot; `funnel_gone`: the funnel was archived or deleted; `interrupted`: the run stopped
+ * and never came back.
+ */
+export const hubspotImportFailure = z.enum(['list_gone', 'funnel_gone', 'not_connected', 'not_in_plan', 'permission', 'unreachable', 'interrupted']);
+export type HubSpotImportFailure = z.infer<typeof hubspotImportFailure>;
+
+export const hubspotImportCounts = z.object({
+  /** List members looked at so far. */
+  read: z.number().int().min(0),
+  /** New leads. */
+  created: z.number().int().min(0),
+  /** People who already had an open lead in the funnel, or were brought in before. */
+  existing: z.number().int().min(0),
+  /** Of `existing`: leads that had an empty name or email filled from the contact. Nothing is ever overwritten. */
+  updated: z.number().int().min(0).default(0),
+  /** Contacts with no phone number at all. */
+  no_phone: z.number().int().min(0),
+  /** Contacts whose phone number is not a real one. */
+  invalid_phone: z.number().int().min(0),
+  /** Members HubSpot listed and then had no contact for (deleted meanwhile). */
+  gone: z.number().int().min(0),
+});
+export type HubSpotImportCounts = z.infer<typeof hubspotImportCounts>;
+
+export const hubspotImportRun = z.object({
+  id: z.string().uuid(),
+  status: z.enum(['running', 'done', 'failed']),
+  list: z.object({ id: z.string(), name: z.string().nullable(), size: z.number().int().min(0).nullable() }),
+  /** Null once the funnel is gone. */
+  funnel: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),
+  counts: hubspotImportCounts,
+  stopped: hubspotImportStop.nullable(),
+  failure: hubspotImportFailure.nullable(),
+  started_at: isoDateTime,
+  finished_at: isoDateTime.nullable(),
+});
+export type HubSpotImportRun = z.infer<typeof hubspotImportRun>;
+
+/**
+ * What stops a run from starting. `permission_missing`: the account was connected before we
+ * asked to read lists, so the owner connects it again.
+ */
+export const hubspotImportBlock = z.enum(['not_connected', 'needs_reconnect', 'permission_missing']);
+export type HubSpotImportBlock = z.infer<typeof hubspotImportBlock>;
+
+export interface HubSpotImportFacts {
+  connection: { status: string; scopes: readonly string[] } | null;
+}
+
+export function hubspotImportBlockOf(facts: HubSpotImportFacts): HubSpotImportBlock | null {
+  if (!facts.connection) return 'not_connected';
+  if (facts.connection.status !== 'active') return 'needs_reconnect';
+  return facts.connection.scopes.includes(HUBSPOT_IMPORT_SCOPE) ? null : 'permission_missing';
+}
+
+/** GET /integrations/hubspot/import. */
+export const hubspotImportStatus = z.object({
+  block: hubspotImportBlock.nullable(),
+  /** The newest run, running or finished; null when there never was one. */
+  run: hubspotImportRun.nullable(),
+  /** Leads the plan still has room for. */
+  room: z.number().int().min(0),
+  max_leads: z.number().int().min(1),
+});
+export type HubSpotImportStatus = z.infer<typeof hubspotImportStatus>;
+
+/** POST /integrations/hubspot/import. */
+export const startHubSpotImportRequest = z.object({
+  list_id: z.string().regex(/^\d{1,20}$/, 'Choose a list.'),
+  funnel_id: z.string().uuid(),
+});
+export type StartHubSpotImportRequest = z.infer<typeof startHubSpotImportRequest>;
+
+/** The phone a HubSpot contact is brought in under: its phone number, else its mobile number. */
+export function hubspotContactPhones(properties: Record<string, string | null | undefined>): string[] {
+  return [properties.phone, properties.mobilephone].map((v) => (typeof v === 'string' ? v.trim() : '')).filter((v) => v !== '');
+}
 
 /**
  * How the browser comes back: `/app/settings/?tab=integrations&app=hubspot&hubspot=<outcome>`.

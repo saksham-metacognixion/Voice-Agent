@@ -3,6 +3,8 @@ import { Prisma, isUniqueViolation, withWorkspace } from '@portal/db';
 import {
   type CreateLeadRequest,
   type LeadDetail,
+  type ConsentSuggestion,
+  type LeadConsent,
   type LeadField,
   type LeadHandoffRequest,
   type LeadLimits,
@@ -16,11 +18,13 @@ import {
   type LeadsPage,
   type LeadsQuery,
   type MoveLeadStageRequest,
+  type RecordLeadConsentRequest,
   type StageMoveProblem,
   type UpdateLeadRequest,
   LEADS_EXPORT_MAX_ROWS,
   LEAD_TAGS_MAX,
   LEAD_TIMELINE_MAX,
+  grantedConsentSource,
   isTimeZone,
   splitFullName,
   stageMove,
@@ -352,6 +356,126 @@ export class LeadsService {
   }
 
   /**
+   * "Record calling consent" on a lead that exists (ADR 0053 §17): who agreed, when, how and the
+   * evidence, as a new `consent_records` row; the lead shows the newest. It is this lead's
+   * alone, never the person's other leads'. **It places no call and queues none**: nothing
+   * dials a lead yet, and the dialer will read consent through `decideOutbound()`.
+   */
+  async recordConsent(ctx: WorkspaceContext, id: string, input: RecordLeadConsentRequest): Promise<LeadDetail> {
+    await assertLeadsEnabled(this.config, ctx);
+    await withWorkspace(ctx, async (db) => {
+      const lead = await this.load(db, ctx, id);
+      const givenAt = new Date(input.given_at);
+      if (givenAt.getTime() > Date.now() + CONSENT_CLOCK_SLACK_MS) throw invalid('given_at', 'Consent cannot be dated in the future.');
+      // Someone who asked not to be called is taken off the list first, by a person, on purpose.
+      if (await db.dncEntry.findUnique({ where: { tenantId_e164: { tenantId: ctx.workspaceId, e164: lead.contact.phoneE164 } }, select: { id: true } })) {
+        throw new AppError('DNC_LISTED', 'This person is on your do-not-call list. Remove them from the list before recording consent.');
+      }
+      const record = await db.consentRecord.create({
+        data: {
+          tenantId: ctx.workspaceId,
+          contactId: lead.contactId,
+          leadId: lead.id,
+          kind: 'granted',
+          source: input.source,
+          capturedAt: givenAt,
+          evidenceText: input.evidence,
+          givenBy: input.given_by,
+          attestedByUserId: ctx.userId,
+        },
+        select: { id: true },
+      });
+      await db.lead.update({ where: { id: lead.id }, data: { consentSource: input.source, consentAt: givenAt } });
+      await this.activity(db, ctx, lead.id, 'consent', { kind: 'granted', source: input.source, given_at: givenAt.toISOString(), consent_record_id: record.id, replaced: lead.consentSource !== 'none' });
+      // The evidence and the name stay on the consent record; the audit row says that it happened.
+      await this.audit(db, ctx, 'lead.consent_recorded', lead.id, { consent_record_id: record.id, source: input.source, given_at: givenAt.toISOString(), previous_source: lead.consentSource });
+    });
+    this.announce(ctx, [{ leadId: id, type: 'updated' }]);
+    return this.get(ctx, id);
+  }
+
+  /**
+   * "Remove consent": a `withdrawn` record beside the grants (which stay), the lead back to
+   * `none`, and anything queued for it cancelled. A lead with no consent is left as it is.
+   */
+  async withdrawConsent(ctx: WorkspaceContext, id: string, reason: string | undefined): Promise<LeadDetail> {
+    await assertLeadsEnabled(this.config, ctx);
+    const changed = await withWorkspace(ctx, async (db) => {
+      const lead = await this.load(db, ctx, id);
+      if (lead.consentSource === 'none') return false;
+      const record = await db.consentRecord.create({
+        data: { tenantId: ctx.workspaceId, contactId: lead.contactId, leadId: lead.id, kind: 'withdrawn', source: lead.consentSource, capturedAt: new Date(), evidenceText: reason ?? null, attestedByUserId: ctx.userId },
+        select: { id: true },
+      });
+      await db.lead.update({ where: { id: lead.id }, data: { consentSource: 'none', consentAt: null } });
+      await this.cancelQueued(db, lead.id);
+      await this.activity(db, ctx, lead.id, 'consent', { kind: 'withdrawn', source: lead.consentSource, consent_record_id: record.id });
+      await this.audit(db, ctx, 'lead.consent_withdrawn', lead.id, { consent_record_id: record.id, previous_source: lead.consentSource });
+      return true;
+    });
+    if (changed) this.announce(ctx, [{ leadId: id, type: 'updated' }]);
+    return this.get(ctx, id);
+  }
+
+  /**
+   * Confirm what the after-call read heard (ADR 0053 §18): the member's confirmation is what
+   * grants. The words are copied onto the consent record, so they outlive the transcript.
+   * Refused when the suggestion is no longer waiting, when the number is on the do-not-call
+   * list, or when consent was taken back after that call. Places no call and queues none.
+   */
+  async confirmConsentSuggestion(ctx: WorkspaceContext, id: string, suggestionId: string): Promise<LeadDetail> {
+    await assertLeadsEnabled(this.config, ctx);
+    await withWorkspace(ctx, async (db) => {
+      const lead = await this.load(db, ctx, id);
+      // Held to the end: two members confirming at once, or a withdrawal landing now, meet here.
+      await db.$queryRaw`SELECT 1 FROM "leads" WHERE "id" = ${lead.id}::uuid FOR UPDATE`;
+      const suggestion = await this.pendingSuggestion(db, ctx, lead.id, suggestionId);
+      if (await db.dncEntry.findUnique({ where: { tenantId_e164: { tenantId: ctx.workspaceId, e164: lead.contact.phoneE164 } }, select: { id: true } })) {
+        throw new AppError('DNC_LISTED', 'This person is on your do-not-call list. Remove them from the list before recording consent.');
+      }
+      const takenBack = await db.consentRecord.findFirst({ where: { leadId: lead.id, tenantId: ctx.workspaceId, kind: 'withdrawn', createdAt: { gte: suggestion.callAt } }, select: { id: true } });
+      if (takenBack) throw settled();
+
+      const person = [lead.contact.firstName, lead.contact.lastName].filter(Boolean).join(' ') || null;
+      const words = suggestion.agentQuestion ? `Asked: "${suggestion.agentQuestion}" Answered: "${suggestion.callerWords}"` : `Said: "${suggestion.callerWords}"`;
+      const record = await db.consentRecord.create({
+        data: { tenantId: ctx.workspaceId, contactId: lead.contactId, leadId: lead.id, kind: 'granted', source: 'call', capturedAt: suggestion.callAt, evidenceText: words, givenBy: person, callId: suggestion.callId, attestedByUserId: ctx.userId },
+        select: { id: true },
+      });
+      const claimed = await db.consentSuggestion.updateMany({ where: { id: suggestion.id, status: 'pending' }, data: { status: 'confirmed', resolvedBy: ctx.userId, resolvedAt: new Date(), consentRecordId: record.id } });
+      if (claimed.count !== 1) throw settled();
+      await db.lead.update({ where: { id: lead.id }, data: { consentSource: 'call', consentAt: suggestion.callAt } });
+      await this.activity(db, ctx, lead.id, 'consent', { kind: 'granted', source: 'call', via: 'suggestion', given_at: suggestion.callAt.toISOString(), consent_record_id: record.id, suggestion_id: suggestion.id, replaced: lead.consentSource !== 'none' });
+      await this.audit(db, ctx, 'lead.consent_confirmed', lead.id, { consent_record_id: record.id, suggestion_id: suggestion.id, call_id: suggestion.callId, previous_source: lead.consentSource });
+    });
+    this.announce(ctx, [{ leadId: id, type: 'updated' }]);
+    return this.get(ctx, id);
+  }
+
+  /** "Not consent": the suggestion is closed and nothing about the lead's consent changes. */
+  async rejectConsentSuggestion(ctx: WorkspaceContext, id: string, suggestionId: string, reason: string | undefined): Promise<LeadDetail> {
+    await assertLeadsEnabled(this.config, ctx);
+    await withWorkspace(ctx, async (db) => {
+      const lead = await this.load(db, ctx, id);
+      const suggestion = await this.pendingSuggestion(db, ctx, lead.id, suggestionId);
+      const closed = await db.consentSuggestion.updateMany({ where: { id: suggestion.id, status: 'pending' }, data: { status: 'rejected', rejectReason: reason ?? null, resolvedBy: ctx.userId, resolvedAt: new Date() } });
+      if (closed.count !== 1) throw settled();
+      await this.activity(db, ctx, lead.id, 'consent', { kind: 'suggestion_rejected', suggestion_id: suggestion.id });
+      await this.audit(db, ctx, 'lead.consent_suggestion_rejected', lead.id, { suggestion_id: suggestion.id, call_id: suggestion.callId });
+    });
+    this.announce(ctx, [{ leadId: id, type: 'updated' }]);
+    return this.get(ctx, id);
+  }
+
+  /** The lead's suggestion while it can still be acted on: waiting, in date, its words still held. */
+  private async pendingSuggestion(db: Db, ctx: WorkspaceContext, leadId: string, suggestionId: string) {
+    const row = uuid.safeParse(suggestionId).success ? await db.consentSuggestion.findFirst({ where: { id: suggestionId, leadId, tenantId: ctx.workspaceId } }) : null;
+    if (!row) throw new AppError('NOT_FOUND', 'That suggestion was not found.');
+    if (row.status !== 'pending' || row.expiresAt.getTime() <= Date.now() || !row.callerWords) throw settled();
+    return { ...row, callerWords: row.callerWords };
+  }
+
+  /**
    * C2 "Merge with…": the duplicate `fromId` (same funnel) is folded into this lead, which must
    * be open or parked. The survivor keeps its own values and takes the duplicate's where it has
    * none; the duplicate is retired (`merged_into_id`, `deleted_at`) and its timeline shows on
@@ -607,15 +731,17 @@ export class LeadsService {
   private async detail(db: Db, ctx: WorkspaceContext, id: string): Promise<LeadDetail> {
     const lead = await this.load(db, ctx, id);
     const merged = await db.lead.findMany({ where: { mergedIntoId: lead.id, tenantId: ctx.workspaceId }, select: { id: true } });
-    const [activities, next, previous, dnc] = await Promise.all([
+    const [activities, next, previous, dnc, grant, suggestion] = await Promise.all([
       db.leadActivity.findMany({ where: { leadId: { in: [lead.id, ...merged.map((m) => m.id)] }, tenantId: ctx.workspaceId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: LEAD_TIMELINE_MAX }),
       db.lead.findMany({ where: { previousLeadId: lead.id, tenantId: ctx.workspaceId, deletedAt: null }, orderBy: { createdAt: 'asc' } }),
       lead.previousLeadId ? db.lead.findFirst({ where: { id: lead.previousLeadId, tenantId: ctx.workspaceId, deletedAt: null } }) : null,
       this.dncPhones(db, ctx, [lead]),
+      lead.consentSource === 'none' ? null : db.consentRecord.findFirst({ where: { leadId: lead.id, tenantId: ctx.workspaceId, kind: 'granted' }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
+      db.consentSuggestion.findFirst({ where: { leadId: lead.id, tenantId: ctx.workspaceId, status: 'pending', expiresAt: { gt: new Date() }, callerWords: { not: null } } }),
     ]);
-    const names = await this.memberNames(db, activities.map((a) => a.actorUserId).filter((u): u is string => u !== null));
+    const names = await this.memberNames(db, [...activities.map((a) => a.actorUserId), grant?.attestedByUserId ?? null].filter((u): u is string => u !== null));
     const links: LeadLink[] = [...(previous ? [toLink(previous, 'previous')] : []), ...next.map((n) => toLink(n, 'next'))];
-    return { ...toSummary(lead, ctx.role, dnc), fields: readFields(lead.fieldsJson), links, timeline: activities.map((a) => toTimelineItem(a, names)) };
+    return { ...toSummary(lead, ctx.role, dnc), consent: consentOf(lead, grant, names), consent_suggestion: suggestion ? toSuggestion(suggestion, ctx.role) : null, fields: readFields(lead.fieldsJson), links, timeline: activities.map((a) => toTimelineItem(a, names)) };
   }
 
   private async load(db: Db, ctx: WorkspaceContext, id: string, field?: string): Promise<LeadRow> {
@@ -732,6 +858,47 @@ export class LeadsService {
   private announce(ctx: WorkspaceContext, changes: Change[]): void {
     for (const c of changes) void this.events.publish(ctx.workspaceId, `lead:${c.leadId}`, c.type, { lead_id: c.leadId });
   }
+}
+
+/** A browser's clock may run a little ahead of ours. */
+const CONSENT_CLOCK_SLACK_MS = 5 * 60_000;
+
+type ConsentRow = { source: string; givenBy: string | null; capturedAt: Date | null; evidenceText: string | null; attestedByUserId: string | null; createdAt: Date };
+
+/**
+ * The consent the lead holds: its newest grant. A lead that took its consent from a hand-off or
+ * a merge has no record of its own, and reads from its own columns.
+ */
+function consentOf(lead: LeadRow, grant: ConsentRow | null, names: ReadonlyMap<string, string>): LeadConsent | null {
+  const source = grantedConsentSource.safeParse(lead.consentSource);
+  if (!source.success) return null;
+  const own = grant && grant.source === source.data ? grant : null;
+  return {
+    source: source.data,
+    given_by: own?.givenBy ?? null,
+    given_at: (own?.capturedAt ?? lead.consentAt)?.toISOString() ?? null,
+    evidence: own?.evidenceText ?? null,
+    recorded_by_user_id: own?.attestedByUserId ?? null,
+    recorded_by_name: own?.attestedByUserId ? (names.get(own.attestedByUserId) ?? null) : null,
+    recorded_at: (own?.createdAt ?? lead.createdAt).toISOString(),
+  };
+}
+
+function settled(): AppError {
+  return new AppError('CONSENT_SUGGESTION_SETTLED', 'This suggestion is no longer waiting. Reload to see the lead as it is now.');
+}
+
+function toSuggestion(row: Prisma.ConsentSuggestionGetPayload<object>, viewerRole: WorkspaceContext['role']): ConsentSuggestion {
+  return {
+    id: row.id,
+    call_id: row.callId,
+    call_at: row.callAt.toISOString(),
+    agent_question: row.agentQuestion,
+    caller_words: row.callerWords ?? '',
+    caller_number: row.callerNumber && viewerRole === 'viewer' ? (maskNumber(row.callerNumber) ?? null) : row.callerNumber,
+    expires_at: row.expiresAt.toISOString(),
+    created_at: row.createdAt.toISOString(),
+  };
 }
 
 function invalid(field: string, message: string): AppError {

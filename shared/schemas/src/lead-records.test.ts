@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createLeadRequest, leadsBulkRequest, leadsQuery, splitFullName, stageMove, updateLeadRequest } from './leads.js';
+import { createLeadRequest, leadDetail, leadsBulkRequest, leadsQuery, recordLeadConsentRequest, splitFullName, stageMove, updateLeadRequest, withdrawLeadConsentRequest } from './leads.js';
 import { toLeadPhone } from './phone.js';
 
 const F = 'f0000000-0000-4000-8000-000000000001';
@@ -82,6 +82,30 @@ describe('lead requests', () => {
     expect(leadsQuery.parse({ stuck: 'false' }).stuck).toBe(false);
     expect(leadsQuery.parse({ owner: 'none' }).owner).toBe('none');
     expect(leadsQuery.safeParse({ owner: 'someone' }).success).toBe(false);
+  });
+
+  it('records consent only with who, when, how and the evidence, and never as "none"', () => {
+    const full = { source: 'written', given_by: ' Dana Whitfield ', given_at: '2026-12-10T15:30:00.000Z', evidence: ' Signed the form. ' };
+    expect(recordLeadConsentRequest.parse(full)).toEqual({ source: 'written', given_by: 'Dana Whitfield', given_at: '2026-12-10T15:30:00.000Z', evidence: 'Signed the form.' });
+    for (const key of ['source', 'given_by', 'given_at', 'evidence'] as const) {
+      const { [key]: _left, ...rest } = full;
+      expect(recordLeadConsentRequest.safeParse(rest).success, key).toBe(false);
+    }
+    expect(recordLeadConsentRequest.safeParse({ ...full, source: 'none' }).success).toBe(false);
+    expect(recordLeadConsentRequest.safeParse({ ...full, source: 'hubspot' }).success).toBe(false);
+    expect(recordLeadConsentRequest.safeParse({ ...full, given_by: '  ' }).success).toBe(false);
+    expect(recordLeadConsentRequest.safeParse({ ...full, given_at: '10 December' }).success).toBe(false);
+    expect(recordLeadConsentRequest.safeParse({ ...full, evidence: 'x'.repeat(501) }).success).toBe(false);
+  });
+
+  it('takes a consent removal with or without a reason', () => {
+    expect(withdrawLeadConsentRequest.parse({})).toEqual({});
+    expect(withdrawLeadConsentRequest.parse({ reason: ' Wrong person. ' })).toEqual({ reason: 'Wrong person.' });
+    expect(withdrawLeadConsentRequest.safeParse({ reason: '' }).success).toBe(false);
+  });
+
+  it('reads a lead answered without its consent as having none on record', () => {
+    expect(leadDetail.shape.consent.parse(undefined)).toBeNull();
   });
 
   it('takes one bulk action at a time, at most 500 leads', () => {

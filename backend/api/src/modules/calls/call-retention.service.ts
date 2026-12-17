@@ -117,6 +117,10 @@ export class CallRetentionService {
       await tx.stageHistory.updateMany({ where: { callId: row.id }, data: { evidenceJson: Prisma.DbNull, reason: null } });
       await tx.leadActivity.updateMany({ where: { callId: row.id }, data: { payloadJson: Prisma.DbNull } });
       await tx.reviewItem.updateMany({ where: { callId: row.id }, data: { suggestionJson: { purged: true }, exitCriterionSnapshot: null } });
+      // A consent suggestion nobody confirmed goes with the transcript it quotes. A confirmed one
+      // already left its words on the consent record, which is kept (ADR 0053 §18).
+      await tx.consentSuggestion.updateMany({ where: { callId: row.id, status: 'pending' }, data: { status: 'expired', resolvedAt: now } });
+      await tx.consentSuggestion.updateMany({ where: { callId: row.id }, data: { agentQuestion: null, callerWords: null } });
       return stored.length;
     });
     this.log.log(`data-retention ${row.id} (${row.tenant_id}): purged (platform ${providerDeleted ? 'deleted' : 'had nothing'}, ${events} stored bodies cleared)`);

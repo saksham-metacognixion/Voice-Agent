@@ -10,6 +10,14 @@
 | **Version** | v0.2 — funnels specified in full (§5); "pipeline" renamed to "funnel" throughout |
 | **Hard constraint** | No integrations with external products. Leads enter by CSV (manual or automated), everything else happens inside Oraly. |
 
+> **Note added 15 Dec 2026, not yet confirmed by the owner.** The hard constraint above and the
+> "Out of scope" line on third-party integrations are departed from in one place: a direct
+> HubSpot connector that sends leads, stage changes and do-not-call changes from Oraly to
+> HubSpot (`docs/decisions/0055-hubspot-connector.md`, proposed, built ahead of sign-off).
+> Nothing comes in from HubSpot, no lead is created or dialed by it, and export stays CSV. This
+> spec's own text is unchanged until Pramod confirms the scope; until then the constraint stands
+> for everything else.
+
 ## Table of contents
 
 1. Summary and scope boundary
@@ -47,7 +55,7 @@ In scope (MVP):
 - Funnel reports: stage counts, conversion between stages, velocity, drop-off and stuck analysis, call outcomes.
 
 Out of scope (explicitly):
-- Any third-party integration (HubSpot, Salesforce, Google Sheets, Zapier, calendars). Export is CSV only.
+- Any third-party integration (HubSpot, Salesforce, Google Sheets, Zapier, calendars). Export is CSV only. *(See the note of 15 Dec 2026 under the header: an outbound HubSpot connector is built and awaits the owner's confirmation.)*
 - Email or SMS steps in a funnel (Phase 3 in the portal spec; the data model is channel-aware so they can attach later).
 - Live calendar booking on the call (Phase 2 of the portal spec).
 

@@ -3600,6 +3600,7 @@
             "enum": [
               "lead.created",
               "lead.stage_changed",
+              "lead.dnc_changed",
               "call.completed",
               "call.missed"
             ],
@@ -15439,6 +15440,104 @@
         ],
         "type": "object"
       },
+      "automationFailuresResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "at": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "attempts": {
+                  "exclusiveMinimum": false,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "automation_id": {
+                  "pattern": "^[a-z0-9_]{3,60}$",
+                  "type": "string"
+                },
+                "event": {
+                  "enum": [
+                    "lead.created",
+                    "lead.stage_changed",
+                    "lead.dnc_changed",
+                    "call.completed",
+                    "call.missed"
+                  ],
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "rate_limit",
+                    "permission",
+                    "rejected",
+                    "unreachable",
+                    "expired"
+                  ],
+                  "nullable": true,
+                  "type": "string"
+                },
+                "lead": {
+                  "nullable": true,
+                  "properties": {
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "name": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "phone": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "phone"
+                  ],
+                  "type": "object"
+                },
+                "status": {
+                  "enum": [
+                    "failed",
+                    "ambiguous"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "automation_id",
+                "event",
+                "status",
+                "kind",
+                "lead",
+                "attempts",
+                "at"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "more"
+        ],
+        "type": "object"
+      },
       "automationItem": {
         "properties": {
           "app_name": {
@@ -15459,6 +15558,7 @@
             "enum": [
               "lead.created",
               "lead.stage_changed",
+              "lead.dnc_changed",
               "call.completed",
               "call.missed"
             ],
@@ -15517,6 +15617,7 @@
             "enum": [
               "off",
               "not_running",
+              "checking",
               "running",
               "needs_reconnect",
               "failing"
@@ -15567,6 +15668,7 @@
                   "enum": [
                     "lead.created",
                     "lead.stage_changed",
+                    "lead.dnc_changed",
                     "call.completed",
                     "call.missed"
                   ],
@@ -15625,6 +15727,7 @@
                   "enum": [
                     "off",
                     "not_running",
+                    "checking",
                     "running",
                     "needs_reconnect",
                     "failing"
@@ -20394,6 +20497,231 @@
         ],
         "type": "object"
       },
+      "hubspotImportStatus": {
+        "properties": {
+          "block": {
+            "enum": [
+              "not_connected",
+              "needs_reconnect",
+              "permission_missing"
+            ],
+            "nullable": true,
+            "type": "string"
+          },
+          "max_leads": {
+            "exclusiveMinimum": false,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "room": {
+            "exclusiveMinimum": false,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "run": {
+            "nullable": true,
+            "properties": {
+              "counts": {
+                "properties": {
+                  "created": {
+                    "exclusiveMinimum": false,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "existing": {
+                    "exclusiveMinimum": false,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "gone": {
+                    "exclusiveMinimum": false,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "invalid_phone": {
+                    "exclusiveMinimum": false,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "no_phone": {
+                    "exclusiveMinimum": false,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "read": {
+                    "exclusiveMinimum": false,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "updated": {
+                    "default": 0,
+                    "exclusiveMinimum": false,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "read",
+                  "created",
+                  "existing",
+                  "no_phone",
+                  "invalid_phone",
+                  "gone"
+                ],
+                "type": "object"
+              },
+              "failure": {
+                "enum": [
+                  "list_gone",
+                  "funnel_gone",
+                  "not_connected",
+                  "not_in_plan",
+                  "permission",
+                  "unreachable",
+                  "interrupted"
+                ],
+                "nullable": true,
+                "type": "string"
+              },
+              "finished_at": {
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "funnel": {
+                "nullable": true,
+                "properties": {
+                  "id": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "type": "object"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "list": {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "size": {
+                    "exclusiveMinimum": false,
+                    "minimum": 0,
+                    "nullable": true,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "size"
+                ],
+                "type": "object"
+              },
+              "started_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "running",
+                  "done",
+                  "failed"
+                ],
+                "type": "string"
+              },
+              "stopped": {
+                "enum": [
+                  "plan_limit",
+                  "max_leads",
+                  "max_read"
+                ],
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "status",
+              "list",
+              "funnel",
+              "counts",
+              "stopped",
+              "failure",
+              "started_at",
+              "finished_at"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "block",
+          "run",
+          "room",
+          "max_leads"
+        ],
+        "type": "object"
+      },
+      "hubspotListsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "manual",
+                    "dynamic",
+                    "snapshot"
+                  ],
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "size": {
+                  "exclusiveMinimum": false,
+                  "minimum": 0,
+                  "nullable": true,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "kind",
+                "size"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "more"
+        ],
+        "type": "object"
+      },
       "impersonationContext": {
         "properties": {
           "expires_at": {
@@ -20679,6 +21007,65 @@
           "agent_id",
           "sip",
           "carrier_consent"
+        ],
+        "type": "object"
+      },
+      "integrationBackfillResponse": {
+        "properties": {
+          "queued": {
+            "exclusiveMinimum": false,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "remaining": {
+            "exclusiveMinimum": false,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued",
+          "remaining"
+        ],
+        "type": "object"
+      },
+      "integrationBackfillStatus": {
+        "properties": {
+          "block": {
+            "enum": [
+              "not_connected",
+              "automation_off"
+            ],
+            "nullable": true,
+            "type": "string"
+          },
+          "eligible": {
+            "exclusiveMinimum": false,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max": {
+            "exclusiveMinimum": false,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "per_minute": {
+            "exclusiveMinimum": false,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "sending": {
+            "exclusiveMinimum": false,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "eligible",
+          "sending",
+          "block",
+          "max",
+          "per_minute"
         ],
         "type": "object"
       },
@@ -21355,6 +21742,59 @@
           "attempts": {
             "type": "integer"
           },
+          "consent": {
+            "default": null,
+            "nullable": true,
+            "properties": {
+              "evidence": {
+                "nullable": true,
+                "type": "string"
+              },
+              "given_at": {
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "given_by": {
+                "nullable": true,
+                "type": "string"
+              },
+              "recorded_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "recorded_by_name": {
+                "nullable": true,
+                "type": "string"
+              },
+              "recorded_by_user_id": {
+                "format": "uuid",
+                "nullable": true,
+                "type": "string"
+              },
+              "source": {
+                "enum": [
+                  "web_form",
+                  "phone_optin",
+                  "written",
+                  "existing_customer",
+                  "other",
+                  "call"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "source",
+              "given_by",
+              "given_at",
+              "evidence",
+              "recorded_by_user_id",
+              "recorded_by_name",
+              "recorded_at"
+            ],
+            "type": "object"
+          },
           "consent_at": {
             "format": "date-time",
             "nullable": true,
@@ -21367,9 +21807,61 @@
               "written",
               "existing_customer",
               "other",
+              "call",
               "none"
             ],
             "type": "string"
+          },
+          "consent_suggested": {
+            "default": false,
+            "type": "boolean"
+          },
+          "consent_suggestion": {
+            "default": null,
+            "nullable": true,
+            "properties": {
+              "agent_question": {
+                "nullable": true,
+                "type": "string"
+              },
+              "call_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "call_id": {
+                "type": "string"
+              },
+              "caller_number": {
+                "nullable": true,
+                "type": "string"
+              },
+              "caller_words": {
+                "type": "string"
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "expires_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "call_id",
+              "call_at",
+              "agent_question",
+              "caller_words",
+              "caller_number",
+              "expires_at",
+              "created_at"
+            ],
+            "type": "object"
           },
           "contact": {
             "properties": {
@@ -21733,7 +22225,8 @@
                     "dnc",
                     "handoff",
                     "stuck",
-                    "merge"
+                    "merge",
+                    "consent"
                   ],
                   "type": "string"
                 }
@@ -21916,7 +22409,8 @@
               "dnc",
               "handoff",
               "stuck",
-              "merge"
+              "merge",
+              "consent"
             ],
             "type": "string"
           }
@@ -21960,9 +22454,14 @@
                           "written",
                           "existing_customer",
                           "other",
+                          "call",
                           "none"
                         ],
                         "type": "string"
+                      },
+                      "consent_suggested": {
+                        "default": false,
+                        "type": "boolean"
                       },
                       "contact": {
                         "properties": {
@@ -22660,9 +23159,14 @@
                     "written",
                     "existing_customer",
                     "other",
+                    "call",
                     "none"
                   ],
                   "type": "string"
+                },
+                "consent_suggested": {
+                  "default": false,
+                  "type": "boolean"
                 },
                 "contact": {
                   "properties": {
@@ -25823,6 +26327,41 @@
         ],
         "type": "object"
       },
+      "recordLeadConsentRequest": {
+        "properties": {
+          "evidence": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "given_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "given_by": {
+            "maxLength": 160,
+            "minLength": 1,
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "web_form",
+              "phone_optin",
+              "written",
+              "existing_customer",
+              "other"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "given_by",
+          "given_at",
+          "evidence"
+        ],
+        "type": "object"
+      },
       "recordingResponse": {
         "properties": {
           "download_url": {
@@ -25842,6 +26381,15 @@
           "url",
           "expires_at"
         ],
+        "type": "object"
+      },
+      "rejectConsentSuggestionRequest": {
+        "properties": {
+          "reason": {
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "releasedResponse": {
@@ -26459,6 +27007,23 @@
           "last_login_at",
           "created_at",
           "bound"
+        ],
+        "type": "object"
+      },
+      "startHubSpotImportRequest": {
+        "properties": {
+          "funnel_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "list_id": {
+            "pattern": "^\\d{1,20}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "list_id",
+          "funnel_id"
         ],
         "type": "object"
       },
@@ -28357,6 +28922,16 @@
           "agent_name",
           "language"
         ],
+        "type": "object"
+      },
+      "withdrawLeadConsentRequest": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "workspaceChecklist": {
@@ -45944,6 +46519,85 @@
         ]
       }
     },
+    "/automations/failures": {
+      "get": {
+        "description": "Spec Settings → Integrations.",
+        "operationId": "listAutomationFailures",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/automationFailuresResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "The sends of the last 7 days that did not reach the other app, newest first, 20 at most: the lead, the automation and a kind of cause",
+        "tags": [
+          "integrations"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
     "/automations/{id}": {
       "put": {
         "description": "Spec Settings → Integrations.",
@@ -50472,6 +51126,180 @@
         ]
       }
     },
+    "/integrations/hubspot/backfill": {
+      "get": {
+        "description": "Spec ADR 0055.",
+        "operationId": "getHubSpotBackfill",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/integrationBackfillStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "How many leads from before the connection could be sent to HubSpot, how many sends are waiting, and what stops a request",
+        "tags": [
+          "integrations"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      },
+      "post": {
+        "description": "Spec ADR 0055.",
+        "operationId": "startHubSpotBackfill",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/integrationBackfillResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {EMAIL_UNVERIFIED, FORBIDDEN_ROLE, INTEGRATION_NOT_IN_PLAN, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "EMAIL_UNVERIFIED",
+              "FORBIDDEN_ROLE",
+              "INTEGRATION_NOT_IN_PLAN",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {CONFLICT, INTEGRATION_NOT_CONNECTED}",
+            "x-error-codes": [
+              "CONFLICT",
+              "INTEGRATION_NOT_CONNECTED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Queue the leads from before the connection for HubSpot: open and parked leads with no contact linked, 5,000 a request at most, sent at about 100 a minute; a repeat queues only what is left",
+        "tags": [
+          "integrations"
+        ],
+        "x-auth": "workspace",
+        "x-email-verified": true,
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
     "/integrations/hubspot/callback": {
       "get": {
         "description": "Spec ADR 0055.",
@@ -50582,6 +51410,352 @@
         "x-auth": "workspace",
         "x-client": false,
         "x-email-verified": true,
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    "/integrations/hubspot/import": {
+      "get": {
+        "description": "Spec ADR 0055.",
+        "operationId": "getHubSpotImport",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/hubspotImportStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "The newest run that brought HubSpot contacts in as leads (running or finished, with its counts), what stops a new one, and the leads the plan still has room for",
+        "tags": [
+          "integrations"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      },
+      "post": {
+        "description": "Spec ADR 0055.",
+        "operationId": "startHubSpotImport",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/startHubSpotImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/hubspotImportStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {PLAN_LIMIT, WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "PLAN_LIMIT",
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {EMAIL_UNVERIFIED, FORBIDDEN_ROLE, INTEGRATION_NOT_IN_PLAN, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "EMAIL_UNVERIFIED",
+              "FORBIDDEN_ROLE",
+              "INTEGRATION_NOT_IN_PLAN",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {IMPORT_IN_PROGRESS, INTEGRATION_NOT_CONNECTED, INTEGRATION_PERMISSION_MISSING, INTEGRATION_RECONNECT_REQUIRED}",
+            "x-error-codes": [
+              "IMPORT_IN_PROGRESS",
+              "INTEGRATION_NOT_CONNECTED",
+              "INTEGRATION_PERMISSION_MISSING",
+              "INTEGRATION_RECONNECT_REQUIRED"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_CONFIGURED, UPSTREAM_UNAVAILABLE}",
+            "x-error-codes": [
+              "NOT_CONFIGURED",
+              "UPSTREAM_UNAVAILABLE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Bring the contacts of one HubSpot list into a funnel as leads, by a job that the `run` in the answer follows: a contact with a real phone number and no lead in the funnel becomes a lead with no consent to be called; 5,000 new leads a run, one run at a time",
+        "tags": [
+          "integrations"
+        ],
+        "x-auth": "workspace",
+        "x-email-verified": true,
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    "/integrations/hubspot/lists": {
+      "get": {
+        "description": "Spec ADR 0055.",
+        "operationId": "getHubSpotLists",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/hubspotListsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, INTEGRATION_NOT_IN_PLAN, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "INTEGRATION_NOT_IN_PLAN",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INTEGRATION_NOT_CONNECTED, INTEGRATION_PERMISSION_MISSING, INTEGRATION_RECONNECT_REQUIRED}",
+            "x-error-codes": [
+              "INTEGRATION_NOT_CONNECTED",
+              "INTEGRATION_PERMISSION_MISSING",
+              "INTEGRATION_RECONNECT_REQUIRED"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_CONFIGURED, UPSTREAM_UNAVAILABLE}",
+            "x-error-codes": [
+              "NOT_CONFIGURED",
+              "UPSTREAM_UNAVAILABLE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "The contact lists of the connected HubSpot account, read from HubSpot now, by name when `query` is given; one page of 100",
+        "tags": [
+          "integrations"
+        ],
+        "x-auth": "workspace",
         "x-roles": [
           "owner",
           "admin"
@@ -52860,6 +54034,539 @@
           }
         ],
         "summary": "C1/C2 — edit the person, the owner, tags, interest, value, card fields, or pause dialing",
+        "tags": [
+          "leads"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor"
+        ]
+      }
+    },
+    "/leads/{id}/consent": {
+      "post": {
+        "description": "Spec CRM §15, ADR 0053 §17.",
+        "operationId": "recordLeadConsent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/recordLeadConsentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/leadDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {DNC_LISTED}",
+            "x-error-codes": [
+              "DNC_LISTED"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Record calling consent on a lead: who agreed, when, how and the evidence. A new consent record; this lead only; places and queues no call",
+        "tags": [
+          "leads"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor"
+        ]
+      }
+    },
+    "/leads/{id}/consent-suggestions/{suggestionId}/confirm": {
+      "post": {
+        "description": "Spec CRM §15, ADR 0053 §18.",
+        "operationId": "confirmLeadConsentSuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "suggestionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/leadDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {CONSENT_SUGGESTION_SETTLED, DNC_LISTED}",
+            "x-error-codes": [
+              "CONSENT_SUGGESTION_SETTLED",
+              "DNC_LISTED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Confirm calling consent the after-call read heard on a call: the member's confirmation writes the consent record, with the words heard; places no call",
+        "tags": [
+          "leads"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor"
+        ]
+      }
+    },
+    "/leads/{id}/consent-suggestions/{suggestionId}/reject": {
+      "post": {
+        "description": "Spec CRM §15, ADR 0053 §18.",
+        "operationId": "rejectLeadConsentSuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "suggestionId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/rejectConsentSuggestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/leadDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {CONSENT_SUGGESTION_SETTLED}",
+            "x-error-codes": [
+              "CONSENT_SUGGESTION_SETTLED"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Reject a consent suggestion: it is closed and the lead's consent is unchanged",
+        "tags": [
+          "leads"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin",
+          "editor"
+        ]
+      }
+    },
+    "/leads/{id}/consent/withdraw": {
+      "post": {
+        "description": "Spec CRM §15, ADR 0053 §17.",
+        "operationId": "withdrawLeadConsent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/withdrawLeadConsentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/leadDetail"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_FOUND}",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {VALIDATION_FAILED}",
+            "x-error-codes": [
+              "VALIDATION_FAILED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Remove a lead's calling consent: a withdrawn record beside the kept history, the lead back to none, its queued calls cancelled",
         "tags": [
           "leads"
         ],

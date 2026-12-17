@@ -23,7 +23,8 @@ import type { WorkspaceContext } from '../auth';
  * mapping. Pure, so the table, the board and the export cannot read a lead differently.
  */
 
-export const LEAD_INCLUDE = { contact: true } as const;
+/** The waiting consent suggestion rides along, so the list can say one is there (ADR 0053 §18). */
+export const LEAD_INCLUDE = { contact: true, consentSuggestions: { where: { status: 'pending' }, select: { id: true, expiresAt: true } } } as const;
 export type LeadRow = Prisma.LeadGetPayload<{ include: typeof LEAD_INCLUDE }>;
 type ActivityRow = Prisma.LeadActivityGetPayload<object>;
 
@@ -115,6 +116,7 @@ export function toSummary(row: LeadRow, viewerRole: WorkspaceContext['role'], dn
     source: row.source,
     consent_source: parsed(consentSource, row.consentSource, 'none'),
     consent_at: iso(row.consentAt),
+    consent_suggested: row.consentSuggestions.some((s) => s.expiresAt.getTime() > Date.now()),
     interest_level: row.interestLevel,
     status: row.status,
     lost_reason: parsed(lostReason.nullable(), row.lostReason, null),

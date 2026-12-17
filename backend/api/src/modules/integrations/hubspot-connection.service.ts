@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { type Prisma, withWorkspace } from '@portal/db';
+import { type Prisma, adminDb, withWorkspace } from '@portal/db';
 import {
   HUBSPOT_SCOPES,
   type IntegrationConnectResponse,
@@ -18,7 +18,7 @@ import type { WorkspaceContext } from '../auth';
 import { PlatformConfigService } from '../config';
 import { EnvelopeUnreadable, IntegrationTokenCipher } from '../crypto';
 import { RedisCache, redisKeys } from '../redis';
-import { HubSpotGateway, HubSpotGrantRevoked, HubSpotUnavailable, errorWords } from './hubspot.gateway';
+import { HubSpotGateway, HubSpotGrantRevoked, HubSpotRejected, HubSpotUnavailable, errorWords } from './hubspot.gateway';
 
 const PROVIDER = 'hubspot';
 
@@ -60,6 +60,17 @@ const CONNECTION_VIEW = {
   connectedAt: true,
   connector: { select: { name: true, email: true } },
 } satisfies Prisma.IntegrationConnectionSelect;
+
+/** A search no contact can match: the reserved `.invalid` domain is never a real address. */
+const CHECK_LOOKUP = { email: 'connection-check@oraly.invalid', phone: null, nationalPhone: null };
+/** An unproved connection is checked again this long after a failed check: quickly at first, then rarely. */
+const CHECK_RETRY_MS = 2 * 60_000;
+const CHECK_RETRY_SLOW_MS = 30 * 60_000;
+/** Connections handed to the queue for a check by one tick. */
+const CHECK_TICK_MAX = 50;
+
+/** `not_connected`: there is no usable connection to check (none, or one waiting to be reconnected). */
+export type ConnectionCheckOutcome = 'verified' | 'failed' | 'not_connected';
 
 const byWorkspace = (workspaceId: string) => ({ tenantId_provider: { tenantId: workspaceId, provider: PROVIDER } });
 
@@ -178,8 +189,10 @@ export class HubSpotConnectionService {
         status: 'active',
         connectedBy: started.userId,
         connectedAt: new Date(),
+        // Another account has proved nothing yet. The same account again keeps what it proved.
+        ...(sameAccount ? {} : { verifiedAt: null, ...CHECK_CLEARED }),
       };
-      await withWorkspace(started.workspaceId, async (db) => {
+      const connectionId = await withWorkspace(started.workspaceId, async (db) => {
         const row = await db.integrationConnection.upsert({
           where: byWorkspace(started.workspaceId),
           create: { tenantId: started.workspaceId, provider: PROVIDER, ...data },
@@ -201,8 +214,11 @@ export class HubSpotConnectionService {
             metaJson: { provider: PROVIDER, account: accountId, account_name: account?.domain ?? null, same_account: before.existing ? sameAccount : null },
           },
         });
+        return row.id;
       });
       if (superseded) await this.hubspot.revoke(superseded);
+      // The connection stands whatever the check finds; a check that fails here is tried again by the tick.
+      await this.checkWith(started.workspaceId, connectionId, issued.accessToken).catch(() => undefined);
       return 'connected';
     } catch (error) {
       return await this.abandon(grant, 'failed', error instanceof Error ? error.message : 'unknown error');
@@ -284,6 +300,72 @@ export class HubSpotConnectionService {
     }
   }
 
+  /**
+   * Proves the connection without touching a contact: a fresh token, our own contact
+   * properties made (a write to the account's schema, harmless to repeat) and one search that
+   * matches nobody (a read). Passing sets `verified_at`, which is what lets an automation read
+   * `running`. A failure is recorded as what it met and the connection is left as it was.
+   */
+  async verify(workspaceId: string, now = new Date()): Promise<ConnectionCheckOutcome> {
+    let access: HubSpotAccess;
+    try {
+      access = await this.accessFor(workspaceId);
+    } catch (error) {
+      if (error instanceof AppError && (error.code === 'INTEGRATION_NOT_CONNECTED' || error.code === 'INTEGRATION_RECONNECT_REQUIRED' || error.code === 'NOT_CONFIGURED')) return 'not_connected';
+      const why = error instanceof AppError && error.cause instanceof AccessFailure ? error.cause : new AccessFailure('token', null, null);
+      await this.checkFailed(workspaceId, null, why, now);
+      return 'failed';
+    }
+    return this.checkWith(workspaceId, access.connectionId, access.accessToken, now);
+  }
+
+  private async checkWith(workspaceId: string, connectionId: string, accessToken: string, now = new Date()): Promise<ConnectionCheckOutcome> {
+    try {
+      await this.hubspot.ensureContactProperties(accessToken);
+      await this.hubspot.findContacts(accessToken, CHECK_LOOKUP);
+    } catch (error) {
+      const why =
+        error instanceof HubSpotUnavailable || error instanceof HubSpotRejected
+          ? new AccessFailure(error.step, error.status, error.detail)
+          : new AccessFailure('check', null, errorWords(error instanceof Error ? error.name : null));
+      this.log.warn(`integration connection ${connectionId}: the check did not pass (${[why.step, why.status === null ? null : `HTTP ${why.status}`, why.detail].filter(Boolean).join(', ')})`);
+      await this.checkFailed(workspaceId, connectionId, why, now);
+      return 'failed';
+    }
+    await withWorkspace(workspaceId, (db) => db.integrationConnection.updateMany({ where: { id: connectionId, tenantId: workspaceId }, data: { verifiedAt: now, ...CHECK_CLEARED } }));
+    return 'verified';
+  }
+
+  private async checkFailed(workspaceId: string, connectionId: string | null, why: AccessFailure, now: Date): Promise<void> {
+    await withWorkspace(workspaceId, (db) =>
+      db.integrationConnection.updateMany({
+        where: { tenantId: workspaceId, provider: PROVIDER, ...(connectionId ? { id: connectionId } : {}) },
+        data: { checkedAt: now, checkAttempts: { increment: 1 }, checkStep: why.step, checkStatus: why.status, checkError: why.detail },
+      }),
+    );
+  }
+
+  /** A lead that arrived proves the connection as well as a check does. Writes only while it is unproved. */
+  async markDelivered(workspaceId: string, connectionId: string, now = new Date()): Promise<void> {
+    await adminDb.integrationConnection.updateMany({ where: { id: connectionId, tenantId: workspaceId, verifiedAt: null }, data: { verifiedAt: now, ...CHECK_CLEARED } });
+  }
+
+  /**
+   * The workspaces whose connection is still to be proved and is due a check: never checked,
+   * or last checked `CHECK_RETRY_MS` ago (`CHECK_RETRY_SLOW_MS` once it has failed
+   * `slowAfter` times). Crosses workspaces, for the tick.
+   */
+  async dueForCheck(slowAfter: number, now = new Date()): Promise<string[]> {
+    if (!this.available) return [];
+    const rows = await adminDb.integrationConnection.findMany({
+      where: connectionsDueWhere(slowAfter, now),
+      select: { tenantId: true },
+      orderBy: { checkedAt: { sort: 'asc', nulls: 'first' } },
+      take: CHECK_TICK_MAX,
+    });
+    return rows.map((row) => row.tenantId);
+  }
+
   private async markReconnect(workspaceId: string, connectionId: string, reason: string): Promise<void> {
     await withWorkspace(workspaceId, async (db) => {
       const { count } = await db.integrationConnection.updateMany({ where: { id: connectionId, tenantId: workspaceId, status: 'active' }, data: { status: 'needs_reconnect' } });
@@ -343,6 +425,22 @@ export class HubSpotConnectionService {
     }
   }
 }
+
+/** The connections `dueForCheck` hands out, as a filter. */
+export function connectionsDueWhere(slowAfter: number, now: Date): Prisma.IntegrationConnectionWhereInput {
+  return {
+    provider: PROVIDER,
+    status: 'active',
+    verifiedAt: null,
+    OR: [
+      { checkedAt: null },
+      { checkAttempts: { lt: slowAfter }, checkedAt: { lte: new Date(now.getTime() - CHECK_RETRY_MS) } },
+      { checkedAt: { lte: new Date(now.getTime() - CHECK_RETRY_SLOW_MS) } },
+    ],
+  };
+}
+
+const CHECK_CLEARED = { checkedAt: null, checkAttempts: 0, checkStep: null, checkStatus: null, checkError: null };
 
 function notConnected(): AppError {
   return new AppError('INTEGRATION_NOT_CONNECTED', 'HubSpot is not connected.');

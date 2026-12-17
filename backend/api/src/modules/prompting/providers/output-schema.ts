@@ -247,7 +247,7 @@ export const BRIEF_FROM_ANSWERS_JSON_SCHEMA = {
 export const CALL_READING_JSON_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['attempt_outcome', 'summary', 'sentiment', 'field_updates', 'objections', 'dnc_requested', 'stage_decision'],
+  required: ['attempt_outcome', 'summary', 'sentiment', 'field_updates', 'objections', 'dnc_requested', 'consent', 'stage_decision'],
   properties: {
     attempt_outcome: { type: 'string', enum: ['reached', 'no_answer', 'busy', 'voicemail', 'failed', 'wrong_number'] },
     summary: { type: 'string', description: 'What happened on the call, in at most 60 words.' },
@@ -269,6 +269,16 @@ export const CALL_READING_JSON_SCHEMA = {
     },
     objections: { type: 'array', items: { type: 'string' }, description: 'Concerns the caller raised, a few words each. Empty when none.' },
     dnc_requested: { type: 'boolean', description: 'True only when the caller asked not to be called again.' },
+    consent: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['agent_question', 'caller_reply'],
+      description: 'Where the caller agreed to be phoned by the business in future. Both empty when they did not.',
+      properties: {
+        agent_question: { type: 'string', description: 'The agent\'s question the caller answered, copied exactly. Empty when the caller offered it unasked, or when there is no agreement.' },
+        caller_reply: { type: 'string', description: 'The caller\'s words of agreement, copied exactly. Empty when there is no agreement.' },
+      },
+    },
     stage_decision: {
       type: 'object',
       additionalProperties: false,

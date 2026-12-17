@@ -405,16 +405,16 @@ model User {
   lastActiveAt      DateTime? @map("last_active_at")
   createdAt         DateTime  @default(now()) @map("created_at")
 
-  memberships          Membership[]
-  invitesSent          Invite[]              @relation("InviteInvitedBy")
-  auditEntries         AuditLog[]
-  notificationSettings NotificationSetting[]
-  calendarConnections  CalendarConnection[]
+  memberships            Membership[]
+  invitesSent            Invite[]                @relation("InviteInvitedBy")
+  auditEntries           AuditLog[]
+  notificationSettings   NotificationSetting[]
+  calendarConnections    CalendarConnection[]
   integrationConnections IntegrationConnection[]
-  agentVersions        AgentVersion[]
-  supportTickets       SupportTicket[]
-  notifications        Notification[]
-  termsAcceptances     TermsAcceptance[]
+  agentVersions          AgentVersion[]
+  supportTickets         SupportTicket[]
+  notifications          Notification[]
+  termsAcceptances       TermsAcceptance[]
 
   @@map("users")
 }
@@ -484,57 +484,58 @@ model Tenant {
   outboundSettingsJson  Json?     @map("outbound_settings_json")
   createdAt             DateTime  @default(now()) @map("created_at")
 
-  memberships          Membership[]
-  invites              Invite[]
-  auditLog             AuditLog[]
-  notificationSettings NotificationSetting[]
-  agents               Agent[]
-  knowledgeSources     KnowledgeSource[]
-  phonePlans           PhonePlan[]
-  phoneNumbers         PhoneNumber[]
-  calls                Call[]
-  invoices             Invoice[]
-  creditLots           CreditLot[]
-  creditLedger         CreditLedger[]
-  purchases            Purchase[]
-  jobs                 Job[]
-  webhookEvents        WebhookEvent[]
-  alerts               Alert[]
-  notifications        Notification[]
-  customDeal           CustomDeal?            @relation("TenantCustomDeal", fields: [customDealId], references: [id], onDelete: SetNull)
-  customDeals          CustomDeal[]           @relation("CustomDealTenant")
-  overrides            TenantOverride?
-  notes                CustomerNote[]
-  flags                CustomerFlag[]
-  creditAdjustments    CreditAdjustment[]
-  impersonations       ImpersonationSession[]
-  fraudReviews         FraudReview[]
-  dataRequests         DataRequest[]
-  supportTickets       SupportTicket[]
-  staffAuditLog        StaffAuditLog[]
-  outboundCalls        OutboundCall[]
-  dncEntries           DncEntry[]
-  calendarConnection   CalendarConnection?
-  bookingSetting       BookingSetting?
-  bookings             Booking[]
-  funnels              Funnel[]
-  stages               Stage[]
-  contacts             Contact[]
-  leadLists            LeadList[]
-  leads                Lead[]
-  intakeChannels       IntakeChannel[]
-  importJobs           ImportJob[]
-  importRows           ImportRow[]
-  callQueue            CallQueue[]
-  dialAttempts         DialAttempt[]
-  stageHistory         StageHistory[]
-  leadActivities       LeadActivity[]
-  consentRecords       ConsentRecord[]
-  reviewItems          ReviewItem[]
-  leadTasks            LeadTask[]
-  workspaceAutomations WorkspaceAutomation[]
+  memberships            Membership[]
+  invites                Invite[]
+  auditLog               AuditLog[]
+  notificationSettings   NotificationSetting[]
+  agents                 Agent[]
+  knowledgeSources       KnowledgeSource[]
+  phonePlans             PhonePlan[]
+  phoneNumbers           PhoneNumber[]
+  calls                  Call[]
+  invoices               Invoice[]
+  creditLots             CreditLot[]
+  creditLedger           CreditLedger[]
+  purchases              Purchase[]
+  jobs                   Job[]
+  webhookEvents          WebhookEvent[]
+  alerts                 Alert[]
+  notifications          Notification[]
+  customDeal             CustomDeal?             @relation("TenantCustomDeal", fields: [customDealId], references: [id], onDelete: SetNull)
+  customDeals            CustomDeal[]            @relation("CustomDealTenant")
+  overrides              TenantOverride?
+  notes                  CustomerNote[]
+  flags                  CustomerFlag[]
+  creditAdjustments      CreditAdjustment[]
+  impersonations         ImpersonationSession[]
+  fraudReviews           FraudReview[]
+  dataRequests           DataRequest[]
+  supportTickets         SupportTicket[]
+  staffAuditLog          StaffAuditLog[]
+  outboundCalls          OutboundCall[]
+  dncEntries             DncEntry[]
+  calendarConnection     CalendarConnection?
+  bookingSetting         BookingSetting?
+  bookings               Booking[]
+  funnels                Funnel[]
+  stages                 Stage[]
+  contacts               Contact[]
+  leadLists              LeadList[]
+  leads                  Lead[]
+  intakeChannels         IntakeChannel[]
+  importJobs             ImportJob[]
+  importRows             ImportRow[]
+  callQueue              CallQueue[]
+  dialAttempts           DialAttempt[]
+  stageHistory           StageHistory[]
+  leadActivities         LeadActivity[]
+  consentRecords         ConsentRecord[]
+  consentSuggestions     ConsentSuggestion[]
+  reviewItems            ReviewItem[]
+  leadTasks              LeadTask[]
+  workspaceAutomations   WorkspaceAutomation[]
   integrationConnections IntegrationConnection[]
-  playbooks            Playbook[]
+  playbooks              Playbook[]
 
   @@index([planTier])
   @@index([createdAt])
@@ -2235,6 +2236,8 @@ model Lead {
   stage   Stage     @relation(fields: [stageId], references: [id])
   list    LeadList? @relation(fields: [listId], references: [id], onDelete: SetNull)
 
+  consentSuggestions ConsentSuggestion[]
+
   @@index([tenantId, funnelId, stageId])
   @@index([tenantId, listId, position])
   @@index([tenantId, createdAt(sort: Desc)])
@@ -2439,6 +2442,8 @@ model ConsentRecord {
   source           String
   capturedAt       DateTime? @map("captured_at")
   evidenceText     String?   @map("evidence_text")
+  /// Who agreed, as the member recording it was told.
+  givenBy          String?   @map("given_by")
   importJobId      String?   @map("import_job_id") @db.Uuid
   callId           String?   @map("call_id")
   attestedByUserId String?   @map("attested_by_user_id") @db.Uuid
@@ -2471,6 +2476,36 @@ model ReviewItem {
   @@index([tenantId, status, createdAt])
   @@index([leadId])
   @@map("review_items")
+}
+
+/// Calling consent the after-call read heard on a call of ours (ADR 0053 §18). It grants
+/// nothing: a member confirms it, and that writes the `consent_records` row.
+model ConsentSuggestion {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId        String    @map("tenant_id") @db.Uuid
+  leadId          String    @map("lead_id") @db.Uuid
+  contactId       String    @map("contact_id") @db.Uuid
+  callId          String    @unique @map("call_id")
+  callAt          DateTime  @map("call_at")
+  callerNumber    String?   @map("caller_number")
+  agentQuestion   String?   @map("agent_question")
+  callerWords     String?   @map("caller_words")
+  /// pending | confirmed | rejected | cancelled | expired
+  status          String    @default("pending")
+  /// withdrawn | dnc | lead_gone | superseded
+  cancelReason    String?   @map("cancel_reason")
+  rejectReason    String?   @map("reject_reason")
+  resolvedBy      String?   @map("resolved_by") @db.Uuid
+  resolvedAt      DateTime? @map("resolved_at")
+  consentRecordId String?   @map("consent_record_id") @db.Uuid
+  expiresAt       DateTime  @map("expires_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  lead   Lead   @relation(fields: [leadId], references: [id])
+
+  @@index([tenantId, status])
+  @@map("consent_suggestions")
 }
 
 /// Something a person must do for a lead (CRM §3). Table name is the spec's.
@@ -2524,7 +2559,7 @@ model IntegrationAutomation {
   id          String   @id
   name        String
   description String
-  /// lead.created | lead.stage_changed | call.completed | call.missed
+  /// lead.created | lead.stage_changed | lead.dnc_changed | call.completed | call.missed
   event       String
   appName     String   @map("app_name")
   position    Int      @default(0)
@@ -2557,22 +2592,30 @@ model WorkspaceAutomation {
 /// ADR 0055: a workspace's connection to another product (HubSpot). One per workspace per
 /// provider. The refresh token is an envelope, never the token; access tokens are not stored.
 model IntegrationConnection {
-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  tenantId         String   @map("tenant_id") @db.Uuid
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
   /// hubspot
   provider         String
   /// The account as the provider names it (a HubSpot account id).
-  accountId        String   @map("account_id")
-  accountName      String?  @map("account_name")
-  accountEmail     String?  @map("account_email")
-  refreshTokenJson Json     @map("refresh_token_json")
-  scopes           String[] @default([])
+  accountId        String    @map("account_id")
+  accountName      String?   @map("account_name")
+  accountEmail     String?   @map("account_email")
+  refreshTokenJson Json      @map("refresh_token_json")
+  scopes           String[]  @default([])
   /// active | needs_reconnect
-  status           String   @default("active")
-  connectedBy      String?  @map("connected_by") @db.Uuid
-  connectedAt      DateTime @default(now()) @map("connected_at")
-  createdAt        DateTime @default(now()) @map("created_at")
-  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
+  status           String    @default("active")
+  connectedBy      String?   @map("connected_by") @db.Uuid
+  connectedAt      DateTime  @default(now()) @map("connected_at")
+  /// When the connection was proved to work: a check passed, or a lead arrived over it. Null until then.
+  verifiedAt       DateTime? @map("verified_at")
+  /// The last check that failed: when, how many in a row, and what it met (never a response body).
+  checkedAt        DateTime? @map("checked_at")
+  checkAttempts    Int       @default(0) @map("check_attempts")
+  checkStep        String?   @map("check_step")
+  checkStatus      Int?      @map("check_status")
+  checkError       String?   @map("check_error")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at")
 
   tenant    Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   connector User?  @relation(fields: [connectedBy], references: [id], onDelete: SetNull)
@@ -2591,7 +2634,43 @@ model IntegrationLink {
   createdAt  DateTime @default(now()) @map("created_at")
 
   @@unique([tenantId, provider, leadId], map: "integration_links_tenant_provider_lead_key")
+  @@index([tenantId, provider, externalId], map: "integration_links_external_idx")
   @@map("integration_links")
+}
+
+/// One run that brings the contacts of a list in another product in as leads (ADR 0055,
+/// inbound). One `running` row per workspace and product (partial unique index, hand-written).
+model IntegrationImport {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  provider          String
+  externalListId    String    @map("external_list_id")
+  externalListName  String?   @map("external_list_name")
+  externalListSize  Int?      @map("external_list_size")
+  funnelId          String?   @map("funnel_id") @db.Uuid
+  /// running | done | failed
+  status            String    @default("running")
+  /// Where the next page of the list starts; null before the first page.
+  cursor            String?
+  readCount         Int       @default(0) @map("read_count")
+  createdCount      Int       @default(0) @map("created_count")
+  existingCount     Int       @default(0) @map("existing_count")
+  /// Existing leads that had an empty detail filled from the contact.
+  updatedCount      Int       @default(0) @map("updated_count")
+  noPhoneCount      Int       @default(0) @map("no_phone_count")
+  invalidPhoneCount Int       @default(0) @map("invalid_phone_count")
+  goneCount         Int       @default(0) @map("gone_count")
+  /// Why a finished run ended before the end of the list: plan_limit | max_leads | max_read.
+  stopped           String?
+  /// Why a failed run failed (`hubspotImportFailure`). Never a response body.
+  failure           String?
+  startedBy         String?   @map("started_by") @db.Uuid
+  finishedAt        DateTime? @map("finished_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  @@index([tenantId, createdAt(sort: Desc)], map: "integration_imports_tenant_created_idx")
+  @@map("integration_imports")
 }
 
 /// The outbox (ADR 0055 §7): one row per (automation, lead event), written by the trigger
@@ -2603,7 +2682,8 @@ model IntegrationDelivery {
   automationId   String    @map("automation_id")
   event          String
   leadId         String    @map("lead_id") @db.Uuid
-  stageHistoryId String    @map("stage_history_id") @db.Uuid
+  /// Null for an event that is not a stage event (do-not-call).
+  stageHistoryId String?   @map("stage_history_id") @db.Uuid
   dedupeKey      String    @unique(map: "integration_deliveries_dedupe_key") @map("dedupe_key")
   /// pending | sent | skipped | ambiguous | failed
   status         String    @default("pending")

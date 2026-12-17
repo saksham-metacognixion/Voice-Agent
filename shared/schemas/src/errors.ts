@@ -95,6 +95,10 @@ export const ErrorCode = {
   INTEGRATION_NOT_CONNECTED: 'INTEGRATION_NOT_CONNECTED',
   /** ADR 0055: the product refused our stored grant; the owner has to connect again. */
   INTEGRATION_RECONNECT_REQUIRED: 'INTEGRATION_RECONNECT_REQUIRED',
+  /** ADR 0055 inbound: the connection was made before we asked for a permission this needs; the owner connects again. */
+  INTEGRATION_PERMISSION_MISSING: 'INTEGRATION_PERMISSION_MISSING',
+  /** ADR 0055 inbound: a run that brings contacts in is already going for this workspace. */
+  IMPORT_IN_PROGRESS: 'IMPORT_IN_PROGRESS',
   KYC_REQUIRED: 'KYC_REQUIRED',
   KYC_PENDING: 'KYC_PENDING',
   KYC_REJECTED: 'KYC_REJECTED',
@@ -111,6 +115,7 @@ export const ErrorCode = {
   STAGE_HAS_HISTORY: 'STAGE_HAS_HISTORY',
   /** ADR 0053: the person already has an open or parked lead in that funnel (one per contact per funnel). */
   LEAD_EXISTS: 'LEAD_EXISTS',
+  CONSENT_SUGGESTION_SETTLED: 'CONSENT_SUGGESTION_SETTLED',
   /** D16: a SIP re-verify is already running for this number. */
   SIP_VERIFY_IN_PROGRESS: 'SIP_VERIFY_IN_PROGRESS',
   PURCHASES_PAUSED: 'PURCHASES_PAUSED',
@@ -279,6 +284,8 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   INTEGRATIONS_DISABLED: 403,
   INTEGRATION_NOT_CONNECTED: 409,
   INTEGRATION_RECONNECT_REQUIRED: 409,
+  INTEGRATION_PERMISSION_MISSING: 409,
+  IMPORT_IN_PROGRESS: 409,
   KYC_REQUIRED: 403,
   KYC_PENDING: 403,
   KYC_REJECTED: 403,
@@ -288,6 +295,7 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   STAGE_HAS_LEADS: 409,
   STAGE_HAS_HISTORY: 409,
   LEAD_EXISTS: 409,
+  CONSENT_SUGGESTION_SETTLED: 409,
   SIP_VERIFY_IN_PROGRESS: 409,
   PURCHASES_PAUSED: 409,
   PRICE_CHANGED: 409,

@@ -45,6 +45,12 @@ const modelStageDecision = z.object({
  * empty one means "nothing": optional properties are what made the structured-output
  * endpoint refuse a schema as too complex (ADR 0047).
  */
+/** Both empty when the caller agreed to nothing. `agent_question` alone is never consent. */
+const modelConsent = z.preprocess(
+  (value) => (value && typeof value === 'object' ? value : {}),
+  z.object({ agent_question: clip(400), caller_reply: clip(400) }),
+);
+
 export const modelCallReading = z.object({
   /** An outcome that is not one of ours decides nothing: `failed` is among the not-reached ones. */
   attempt_outcome: callOutcome.catch('failed'),
@@ -56,6 +62,8 @@ export const modelCallReading = z.object({
   ),
   objections: stringList(10, 200),
   dnc_requested: z.preprocess((value) => value === true, z.boolean()),
+  /** Where the caller agreed to be called by the business. A suggestion for a person, never a grant. */
+  consent: modelConsent,
   stage_decision: modelStageDecision,
 });
 export type ModelCallReading = z.infer<typeof modelCallReading>;
@@ -193,6 +201,73 @@ export function quotedInTranscript(quote: string, transcript: string): boolean {
     if (!NEGATIONS.has(before)) return true;
   }
   return false;
+}
+
+interface Turn {
+  agent: boolean;
+  text: string;
+}
+
+/** The transcript as turns, in order. Null when its lines carry no agent label to tell the speakers apart by. */
+function turnsOf(transcript: string): Turn[] | null {
+  const lines = transcript.split(/\r?\n/);
+  if (!lines.some((line) => AGENT_LABEL.test(line))) return null;
+  const turns: Turn[] = [];
+  for (const line of lines) {
+    if (SPEAKER_LABEL.test(line)) turns.push({ agent: AGENT_LABEL.test(line), text: line.replace(SPEAKER_LABEL, '') });
+    else if (turns.length) turns[turns.length - 1]!.text += ` ${line}`;
+  }
+  return turns;
+}
+
+export interface ConsentEvidence {
+  /** The agent's turn the caller answered, whole. Null when the caller offered consent unasked. */
+  agent_question: string | null;
+  /** The caller's turn, whole, as transcribed. */
+  caller_words: string;
+}
+
+/** A reply that is agreement only as the answer to a question. */
+const BARE_YES = /^(yes|yeah|yep|yup|sure|ok|okay|oui|d accord|ouais|نعم|أجل|ايوه|أيوه|تمام)( (please|thanks|thank you|s il vous pla[iî]t|merci))?$/u;
+
+/**
+ * Whether the model's "the caller agreed to be called" is in the transcript, and what a
+ * person will be shown of it (ADR 0053 §18). Pure. The model's quotes only point at turns:
+ * what is kept is the transcript's own text, the whole turn, never the model's wording.
+ *
+ * The reply must be the caller's, word for word. A reply of several words stands on its own
+ * when no question is quoted; a bare "yes" counts only as the caller's turn straight after
+ * the quoted question, which must be the agent's and must be a question. No speaker labels,
+ * a do-not-call request on the same call, or a reply after a negation: nothing.
+ */
+export function consentEvidence(reading: Pick<ModelCallReading, 'consent' | 'dnc_requested'>, transcript: string): ConsentEvidence | null {
+  if (reading.dnc_requested) return null;
+  const reply = plain(reading.consent.caller_reply);
+  if (!reply) return null;
+  const turns = turnsOf(transcript);
+  if (!turns) return null;
+  const question = plain(reading.consent.agent_question);
+  const has = (turn: Turn, needle: string) => ` ${plain(turn.text)} `.includes(` ${needle} `);
+  const negated = (turn: Turn, needle: string) => {
+    const hay = ` ${plain(turn.text)} `;
+    const before = hay.slice(0, hay.indexOf(` ${needle} `)).trim().split(' ').at(-1) ?? '';
+    return NEGATIONS.has(before);
+  };
+  const bare = BARE_YES.test(reply);
+
+  for (let i = 0; i < turns.length; i += 1) {
+    const turn = turns[i]!;
+    if (turn.agent || !has(turn, reply) || negated(turn, reply)) continue;
+    const asked = i > 0 && turns[i - 1]!.agent ? turns[i - 1]! : null;
+    if (question) {
+      // The quoted question must be the agent's line this turn answers, and must ask something.
+      if (!asked || !has(asked, question) || !asked.text.includes('?')) continue;
+      return { agent_question: asked.text.trim(), caller_words: turn.text.trim() };
+    }
+    if (bare || reply.split(' ').length < 4) continue;
+    return { agent_question: null, caller_words: turn.text.trim() };
+  }
+  return null;
 }
 
 /** A model's text value as the field's own type, or undefined when it is not one. */

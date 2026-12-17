@@ -1,5 +1,7 @@
 # QA cards to file: Funnels list and builder (CRM §10 C6, ADR 0053 §14)
 
+**Filed in ClickUp "Unit Testing" on 9 Dec 2026** (tag `adr-0053`). Do not file again.
+
 Not filed yet. List "Unit Testing" (`1300240000010014`), tag `adr-0053`, Test Framework
 Vitest. All ran green on 8 Dec 2026. The code is not committed yet, so no commit is named.
 

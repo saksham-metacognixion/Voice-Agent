@@ -497,10 +497,13 @@ export const leadStatus = z.enum(['open', 'won', 'lost', 'unreachable', 'bad_num
 export type LeadStatus = z.infer<typeof leadStatus>;
 
 /** CRM §6.2. `none` = never dialled (the card's "No consent" chip). */
-export const consentSource = z.enum(['web_form', 'phone_optin', 'written', 'existing_customer', 'other', 'none']);
+/** `call` is consent heard on a call of ours and confirmed by a member (ADR 0053 §18); it is never typed. */
+export const consentSource = z.enum(['web_form', 'phone_optin', 'written', 'existing_customer', 'other', 'call', 'none']);
 export type ConsentSource = z.infer<typeof consentSource>;
+/** What a person may state when they create a lead or record consent by hand. */
+export const typedConsentSource = consentSource.exclude(['call']);
 
-export const leadActivityType = z.enum(['import', 'rule', 'dial', 'call', 'stage', 'field_update', 'note', 'task', 'dnc', 'handoff', 'stuck', 'merge']);
+export const leadActivityType = z.enum(['import', 'rule', 'dial', 'call', 'stage', 'field_update', 'note', 'task', 'dnc', 'handoff', 'stuck', 'merge', 'consent']);
 export type LeadActivityType = z.infer<typeof leadActivityType>;
 
 export const leadActorType = z.enum(['ai', 'user', 'system']);
@@ -554,6 +557,8 @@ export const leadSummary = z.object({
   source: z.string().nullable(),
   consent_source: consentSource,
   consent_at: isoDateTime.nullable(),
+  /** True while a consent suggestion from a call waits for a member. */
+  consent_suggested: z.boolean().default(false),
   interest_level: z.number().int().min(1).max(5).nullable(),
   status: leadStatus,
   lost_reason: lostReason.nullable(),
@@ -610,7 +615,55 @@ export const leadLink = z.object({
 export type LeadLink = z.infer<typeof leadLink>;
 
 /** C2: the card, its fields with their origins, the linked leads and the newest timeline entries. */
+/** A way a person can have agreed to be called: every consent source but `none`. */
+export const grantedConsentSource = consentSource.exclude(['none']);
+export type GrantedConsentSource = z.infer<typeof grantedConsentSource>;
+
+/** The consent a lead holds now: its newest grant. History stays in `consent_records`. */
+export const leadConsent = z.object({
+  source: grantedConsentSource,
+  /** Who agreed. Null for consent given with the lead's creation or carried by a hand-off. */
+  given_by: z.string().nullable(),
+  given_at: isoDateTime.nullable(),
+  evidence: z.string().nullable(),
+  recorded_by_user_id: uuid.nullable(),
+  /** Co-members only: someone who has left reads as null. */
+  recorded_by_name: z.string().nullable(),
+  recorded_at: isoDateTime,
+});
+export type LeadConsent = z.infer<typeof leadConsent>;
+
+export const CONSENT_SUGGESTION_DAYS = 30;
+export const consentSuggestionStatus = z.enum(['pending', 'confirmed', 'rejected', 'cancelled', 'expired']);
+
+/**
+ * Consent the after-call read heard on a call of ours (ADR 0053 §18). A suggestion grants
+ * nothing: a member confirms it, and only that writes a consent record.
+ */
+export const consentSuggestion = z.object({
+  id: uuid,
+  call_id: z.string(),
+  /** When the call ended. */
+  call_at: isoDateTime,
+  /** The line the caller answered. Null when they offered consent unasked. */
+  agent_question: z.string().nullable(),
+  /** The caller's own words, as transcribed. */
+  caller_words: z.string(),
+  /** The number that was on the call; masked for a viewer. */
+  caller_number: z.string().nullable(),
+  expires_at: isoDateTime,
+  created_at: isoDateTime,
+});
+export type ConsentSuggestion = z.infer<typeof consentSuggestion>;
+
+export const rejectConsentSuggestionRequest = z.object({ reason: z.string().trim().max(300).optional() }).strict();
+export type RejectConsentSuggestionRequest = z.infer<typeof rejectConsentSuggestionRequest>;
+
 export const leadDetail = leadSummary.extend({
+  /** Null while `consent_source` is `none`. */
+  consent: leadConsent.nullable().default(null),
+  /** A suggestion waiting for a member. Null when there is none. */
+  consent_suggestion: consentSuggestion.nullable().default(null),
   fields: z.record(leadField),
   links: z.array(leadLink),
   /** Newest first, at most `LEAD_TIMELINE_MAX`, merged duplicates' entries included. */
@@ -712,7 +765,7 @@ export const createLeadRequest = z
     email: z.string().trim().email().max(254).optional(),
     company: z.string().trim().min(1).max(120).optional(),
     source: z.string().trim().min(1).max(120).optional(),
-    consent_source: consentSource.default('none'),
+    consent_source: typedConsentSource.default('none'),
     consent_at: isoDateTime.optional(),
     /** What the person agreed to and where, kept on the consent record. */
     consent_evidence: z.string().trim().min(1).max(500).optional(),
@@ -784,6 +837,25 @@ export type LeadHandoffRequest = z.infer<typeof leadHandoffRequest>;
 
 export const leadDncRequest = z.object({ reason: z.string().trim().min(1).max(200).optional() });
 export type LeadDncRequest = z.infer<typeof leadDncRequest>;
+
+export const LEAD_CONSENT_EVIDENCE_MAX = 500;
+
+/**
+ * POST /leads/:id/consent — calling consent recorded on a lead that exists: who agreed, when,
+ * how, and what they agreed to. It is this lead's alone, and it places no call.
+ */
+export const recordLeadConsentRequest = z.object({
+  source: typedConsentSource.exclude(['none']),
+  given_by: z.string().trim().min(1).max(160),
+  /** When the person agreed. Never later than now (the service's clock). */
+  given_at: isoDateTime,
+  evidence: z.string().trim().min(1).max(LEAD_CONSENT_EVIDENCE_MAX),
+});
+export type RecordLeadConsentRequest = z.infer<typeof recordLeadConsentRequest>;
+
+/** POST /leads/:id/consent/withdraw — a `withdrawn` record; the lead reads "none" again. */
+export const withdrawLeadConsentRequest = z.object({ reason: z.string().trim().min(1).max(LEAD_CONSENT_EVIDENCE_MAX).optional() });
+export type WithdrawLeadConsentRequest = z.infer<typeof withdrawLeadConsentRequest>;
 
 /** POST /leads/:id/merge — the duplicate `from_lead_id` is folded into this lead, in the same funnel. */
 export const leadMergeRequest = z.object({ from_lead_id: uuid });

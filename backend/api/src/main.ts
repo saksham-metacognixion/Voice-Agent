@@ -10,6 +10,7 @@ import { RedisCache, redisKeys } from './modules/redis';
 import { registerWebhookRawBody } from './modules/webhooks';
 import { assertPortalUrl, resolveAppEnv } from './common/env';
 import { allowedOrigins, registerRequestLimits } from './common/http/request-limits';
+import { registerRequestLog, requestId } from './common/http/request-log';
 
 async function bootstrap() {
   // Before anything binds a port: if the runtime connection is not RLS-enforced, every
@@ -21,7 +22,7 @@ async function bootstrap() {
     AppModule,
     // 32 MiB, up from Fastify's 1 MiB: a W4 knowledge file (≤ 20 MB) and a W2 document
     // (≤ 10 MB) travel as base64 in JSON, and the default refused any real PDF with a 413.
-    new FastifyAdapter({ logger: false, trustProxy: true, bodyLimit: 32 * 1024 * 1024 }),
+    new FastifyAdapter({ logger: false, trustProxy: true, bodyLimit: 32 * 1024 * 1024, genReqId: requestId }),
   );
 
   // Keep the exact request bytes for /webhooks/* and nothing else — provider signatures
@@ -36,8 +37,12 @@ async function bootstrap() {
     credentials: true,
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Authorization', 'Content-Type', 'X-Workspace-Id', 'Last-Event-ID'],
+    exposedHeaders: ['X-Request-Id'],
     maxAge: 600,
   });
+  // One line per failed request, and X-Request-Id on every answer (request-log.ts). First,
+  // so what the next hook refuses is logged with its id as well.
+  registerRequestLog(app);
   // §6.2: the origin check on state-changing requests and the per-IP request budget, before
   // routing and body parsing. /webhooks/* and /health* are never touched (request-limits.ts).
   const cache = app.get(RedisCache);
@@ -53,7 +58,7 @@ async function bootstrap() {
 }
 
 bootstrap().catch(async (error: unknown) => {
-  Logger.error(error instanceof Error ? error.message : String(error), undefined, 'Bootstrap');
+  Logger.error(error instanceof Error ? error.message : String(error), error instanceof Error ? error.stack : undefined, 'Bootstrap');
   await disconnect().catch(() => undefined);
   process.exit(1);
 });

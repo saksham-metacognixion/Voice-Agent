@@ -1814,8 +1814,8 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   created in the last `FUNNEL_CONVERSION_DAYS` that ever reached Won, null when none entered).
   Read once per request in `FunnelsService.facts()`. **The agent is read through
   `funnels.agent_id` and nothing writes it or `agents.funnel_id`**: which of the two decides
-  is owed the spec owner, so do not build a picker or a write on either. When the C1 board is
-  built, the Leads nav item moves from the funnels list to `/app/leads`.
+  is owed the spec owner, so do not build a picker or a write on either. The Leads nav item opens the
+  leads list at `/app/leads/` since 17 Dec; the C1 board will take that address.
 - **The C6 screens are `/app/leads/funnels/`** (list, and the builder at `?id=&stage=` via
   `funnelPath()`; ADR 0053 §14). The nav item is shown only with the `leads` flag
   (`visibleNav`). The builder edits drafts and Save sends only what changed (`stagePatch` /
@@ -1866,10 +1866,10 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   try goes through. `last_error` is single machine words only (`errorWords()` in the gateway: HubSpot's category, `timeout`, a socket code),
   never HubSpot's `message`, which quotes the contact's email or phone. A failed token refresh reaches the delivery as an `AccessFailure` on
   the error's `cause`. A refused request counts as a try. **Staff see them** on the console's Customer 360 `integrations` tab: `GET /admin/customers/:id/integrations` and `GET /admin/customers/:id/integration-deliveries?status=` (`AdminIntegrationsService`, reads on `adminDb`, any staff role; no token, no account email, the lead by id only). **The customer sees a kind, never the words**: `automationItem.last_failure` (`rate_limit | permission | rejected | unreachable | expired`, `deliveryFailureKindOf()` in `@portal/schemas`), only while the status is `failing`, shown as `statusFailingBecause.<kind>`.
-  Exit check: `test/d36-hubspot-deliveries.e2e.test.ts` (24). **Checked against a real HubSpot account on 14 Dec** (one test lead created, then moved): the property-group route, the
+  Exit check: `test/d36-hubspot-deliveries.e2e.test.ts` (44). **Checked against a real HubSpot account on 14 Dec** (one test lead created, then moved): the property-group route, the
   searchable phone fields, 400 `PROPERTY_DOESNT_EXIST` for an unknown property, 409 for an existing group, property or email, 404 for a
   missing contact. The first send on a new account failed once as `unavailable` and went through on the retry a minute later; the cause was
-  not captured (the row keeps no status). A lead with only a phone number becomes a contact and is found again by it (checked 15 Dec, `pnpm --filter @portal/api verify:hubspot`, dev only: one real lead and contact, both removed afterwards). Not built: bringing HubSpot contacts in, a backfill of existing leads, do-not-call sent to HubSpot, Mailchimp. A connector would be an intake channel: it creates leads, never a dial, and a
+  not captured (the row keeps no status). A lead with only a phone number becomes a contact and is found again by it (checked 15 Dec, `pnpm --filter @portal/api verify:hubspot`, dev only: one real lead and contact, both removed afterwards). **Do-not-call and earlier leads** (15 Dec, ADR 0055 addendum): a third automation, `dnc_changed_hubspot_contact` (`lead.dnc_changed`), is fed by the trigger `dnc_entries_integration_delivery` (insert or delete on `dnc_entries`; one row per live lead with that number, `stage_history_id` null); `sendDnc` writes our checkbox `oraly_do_not_call` with the list as it stands when sent, only on a contact that exists (`skipped: no_contact` otherwise), and ordinary sends carry it while the automation is on. Nothing of HubSpot's own subscription state is touched. `GET|POST /integrations/hubspot/backfill` (owner/admin, `HubSpotBackfillService`) counts and queues open and parked leads with no link and no waiting send as ordinary `lead.created` rows: 5,000 a request, 100 a minute (`BACKFILL_MAX_LEADS`, `BACKFILL_PER_MINUTE`), needs the new-lead automation on, lock `integration-backfill:<ws>`; the panel section is `EarlierLeads` / `backfillPanel()`. `sending` counts backfill rows only (`:backfill:` in the `dedupe_key`), and `ELIGIBLE` is the one predicate for the count and the insert (a stage row to send; not a lead whose newest send was `failed: rejected_400`). **A send with no link of its own reuses the link of another lead of the same contact** (`sharedContact`, by id, no search: HubSpot's search lags a create and a hand-off leaves one person two open leads), and a backfill makes one person's leads due `BACKFILL_SAME_PERSON_GAP_MINUTES` apart. A paced backfill row (never tried, no reason) goes out early rather than hold back a newer event of its lead. **Deploy the portal and the console before the API** for this change: old clients reject the `lead.dnc_changed` event the migration adds. **A connection is proved before an automation reads `running`** (15 Dec, ADR 0055 addendum): `integration_connections.verified_at`, set by `HubSpotConnectionService.verify` (a fresh token, our contact properties made, one search that matches nobody; run inside the callback and by the tick's `integration-check` job, `intc-<workspace id>`) or by the first lead that arrives (`markDelivered`). Never a test contact in the customer's HubSpot. Unproved reads `checking`, and `failing` after `CONNECTION_CHECK_FAILURES` failed checks; sends are never held back for it. `GET /automations/failures` (owner/admin) lists the last 7 days' failed and ambiguous sends, 20 at most, with the lead and a kind of cause. `IntegrationAlertsService.evaluate` runs with the tick: `integration_deliveries_failing` at five sends in trouble in a workspace, one `integration_provider_failing` instead at three workspaces, `integration_check_failing`; once a day per incident; the plan is the pure `alertsFor()`. `checking` is a new `automationStatus`, so the portal-before-API order holds for it too. The portal does not show `checking` or the list yet. **Bringing contacts in is built on the API side** (17 Dec, ADR 0055 "Inbound", on Saksham's go-ahead, ahead of the sign-off and of counsel): one HubSpot contact list into one funnel, on request. `HubSpotImportService` (`GET /integrations/hubspot/lists?query=`, `GET|POST /integrations/hubspot/import {list_id, funnel_id}`, owner/admin; `409 INTEGRATION_PERMISSION_MISSING`, `409 IMPORT_IN_PROGRESS`, `PLAN_LIMIT`). The run is an `integration_imports` row (one `running` per workspace, by a partial unique index; not `import_jobs`, which stays the CSV wizard's) and an `integration-import` job (`hsimp-<id>`, five tries). **Each page of 50 members is one transaction with the run's counts and cursor**, so a retry repeats nothing; the plan and the flags are asked again per page; a 429 is waited out in place; the queue's last try closes the run `failed`, and a run that did not move for 15 minutes is closed `interrupted` by the next request. Per contact: `gone`, `no_phone`, `invalid_phone` (`phone` then `mobilephone` through `toLeadPhone`), `existing` (a lead of the funnel linked to the contact, or any non-deleted lead of that person in the funnel, closed ones included; the link is stored), else a lead at the entry stage with `source: hubspot` and **`consent_source: none`: an imported lead is never dialable, and no part of the import may record consent**. **A contact that is already a lead has only its empty first name, last name and email filled** (`fillEmpty`, counted in `counts.updated`, a `field_update` timeline row naming the fields); the phone, stage, owner, tags, card fields, source and consent of an existing lead are never read from HubSpot, and a detail cleared in Oraly counts as empty. Caps: 5,000 new leads and 50,000 members a run, and the plan's leads under `leads:<ws>`. The entry row fires the outbox like any new lead: with the new-lead automation on, the send updates the same linked contact (no second contact), paced like a backfill. **`crm.lists.read` is the fifth scope**: upload the HubSpot app project before deploying the API (the consent URL asks for it), and an account connected before 17 Dec reads `permission_missing` until it connects again. The page sizes' maxima, the 404 for a missing list and the 207 batch answer are from HubSpot's reference and the fake, not yet from a real account. Exit check: `test/d37-hubspot-import.e2e.test.ts` (30). **The portal's side** (17 Dec): `HubSpotImport` (`components/dashboard/settings/hubspot-import.tsx`) in the HubSpot panel, states from the pure `importPanel()` / `workflowChoice()` in `src/dashboard/hubspot-import-view.ts`: pick a list, the workflow is asked for only when there are several (one is used without asking, none explains and links), progress polled every 3 s, then imported / already in your leads / skipped with reasons. **In this flow and on the leads list a funnel is called a "workflow"** (fr-CA « parcours », ar «مسار»); the C6 screens still say "funnel", which is owed a decision. A workflow's card lists its stages, never its stored description (a template's says "each one is called within minutes"). **`/app/leads/` is now a leads list** (`LeadsList`, `leads-view.ts`: name, phone, a Source badge from `leadSource()` (HubSpot / Oraly / the source's own words), stage and workflow, calling consent, added) and the Leads nav item opens it; its header links to the C6 screens. The C1 board will replace the list. Not built: ongoing sync, field mapping, a source filter on the list, the console's view of a run, Mailchimp. A connector would be an intake channel: it creates leads, never a dial, and a
   lead without consent evidence is never dialed. **A Zapier build (9 to 10 Dec: workspace API keys,
   lead intake, REST hooks and deliveries, the Zapier app) was removed on 14 Dec before it was
   committed**; nothing of it is in the tree or in any deployed database.
@@ -1927,6 +1927,35 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   on `lead:{id}` after the commit (`created`, `updated`, `stage_changed`, `deleted`, `merged`).
 - **Bulk runs each lead in its own transaction**, judged as its single route judges it; a
   refusal is `skipped: [{id, code, message}]`, not a failed request.
+- **Calling consent is recorded and removed on a lead that exists** (ADR 0053 §17, 17 Dec):
+  `POST /leads/:id/consent {source, given_by, given_at, evidence}` and
+  `POST /leads/:id/consent/withdraw {reason?}` (owner/admin/editor). Each writes a
+  `consent_records` row (`granted` / `withdrawn`; the table is append-only, nothing is ever
+  deleted), the lead's `consent_source` / `consent_at`, a `consent` timeline row and an
+  `audit_log` row (`lead.consent_recorded` / `lead.consent_withdrawn`, never the evidence or
+  the name). **Consent is that lead's alone** (a hand-off and a same-contact merge are the only
+  carriers), a do-not-call number is `409 DNC_LISTED`, and **recording consent writes no
+  `call_queue` row and places no call**: the dialer, when built, reads it through
+  `decideOutbound()`. Consent held in HubSpot is never taken as consent. `GET /leads/:id`
+  answers `consent` (the newest grant). The portal's dialog is `LeadConsentDialog` on the leads
+  list. Exit check: `test/d38-lead-consent.e2e.test.ts` (17).
+- **Consent heard on a call is a suggestion a person confirms** (ADR 0053 §18, 17 Dec; flag
+  `leads_consent_suggestions`, off, rollout 0): `lead-postcall`'s one read also answers
+  `consent`, the pure `consentEvidence()` (`lead-decision.ts`) keeps only the transcript's own
+  turns, and the job writes a `consent_suggestions` row (one per call, one `pending` per lead,
+  30 days). **Nothing but `POST /leads/:id/consent-suggestions/:suggestionId/confirm`
+  (owner/admin/editor) grants**: it writes the `granted` record with `source = call`, the
+  member as `attested_by_user_id` and the words copied into `evidence_text`; `/reject` writes
+  none. `409 CONSENT_SUGGESTION_SETTLED` for a settled, expired or overtaken one. The database
+  holds it: a `call` grant needs an attesting member (check), a settled suggestion never
+  changes, a `withdrawn` record or a deleted / merged lead cancels the pending one. **An insert
+  into `dnc_entries` now withdraws consent on every lead of that number** (trigger
+  `dnc_entries_withdraw_consent`, whoever wrote the row). The retention purge blanks a
+  suggestion's words; a confirmed record keeps its copy. No route here writes `call_queue`.
+  The model's accuracy at spotting consent is unmeasured, the negation guard is English only,
+  and counsel's answer is owed: keep the flag off for customers. `call` is a new
+  `consentSource`, so portal and console deploy before the API. Exit check:
+  `test/d39-consent-suggestions.e2e.test.ts` (20).
 - **No call-now yet**: nothing reads `call_queue`, and a row written today would ring the
   person whenever the dialer ships. Pausing, closing, deleting or a DNC still cancels a lead's
   `queued` rows so the dialer starts clean.
@@ -2261,6 +2290,17 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   and do not turn on Sentry tracing. The filter reports 5xx; the worker reports a job's
   final attempt; `reportError()` is the only other way in. Browser: `@portal/ui/error-reporting`,
   which strips query strings and fragments from every URL (invite tokens, view-as keys).
+- **Every request answered 4xx or 5xx is one `[Request]` log line** (16 Dec,
+  `common/http/request-log.ts`, wired in `main.ts` before `registerRequestLimits`): method, the
+  route as its **pattern**, status, the §16 code (`request.errorCode`, set by the exception filter
+  and by the limits hook), ms, `req=`, `ws=`, `user=`, `staff=`, `view_as=` and the path's ids.
+  Never a query string, a body, a header or a path parameter named like a credential; successes
+  and `/health*` are not logged (the §13.9 path's declines are 200s). The request id is a UUID
+  (`genReqId`), the one `ctx.requestId` and the audit rows hold, and is answered as
+  `X-Request-Id` (exposed through CORS). A 5xx's stack is the filter's `[Http]` line with the same
+  `req=`. A job's last failed attempt is an `ERROR` with the stack (`… (gave up)`), earlier ones a
+  `WARN`; a job's payload is never logged. How to read them on the box:
+  `docs/runbooks/staging.md`, "When something fails".
 - Diagnostics: `POST /admin/system/test-error` and `/test-alert` (super admin, ops) — how
   "Sentry receives it" and "Slack receives it" are checked on staging.
 - The §13.9 Redis-down fail-open raises a `redis_down` ops alert (once per outage minute),
@@ -2304,6 +2344,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
 | `lock:booking:{ws}`          | the one booking being made on the workspace's calendar: `SET NX`, the holder's token, 60 s; not acquired in 4 s (or Redis down) = refused `busy` (ADR 0052) |
 | `calendar:connect:{state}`   | who started a Google Calendar connection and the hash of their browser's cookie key, read once by the callback, 10 min (ADR 0051) |
 | `integrations:connect:{state}` | who started a HubSpot connection and the hash of their browser's cookie key, read once by the callback, 10 min (ADR 0055) |
+| `alert:integration:{provider}:{scope}` | one open "sends to another app keep failing" incident (`scope` = a workspace id, `check:<workspace id>` or `all`), `SET NX`, a day (ADR 0055) |
 | `ratelimit:test-decision:{ws}` | "Test with a transcript" runs sent to the generation model this hour, 20 max (ADR 0053 §13)                           |
 | `ratelimit:brief-answers:{ws}` | W2 guided answers sent to the generation model this hour, 30 max (ADR 0047)                                          |
 | `ratelimit:verify-email:{user}` / `…:{hour}` | A2 "Resend": the 60 s cooldown (value = when it started) / sends in one clock hour, 5 max (ADR 0036) |
@@ -2534,7 +2575,7 @@ token as an envelope), and since ADR 0052 `booking_settings` (one per workspace)
 Leads tables (CRM §12): `funnel_templates` (global), `funnels, stages, contacts, lead_lists, leads,
 intake_channels, import_jobs, import_rows, call_queue, dial_attempts, stage_history, review_items,
 lead_activities, tasks, playbooks, consent_records`, plus `calls.lead_id`, `calls.dial_attempt_id`, `calls.lead_processed_at`, `stages.handoff_funnel_id`,
-`agents.funnel_id`, `agent_versions.playbook_version`, `outbound_calls.source` / `lead_id`, and `integration_automations` (global) and `workspace_automations`, and since ADR 0055 `integration_connections`, `integration_links` and `integration_deliveries`.
+`agents.funnel_id`, `agent_versions.playbook_version`, `outbound_calls.source` / `lead_id`, and `integration_automations` (global) and `workspace_automations`, and since ADR 0055 `integration_connections`, `integration_links`, `integration_deliveries` and `integration_imports` (one HubSpot list brought into one funnel).
 
 Admin (§8): `staff_users, staff_role_limits, pricing_drafts, pricing_configs, stripe_price_map,
 promo_codes, custom_deals, tenant_overrides, agent_stack_configs, retell_cost_inputs,

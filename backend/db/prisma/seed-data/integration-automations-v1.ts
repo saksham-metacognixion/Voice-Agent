@@ -27,6 +27,14 @@ export const INTEGRATION_AUTOMATIONS_V1: CatalogueAutomation[] = [
     position: 30,
   },
   {
+    id: 'dnc_changed_hubspot_contact',
+    name: 'Do not call to HubSpot contact',
+    description: 'When a lead is put on or taken off your do-not-call list, mark the matching HubSpot contact.',
+    event: 'lead.dnc_changed',
+    app_name: 'HubSpot',
+    position: 35,
+  },
+  {
     id: 'call_completed_sheets_row',
     name: 'Completed call to Google Sheets row',
     description: 'After each call with a real caller, add a row with its summary and outcome.',

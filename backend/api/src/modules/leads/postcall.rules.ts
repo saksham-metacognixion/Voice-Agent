@@ -7,6 +7,8 @@ import { type JudgedFieldUpdate, type JudgedStageDecision, type LeadField, TEST_
 
 /** The feature flag that lets a judged decision move a lead without a person. Off: every move waits for one. */
 export const AUTO_APPLY_FLAG = 'leads_auto_apply';
+/** Off = the after-call read suggests no consent (ADR 0053 §18). */
+export const CONSENT_SUGGESTIONS_FLAG = 'leads_consent_suggestions';
 
 export interface PostcallCall {
   isTest: boolean;

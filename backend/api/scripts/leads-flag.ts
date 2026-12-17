@@ -22,8 +22,8 @@ import { closeRedis, createRedisClient, redisKeys, waitForRedis } from '../src/m
 async function main(): Promise<void> {
   if (!isDevEnv()) throw new Error(`This script only runs with APP_ENV=dev (got ${process.env.APP_ENV ?? 'unset'}).`);
   const [workspaceId, state, flag = 'leads'] = process.argv.slice(2);
-  if (!workspaceId || !uuid.safeParse(workspaceId).success || (state !== 'on' && state !== 'off') || !['leads', 'leads_auto_apply', 'integrations'].includes(flag)) {
-    throw new Error('Usage: leads:flag <workspace_id> on|off [leads|leads_auto_apply|integrations]');
+  if (!workspaceId || !uuid.safeParse(workspaceId).success || (state !== 'on' && state !== 'off') || !['leads', 'leads_auto_apply', 'leads_consent_suggestions', 'integrations'].includes(flag)) {
+    throw new Error('Usage: leads:flag <workspace_id> on|off [leads|leads_auto_apply|leads_consent_suggestions|integrations]');
   }
   const tenant = await adminDb.tenant.findUnique({ where: { id: workspaceId }, select: { name: true } });
   if (!tenant) throw new Error(`No workspace ${workspaceId}.`);

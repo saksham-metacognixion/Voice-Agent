@@ -47,6 +47,11 @@ export function ownProperties(event: LeadEventFacts): Record<string, string> {
   };
 }
 
+/** Whether the lead's number is on the workspace's do-not-call list, as HubSpot's checkbox takes it. */
+export function dncProperties(listed: boolean): Record<string, string> {
+  return { oraly_do_not_call: listed ? 'true' : 'false' };
+}
+
 /** How a lead is looked for: by email when it has one, else by phone (ADR 0055 §5). Null: nothing to look for. */
 export function contactLookup(person: LeadPerson): ContactLookup | null {
   const email = clean(person.email)?.toLowerCase() ?? null;

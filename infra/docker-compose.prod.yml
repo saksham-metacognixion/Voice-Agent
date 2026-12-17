@@ -30,6 +30,8 @@ services:
     command: ['node', 'dist/main.js']
     environment:
       API_PORT: '4000'
+      # Plain log lines: colour codes get in the way of grep on the instance.
+      NO_COLOR: '1'
       # Compose-internal Redis: loopback-class latency for the §13.9 hot path.
       REDIS_URL: redis://redis:6379
       # D14: Sentry's release and the OTel service name. The DSN, the OTLP endpoint and its
@@ -53,6 +55,7 @@ services:
     environment:
       REDIS_URL: redis://redis:6379
       WORKER_HEARTBEAT_FILE: /tmp/worker.heartbeat
+      NO_COLOR: '1'
       SENTRY_RELEASE: ${BACKEND_TAG:-develop}
       OTEL_SERVICE_NAME: oraly-worker
     healthcheck:

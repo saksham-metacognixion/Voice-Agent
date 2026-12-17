@@ -28,6 +28,7 @@
  *   alert:platform_concurrency  the open platform-wide concurrency incident (D7)
  *   fx:current:{source}  the newest stored USD/CAD rate of the configured source (ADR 0049)
  *   alert:fx:{kind}   the open exchange-rate incident of one kind (ADR 0049)
+ *   alert:integration:{provider}:{scope}   sends to another app keep failing: one alert a day per workspace, check or provider (ADR 0055)
  *   events:{ws}       pub/sub channel for the workspace's SSE frames (not a key: PUBLISH only)
  *
  * `{ws}` is the workspace (tenant) id. Braces are literal, so a Redis Cluster would hash
@@ -93,6 +94,8 @@ export const redisKeys = {
   calendarConnectState: (state: string) => `calendar:connect:${state}`,
   /** ADR 0055: one "Connect HubSpot" attempt, from the click to the redirect back. Read once, 10 min. */
   integrationConnectState: (state: string) => `integrations:connect:${state}`,
+  /** ADR 0055 addendum: one open "sends keep failing" incident. `scope` is a workspace id, `check:<workspace id>` or `all`. */
+  integrationAlert: (provider: string, scope: string) => `alert:integration:${provider}:${scope}`,
   /**
    * ADR 0052: one booking at a time per workspace calendar. `SET NX` with the holder's
    * token for as long as the calendar is being checked and written; a booking that cannot

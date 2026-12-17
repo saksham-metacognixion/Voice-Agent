@@ -83,7 +83,11 @@ export function DataTable<T>({
           <thead className="bg-muted/60 text-xs text-muted-foreground">
             <tr>
               {columns.map((c) => (
-                <th key={c.key} scope="col" className={cn('px-3 py-2.5 font-medium', alignClass(c.align), c.className)}>
+                <th
+                  key={c.key}
+                  scope="col"
+                  className={cn('px-3 py-2.5 font-medium', alignClass(c.align), c.className)}
+                >
                   {c.header}
                 </th>
               ))}
@@ -93,13 +97,24 @@ export function DataTable<T>({
             {rows.map((row) => (
               <tr
                 key={rowKey(row)}
-                className={cn(onRowClick && 'cursor-pointer transition-colors hover:bg-muted/50', rowClassName?.(row))}
+                className={cn(
+                  onRowClick && 'cursor-pointer transition-colors hover:bg-muted/50',
+                  rowClassName?.(row),
+                )}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 onKeyDown={onRowClick ? activate(row) : undefined}
                 tabIndex={onRowClick ? 0 : undefined}
               >
                 {columns.map((c) => (
-                  <td key={c.key} className={cn('px-3 py-2.5 align-middle', alignClass(c.align), c.align === 'right' && 'tabular-nums', c.className)}>
+                  <td
+                    key={c.key}
+                    className={cn(
+                      'px-3 py-2.5 align-middle',
+                      alignClass(c.align),
+                      c.align === 'right' && 'tabular-nums',
+                      c.className,
+                    )}
+                  >
                     {c.cell(row)}
                   </td>
                 ))}
@@ -113,7 +128,11 @@ export function DataTable<T>({
         {rows.map((row) => (
           <li
             key={rowKey(row)}
-            className={cn('flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-card', onRowClick && 'cursor-pointer active:bg-muted/50', rowClassName?.(row))}
+            className={cn(
+              'flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-card',
+              onRowClick && 'cursor-pointer active:bg-muted/50',
+              rowClassName?.(row),
+            )}
             onClick={onRowClick ? () => onRowClick(row) : undefined}
             onKeyDown={onRowClick ? activate(row) : undefined}
             tabIndex={onRowClick ? 0 : undefined}
@@ -132,7 +151,13 @@ export function DataTable<T>({
                     </div>
                   ))}
                 </div>
-                {badges.length ? <div className="flex shrink-0 flex-col items-end gap-1">{badges.map((c) => <React.Fragment key={c.key}>{c.cell(row)}</React.Fragment>)}</div> : null}
+                {badges.length ? (
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    {badges.map((c) => (
+                      <React.Fragment key={c.key}>{c.cell(row)}</React.Fragment>
+                    ))}
+                  </div>
+                ) : null}
               </div>
             ) : null}
             {fields.length ? (
@@ -146,7 +171,11 @@ export function DataTable<T>({
               </dl>
             ) : null}
             {actions.length ? (
-              <div className="flex flex-wrap gap-2 border-t border-border pt-3 [&_button]:min-h-10" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+              <div
+                className="flex flex-wrap gap-2 border-t border-border pt-3 empty:hidden [&_button]:min-h-10"
+                onClick={(e) => e.stopPropagation()}
+                onKeyDown={(e) => e.stopPropagation()}
+              >
                 {actions.map((c) => (
                   <React.Fragment key={c.key}>{c.cell(row)}</React.Fragment>
                 ))}

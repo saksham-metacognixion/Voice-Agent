@@ -352,6 +352,11 @@ function defaultReading(request: CallReadingRequest): Record<string, unknown> {
     .find((line): line is string => !!line);
   const next = request.stageKeys[request.stageKeys.indexOf(request.currentStageKey) + 1] ?? '';
   const dnc = text.includes('do not call');
+  // "… may we call you …?" answered by the caller's next line is read as consent, as a model might.
+  const lines = request.transcript.split('\n');
+  const askedAt = lines.findIndex((line) => /^\s*agent\s*:.*\bcall you\b.*\?/i.test(line));
+  const answer = askedAt >= 0 ? /^\s*(?:user|caller|customer)\s*:\s*(.+)$/i.exec(lines[askedAt + 1] ?? '')?.[1]?.trim() : undefined;
+  const agreed = !!answer && /^(yes|sure|okay|ok)\b/i.test(answer);
   const lost = !dnc && text.includes('not interested');
   return {
     attempt_outcome: 'reached',
@@ -360,6 +365,7 @@ function defaultReading(request: CallReadingRequest): Record<string, unknown> {
     field_updates: [],
     objections: [],
     dnc_requested: dnc,
+    consent: agreed ? { agent_question: lines[askedAt]!.replace(/^\s*agent\s*:\s*/i, '').trim(), caller_reply: answer } : { agent_question: '', caller_reply: '' },
     stage_decision: {
       decision: lost ? 'lost' : 'advance',
       to_stage: lost ? '' : next,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { automationStatusOf, catalogueAutomation, deliveryFailureKindOf, integrationGate } from './integrations.js';
+import { CONNECTION_CHECK_FAILURES, automationStatusOf, catalogueAutomation, checkFailureKindOf, connectionCheckOf, deliveryFailureKindOf, hubspotContactPhones, hubspotImportBlockOf, integrationGate, startHubSpotImportRequest, HUBSPOT_SCOPES } from './integrations.js';
 
 describe('integrationGate', () => {
   it('needs Leads for a lead event', () => {
@@ -54,5 +54,74 @@ describe('deliveryFailureKindOf', () => {
     expect(of('gave_up', 401)).toBeNull();
     expect(of('gave_up', 409, 'CONFLICT')).toBeNull();
     expect(of(null)).toBeNull();
+  });
+});
+
+describe('a connection is proved before its automations read running', () => {
+  it('is proved by a date, pending while its check has failed fewer than three times, failed after', () => {
+    expect(connectionCheckOf({ verifiedAt: new Date(), checkAttempts: 5 })).toBe('verified');
+    expect(connectionCheckOf({ verifiedAt: null, checkAttempts: 0 })).toBe('pending');
+    expect(connectionCheckOf({ verifiedAt: null, checkAttempts: CONNECTION_CHECK_FAILURES - 1 })).toBe('pending');
+    expect(connectionCheckOf({ verifiedAt: null, checkAttempts: CONNECTION_CHECK_FAILURES })).toBe('failed');
+  });
+
+  it('reads checking until proved, failing when the check keeps failing, and running only once proved', () => {
+    const on = { enabled: true, connection: 'active' as const };
+    expect(automationStatusOf({ ...on, check: 'pending' })).toBe('checking');
+    expect(automationStatusOf({ ...on, check: 'failed' })).toBe('failing');
+    expect(automationStatusOf({ ...on, check: 'verified' })).toBe('running');
+    expect(automationStatusOf(on)).toBe('running');
+  });
+
+  it('never reads checking while off, not connected or waiting to be reconnected, and a failed send still reads failing', () => {
+    expect(automationStatusOf({ enabled: false, connection: 'active', check: 'pending' })).toBe('off');
+    expect(automationStatusOf({ enabled: true, connection: null, check: 'pending' })).toBe('not_running');
+    expect(automationStatusOf({ enabled: true, connection: 'needs_reconnect', check: 'pending' })).toBe('needs_reconnect');
+    expect(automationStatusOf({ enabled: true, connection: 'active', check: 'pending', lastOutcome: 'failed' })).toBe('failing');
+  });
+
+  it('names why a check failed in the kinds a send uses', () => {
+    expect(checkFailureKindOf({ lastStatus: 429, lastError: 'RATE_LIMIT' })).toBe('rate_limit');
+    expect(checkFailureKindOf({ lastStatus: 403, lastError: null })).toBe('permission');
+    expect(checkFailureKindOf({ lastStatus: 400, lastError: 'MISSING_SCOPES' })).toBe('permission');
+    expect(checkFailureKindOf({ lastStatus: null, lastError: 'timeout' })).toBe('unreachable');
+    expect(checkFailureKindOf({ lastStatus: 502, lastError: null })).toBe('unreachable');
+    expect(checkFailureKindOf({ lastStatus: 400, lastError: 'VALIDATION_ERROR' })).toBeNull();
+  });
+});
+
+describe('hubspotImportBlockOf', () => {
+  it('needs a connection', () => {
+    expect(hubspotImportBlockOf({ connection: null })).toBe('not_connected');
+  });
+
+  it('needs a connection that still works', () => {
+    expect(hubspotImportBlockOf({ connection: { status: 'needs_reconnect', scopes: [...HUBSPOT_SCOPES] } })).toBe('needs_reconnect');
+  });
+
+  it('asks an account connected before the lists permission to connect again', () => {
+    const before = HUBSPOT_SCOPES.filter((scope) => scope !== 'crm.lists.read');
+    expect(hubspotImportBlockOf({ connection: { status: 'active', scopes: before } })).toBe('permission_missing');
+  });
+
+  it('lets a full grant through', () => {
+    expect(hubspotImportBlockOf({ connection: { status: 'active', scopes: [...HUBSPOT_SCOPES] } })).toBeNull();
+  });
+});
+
+describe('hubspotContactPhones', () => {
+  it('reads the phone before the mobile and drops what is empty', () => {
+    expect(hubspotContactPhones({ phone: ' +14165550101 ', mobilephone: '4165550102' })).toEqual(['+14165550101', '4165550102']);
+    expect(hubspotContactPhones({ phone: '   ', mobilephone: null })).toEqual([]);
+    expect(hubspotContactPhones({ mobilephone: '4165550102' })).toEqual(['4165550102']);
+  });
+});
+
+describe('startHubSpotImportRequest', () => {
+  it('takes a list id of digits only', () => {
+    const funnel_id = '6f1b1c1e-6d0b-4d6b-9a55-0b8f2f3f1a11';
+    expect(startHubSpotImportRequest.safeParse({ list_id: '42', funnel_id }).success).toBe(true);
+    expect(startHubSpotImportRequest.safeParse({ list_id: '42/memberships', funnel_id }).success).toBe(false);
+    expect(startHubSpotImportRequest.safeParse({ list_id: '', funnel_id }).success).toBe(false);
   });
 });

@@ -52,6 +52,7 @@ export interface Workspace {
   integrationConnectionId: string;
   integrationLinkId: string;
   integrationDeliveryId: string;
+  integrationImportId: string;
   workspaceAutomationId: string;
   bookingId: string;
   /** ADR 0053: one row in every Leads table. */
@@ -188,6 +189,10 @@ export async function createWorkspace(label: string): Promise<Workspace> {
   const integrationDelivery = await ownerDb.integrationDelivery.create({
     data: { tenantId: tenant.id, provider: 'hubspot', automationId: 'fixture_automation', event: 'lead.created', leadId: lead.id, stageHistoryId: history.id, dedupeKey: `fixture:${lead.id}` },
   });
+  // ADR 0055 inbound: one finished run that brought a list's contacts in.
+  const integrationImport = await ownerDb.integrationImport.create({
+    data: { tenantId: tenant.id, provider: 'hubspot', externalListId: '701', funnelId: funnel.id, status: 'done', finishedAt: new Date() },
+  });
   const activity = await ownerDb.leadActivity.create({ data: { tenantId: tenant.id, leadId: lead.id, type: 'import', actorType: 'system', payloadJson: { row: 1 } } });
   const consent = await ownerDb.consentRecord.create({ data: { tenantId: tenant.id, contactId: contact.id, leadId: lead.id, source: 'web_form', importJobId: importJob.id } });
   const review = await ownerDb.reviewItem.create({ data: { tenantId: tenant.id, leadId: lead.id, callId: call.id, suggestionJson: { decision: 'advance' } } });
@@ -231,6 +236,7 @@ export async function createWorkspace(label: string): Promise<Workspace> {
     integrationConnectionId: integration.id,
     integrationLinkId: integrationLink.id,
     integrationDeliveryId: integrationDelivery.id,
+    integrationImportId: integrationImport.id,
     workspaceAutomationId: automation.id,
     bookingId: booking.id,
   };

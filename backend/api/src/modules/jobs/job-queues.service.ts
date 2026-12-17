@@ -17,7 +17,9 @@ import {
   type LiftSignInBlockJob,
   type CallKnowledgeJob,
   type BookingFollowUpJob,
+  type IntegrationCheckJob,
   type IntegrationDeliveryJob,
+  type IntegrationImportJob,
   type LeadPostcallJob,
   LEAD_POSTCALL_ATTEMPTS,
   type ForwardingTestJob,
@@ -120,6 +122,9 @@ export const REPAIR_JOB_OPTIONS: JobsOptions = {
   removeOnComplete: true,
   removeOnFail: true,
 };
+
+/** Tries of one `integration-import` job: 15 s, 30 s, 60 s and 120 s apart. */
+export const INTEGRATION_IMPORT_ATTEMPTS = 5;
 
 /** How long a `recover-call` waits before asking the platform, and so how often an open card can ask. */
 export const RECOVER_CALL_DELAY_MS = 20_000;
@@ -382,6 +387,27 @@ export class JobQueues implements OnApplicationShutdown {
   /** ADR 0055 §7. One attempt: the retry policy lives on the outbox rows, not on the job. */
   enqueueIntegrationDelivery(tenantId: string, leadId: string): Promise<EnqueueResult> {
     return this.add<IntegrationDeliveryJob>(QUEUES.integrations, JOBS.integrationDelivery, { tenantId, leadId }, { ...REPAIR_JOB_OPTIONS, jobId: `intd-${safeId(leadId)}` }, 250);
+  }
+
+  /** ADR 0055 addendum. One attempt: the tick asks again for a connection whose check failed. */
+  enqueueIntegrationCheck(tenantId: string): Promise<EnqueueResult> {
+    return this.add<IntegrationCheckJob>(QUEUES.integrations, JOBS.integrationCheck, { tenantId }, { ...REPAIR_JOB_OPTIONS, jobId: `intc-${safeId(tenantId)}` }, 250);
+  }
+
+  /**
+   * ADR 0055 inbound. A try that HubSpot did not answer is repeated; the run keeps its place
+   * in the list, so a retry reads nothing twice. Verified: the request answers "started" only
+   * for a job the queue holds.
+   */
+  enqueueIntegrationImport(tenantId: string, importId: string): Promise<EnqueueResult> {
+    return this.add<IntegrationImportJob>(
+      QUEUES.integrations,
+      JOBS.integrationImport,
+      { tenantId, importId },
+      { ...REPAIR_JOB_OPTIONS, attempts: INTEGRATION_IMPORT_ATTEMPTS, backoff: { type: 'exponential', delay: 15_000 }, jobId: `hsimp-${safeId(importId)}` },
+      ENQUEUE_TIMEOUT_MS,
+      true,
+    );
   }
 
   enqueueLeadPostcall(callId: string): Promise<EnqueueResult> {

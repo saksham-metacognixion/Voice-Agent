@@ -6,7 +6,7 @@ import { AutoTopupService, BillingService } from '../billing';
 import { ExchangeRatesService } from '../config';
 import { CallReconciliationService, ConcurrencyMonitorService, CallRetentionService, type PurgeTick } from '../calls';
 import { EventsService } from '../events';
-import { type DeliveryTick, IntegrationDeliveryService } from '../integrations';
+import { type DeliveryTick, type IntegrationAlertTick, IntegrationAlertsService, IntegrationDeliveryService } from '../integrations';
 import { type HandoffsTick, LeadRulesService, StuckLeadsService, type StuckTick, type TimeRulesTick } from '../leads';
 import { JobRecordsService, LOST_JOB_REASON, type LostJob, type ScheduleSpec, scheduleLockTtlS } from '../jobs';
 import { DailyDigestService, LowBalanceAlertsService, NotificationsService } from '../notifications';
@@ -68,6 +68,7 @@ export class ScheduledJobsService {
     private readonly fx: ExchangeRatesService,
     private readonly stuckLeads: StuckLeadsService,
     private readonly deliveries: IntegrationDeliveryService,
+    private readonly integrationAlerts: IntegrationAlertsService,
     private readonly leadRules: LeadRulesService,
   ) {}
 
@@ -133,9 +134,14 @@ export class ScheduledJobsService {
     return this.rental.chargeDue();
   }
 
-  /** ADR 0055 §7 `integration-deliveries`, every minute: leads with an event owed to another app, handed to their queue. */
-  integrationDeliveries(): Promise<DeliveryTick> {
-    return this.deliveries.enqueueDue();
+  /**
+   * ADR 0055 §7 `integration-deliveries`, every minute: leads with an event owed to another
+   * app and connections still to be proved, handed to their queue; then operations are told
+   * about sends that keep failing.
+   */
+  async integrationDeliveries(): Promise<DeliveryTick & { alerts: IntegrationAlertTick }> {
+    const tick = await this.deliveries.enqueueDue();
+    return { ...tick, alerts: await this.integrationAlerts.evaluate() };
   }
 
   /** CRM §14.5 `stuck-detector`, hourly: leads stuck at a stage, and their stage's playbook once (ADR 0053 §12). */
