@@ -3868,6 +3868,8 @@
           "asks": "Zoho vous demandera d’autoriser la lecture, l’ajout et la modification des prospects, la recherche dans vos enregistrements, ainsi que l’ajout des champs d’Oraly aux prospects.",
           "whoCan": "Connectez-vous à Zoho avec un compte qui peut ajouter des champs au module Prospects (Leads), habituellement un administrateur. Oraly y ajoute six champs.",
           "connect": "Connecter Zoho CRM",
+          "needsCrm": "Votre compte Zoho doit comprendre Zoho CRM. S’il n’en a pas encore, <link>créez-en un chez Zoho</link>, puis revenez ici pour le connecter.",
+          "createCrm": "Créer un Zoho CRM",
           "connectedTo": "Connecté à <b>{account}</b>",
           "connectedBy": "Connecté par {name} le {date}",
           "connectedOn": "Connecté le {date}",
@@ -3890,7 +3892,7 @@
             "scopes_missing": "Zoho n’a pas accordé toutes les autorisations : rien n’a été connecté. Réessayez en les approuvant toutes.",
             "expired": "Ce lien de connexion a expiré ou a été ouvert dans un autre navigateur. Recommencez à partir de cette page.",
             "failed": "Impossible de connecter Zoho CRM. Réessayez dans un moment.",
-            "no_account": "Ce compte Zoho n’a pas de Zoho CRM : rien n’a été connecté. Connectez-vous avec le compte où se trouve votre CRM."
+            "no_account": "Ce compte Zoho n’a pas de Zoho CRM : rien n’a été connecté. Créez-en un chez Zoho, ou connectez-vous avec le compte où se trouve votre CRM."
           },
           "earlier": {
             "waiting": "{count, plural, one {# prospect n’est pas encore dans Zoho CRM.} other {# prospects ne sont pas encore dans Zoho CRM.}}",

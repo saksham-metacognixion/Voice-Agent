@@ -182,6 +182,9 @@ export function integrationReturn(param: string | null): IntegrationReturnOutcom
   return parsed.success ? parsed.data : null;
 }
 
+/** Where a business with no Zoho CRM makes one. Zoho's own sign-up page, opened in a new tab. */
+export const ZOHO_CRM_SIGNUP_URL = 'https://www.zoho.com/crm/signup.html';
+
 /** The same for Zoho's `?zoho=`, which can also say the account has no Zoho CRM. */
 export function zohoReturn(param: string | null): ZohoReturnOutcome | null {
   const parsed = zohoReturnOutcome.safeParse(param);

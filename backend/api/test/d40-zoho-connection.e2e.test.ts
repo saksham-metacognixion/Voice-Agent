@@ -294,6 +294,16 @@ describe('a redirect that should not connect', () => {
     expect(zoho.revoked).toHaveLength(1);
   });
 
+  it('reads a grant with no Zoho CRM permission in it as an account with no Zoho CRM', async () => {
+    const ws = await workspace('zo-search-only');
+    zoho.grantedScope = 'ZohoSearch.securesearch.READ';
+    const org = zohoOrg('80033000014');
+    const { state } = await startConnect(ws);
+    expect((await comeBack({ state, code: zoho.codeFor(org), ...zoho.redirectOf(org) })).outcome).toBe('no_account');
+    expect(await rowOf(ws)).toBeNull();
+    expect(zoho.revoked).toHaveLength(1);
+  });
+
   it('records the permissions asked for when Zoho’s answer does not list them', async () => {
     const ws = await workspace('zo-noscope');
     zoho.grantedScope = null;

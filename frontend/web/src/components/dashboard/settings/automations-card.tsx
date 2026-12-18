@@ -57,6 +57,7 @@ import {
   switchBlock,
   rowNotice,
   zohoReturn,
+  ZOHO_CRM_SIGNUP_URL,
 } from '@/src/dashboard/automations-view';
 import { useServerCopy } from '@/src/i18n/server-copy';
 import { errorMessage } from '@/src/lib/errors';
@@ -356,7 +357,7 @@ const INTEGRATIONS_KEY = ['getIntegrations'];
 type Provider = 'hubspot' | 'zoho';
 
 /** One message for an app's redirect back, then the parameter goes so a reload does not repeat it. */
-function useReturnToast(provider: Provider, outcome: string | null, message: string | null) {
+function useReturnToast(provider: Provider, outcome: string | null, message: string | null, action?: { label: string; href: string }) {
   const queryClient = useQueryClient();
   const [params, setParams] = useUrlQuery();
   const handled = React.useRef(false);
@@ -367,22 +368,25 @@ function useReturnToast(provider: Provider, outcome: string | null, message: str
     if (outcome && message) {
       track('integration_connect_returned', { provider, outcome });
       if (outcome === 'connected') toast.success(message);
+      else if (action) toast.error(message, { action: { label: action.label, onClick: () => window.open(action.href, '_blank', 'noopener,noreferrer') } });
       else toast.error(message);
       void queryClient.invalidateQueries({ queryKey: INTEGRATIONS_KEY });
     }
     setParams((next) => next.delete(provider), 'replace');
-  }, [message, outcome, params, provider, queryClient, setParams]);
+  }, [action, message, outcome, params, provider, queryClient, setParams]);
 }
 
 /** HubSpot's and Zoho's redirects back: `?hubspot=<outcome>` and `?zoho=<outcome>`. */
 function useConnectReturn() {
   const th = useTranslations('dashboard.settings.automations.hubspot.returned');
   const tz = useTranslations('dashboard.settings.automations.zoho.returned');
+  const createCrm = useTranslations('dashboard.settings.automations.zoho')('createCrm');
   const [params] = useUrlQuery();
   const hubspot = integrationReturn(params.get('hubspot'));
   const zoho = zohoReturn(params.get('zoho'));
   useReturnToast('hubspot', hubspot, hubspot ? th(hubspot) : null);
-  useReturnToast('zoho', zoho, zoho ? tz(zoho) : null);
+  // An account with no Zoho CRM is the one outcome the person fixes somewhere else.
+  useReturnToast('zoho', zoho, zoho ? tz(zoho) : null, zoho === 'no_account' ? { label: createCrm, href: ZOHO_CRM_SIGNUP_URL } : undefined);
 }
 
 /** Starts an app's consent flow: the API answers where to send the browser. */
@@ -487,6 +491,7 @@ function ZohoPanel({ list, item }: { list: AutomationsResponse; item: Integratio
           <p className="text-sm font-medium">{t('notConnected')}</p>
           <p className="text-sm text-muted-foreground">{t('asks')}</p>
           <p className="text-sm text-muted-foreground">{t('whoCan')}</p>
+          <p className="text-sm text-muted-foreground">{t.rich('needsCrm', { link: zohoSignUp })}</p>
           <Button className="self-start" onClick={() => void connect(false)} loading={busy} disabled={busy}>
             {t('connect')}
           </Button>
@@ -537,6 +542,12 @@ function ZohoPanel({ list, item }: { list: AutomationsResponse; item: Integratio
 }
 
 /** An account's name or id reads left to right in every language, and may be one long word. */
+const zohoSignUp = (chunks: React.ReactNode) => (
+  <a href={ZOHO_CRM_SIGNUP_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-accent-foreground underline underline-offset-4">
+    {chunks}
+  </a>
+);
+
 const ltr = (chunks: React.ReactNode) => (
   <span dir="ltr" className="[overflow-wrap:anywhere]">
     {chunks}

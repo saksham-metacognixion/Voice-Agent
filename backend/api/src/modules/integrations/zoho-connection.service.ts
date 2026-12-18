@@ -193,7 +193,12 @@ export class ZohoConnectionService {
       issuedToken = issued.refreshToken;
       if (!issued.refreshToken) return await this.abandon(region, null, 'failed', 'no refresh token issued');
       if (!issued.apiDomain) return await this.abandon(region, issuedToken, 'failed', 'the API address is not one of the data centre’s own');
-      if (issued.scopes.length > 0 && missingScopes(issued.scopes, ZOHO_SCOPES).length > 0) return await this.abandon(region, issuedToken, 'scopes_missing', 'a permission was not granted');
+      if (issued.scopes.length > 0 && missingScopes(issued.scopes, ZOHO_SCOPES).length > 0) {
+        // An account with no Zoho CRM can still approve the search permission, the only one Zoho
+        // offers it. Nothing of the CRM was granted, so nobody refused anything: it is `no_org` again.
+        const noCrm = !issued.scopes.some((scope) => scope.startsWith('ZohoCRM.'));
+        return await this.abandon(region, issuedToken, noCrm ? 'no_account' : 'scopes_missing', noCrm ? 'no Zoho CRM permission was granted' : 'a permission was not granted');
+      }
 
       const org = await this.zoho.org(issued.apiDomain, issued.accessToken);
       if (!org) return await this.abandon(region, issuedToken, 'failed', 'the account could not be named');

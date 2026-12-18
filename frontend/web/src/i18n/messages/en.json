@@ -3868,6 +3868,8 @@
           "asks": "Zoho will ask you to approve reading, adding and updating leads, searching your records, and adding Oraly’s own fields to leads.",
           "whoCan": "Sign in to Zoho as someone who can add fields to the Leads module, usually an administrator. Oraly adds six fields there.",
           "connect": "Connect Zoho CRM",
+          "needsCrm": "Your Zoho account needs Zoho CRM in it. If it has none yet, <link>create one at Zoho</link>, then come back here and connect.",
+          "createCrm": "Create a Zoho CRM",
           "connectedTo": "Connected to <b>{account}</b>",
           "connectedBy": "Connected by {name} on {date}",
           "connectedOn": "Connected on {date}",
@@ -3890,7 +3892,7 @@
             "scopes_missing": "Zoho did not give every permission, so nothing was connected. Try again and approve all of them.",
             "expired": "That connection link expired or was opened in another browser. Start again from this page.",
             "failed": "Zoho CRM could not be connected. Try again in a moment.",
-            "no_account": "That Zoho account has no Zoho CRM, so nothing was connected. Sign in with the account your CRM is on."
+            "no_account": "That Zoho account has no Zoho CRM, so nothing was connected. Create one at Zoho, or sign in with the account your CRM is on."
           },
           "earlier": {
             "waiting": "{count, plural, one {# lead is not in Zoho CRM yet.} other {# leads are not in Zoho CRM yet.}}",
