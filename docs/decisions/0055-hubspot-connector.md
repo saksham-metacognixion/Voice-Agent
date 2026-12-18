@@ -128,6 +128,9 @@ contact changes nothing on our side: there is no inbound path.
 - Events for one lead go out in order: a job sends the lead's oldest unsent row first.
 - The automation's status gains `running`, `needs_reconnect` and `failing` beside `off` and
   `not_running`. The Google Sheets rows stay `not_running`.
+  (18 Dec: the three Google Sheets rows were removed from the catalogue by migration
+  `20261218150000_integration_remove_google_sheets`; it had no connector. The `call.completed` /
+  `call.missed` events and the `integrations` flag stay, with no automation using them.)
 - Soft-deleted and merged leads send nothing. A test call creates no lead, so it sends nothing.
 
 ### 8. Who can use it

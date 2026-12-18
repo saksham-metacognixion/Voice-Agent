@@ -1878,7 +1878,10 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   `PUT /automations/:id {enabled}` (owner/admin; on needs the flags and the plan, off is never
   refused, one audit row per change). The catalogue is rows (`integration_automations`, global,
   seeded once per id from `seed-data/integration-automations-v1.ts`); a workspace's switch is a
-  `workspace_automations` row. Only the HubSpot ones run (below); a switched-on automation of an app with no connector is `not_running`;
+  `workspace_automations` row. **Google Sheets was removed on 18 Dec** (seed, the three locale
+  catalogues and migration `20261218150000_integration_remove_google_sheets`, which deletes its three rows and
+  their switches): it had no connector. No shipped automation uses a `call.*` event now; the events and the
+  `integrations` flag stay. Only the HubSpot ones run (below); a switched-on automation of an app with no connector is `not_running`;
   `connect_available` is true where the HubSpot app's keys are set. **One flag rule,
   `integrationGate(event, flags)` in `@portal/schemas`**: a `lead.*` automation needs `leads`, a
   `call.*` one `integrations` (seeded off) or `leads`; neither = `403 INTEGRATIONS_DISABLED`. The

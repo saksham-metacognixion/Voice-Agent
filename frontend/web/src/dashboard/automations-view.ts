@@ -37,7 +37,7 @@ export function showNotYetNotice(
 
 /** The apps of the catalogue, each with its automations: the cards of the Integrations screen. */
 export interface AppGroup<T> {
-  /** The app's name as a URL value (`google-sheets`): `?app=` on the settings page. */
+  /** The app's name as a URL value (`zoho-crm`): `?app=` on the settings page. */
   key: string;
   name: string;
   items: T[];

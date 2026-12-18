@@ -3732,22 +3732,16 @@
         "catalog": {
           "names": {
             "lead_created_hubspot_contact": "عميل محتمل جديد إلى جهة اتصال في HubSpot",
-            "lead_created_sheets_row": "عميل محتمل جديد إلى صف في Google Sheets",
             "stage_changed_hubspot_update": "تغيير المرحلة إلى جهة الاتصال في HubSpot",
             "dnc_changed_hubspot_contact": "عدم الاتصال إلى جهة اتصال HubSpot",
-            "call_completed_sheets_row": "مكالمة منتهية إلى صف في Google Sheets",
-            "call_missed_sheets_row": "مكالمة فائتة إلى صف في Google Sheets",
             "lead_created_zoho_lead": "عميل محتمل جديد إلى عميل محتمل في Zoho CRM",
             "stage_changed_zoho_lead": "تغيير المرحلة إلى العميل المحتمل في Zoho CRM",
             "dnc_changed_zoho_lead": "عدم الاتصال إلى العميل المحتمل في Zoho CRM"
           },
           "descriptions": {
             "lead_created_hubspot_contact": "عند إنشاء عميل محتمل، يُضاف إلى HubSpot كجهة اتصال.",
-            "lead_created_sheets_row": "عند إنشاء عميل محتمل، يُضاف صف إلى جدول بيانات تختاره.",
             "stage_changed_hubspot_update": "عند انتقال عميل محتمل إلى مرحلة أخرى، تُحدَّث جهة الاتصال المطابقة في HubSpot.",
             "dnc_changed_hubspot_contact": "عند إضافة رقم عميل محتمل إلى قائمة عدم الاتصال أو إزالته منها، يُعلَّم على جهة الاتصال المطابقة في HubSpot.",
-            "call_completed_sheets_row": "بعد كل مكالمة مع متصل حقيقي، يُضاف صف يتضمن ملخصها ونتيجتها.",
-            "call_missed_sheets_row": "عندما لا يُرد على متصل، يُضاف صف برقمه وسبب عدم الرد.",
             "lead_created_zoho_lead": "عند إنشاء عميل محتمل، يُضاف إلى Zoho CRM كعميل محتمل.",
             "stage_changed_zoho_lead": "عند انتقال عميل محتمل إلى مرحلة أخرى، يُحدَّث العميل المحتمل المطابق في Zoho CRM.",
             "dnc_changed_zoho_lead": "عند إضافة رقم عميل محتمل إلى قائمة عدم الاتصال أو إزالته منها، يُعلَّم على العميل المحتمل المطابق في Zoho CRM."

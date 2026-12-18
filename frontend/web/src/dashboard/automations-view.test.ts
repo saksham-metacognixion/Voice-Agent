@@ -42,13 +42,13 @@ describe('automations view', () => {
   it('groups the catalogue by app, in catalogue order, and counts what is on', () => {
     const groups = appGroups([
       { app_name: 'HubSpot', enabled: false, id: 'a' },
-      { app_name: 'Google Sheets', enabled: true, id: 'b' },
+      { app_name: 'Zoho CRM', enabled: true, id: 'b' },
       { app_name: 'HubSpot', enabled: true, id: 'c' },
-      { app_name: 'Google Sheets', enabled: true, id: 'd' },
+      { app_name: 'Zoho CRM', enabled: true, id: 'd' },
     ]);
     expect(groups.map((g) => [g.key, g.name, g.on, g.items.map((i) => i.id)])).toEqual([
       ['hubspot', 'HubSpot', 1, ['a', 'c']],
-      ['google-sheets', 'Google Sheets', 2, ['b', 'd']],
+      ['zoho-crm', 'Zoho CRM', 2, ['b', 'd']],
     ]);
     expect(appGroups([])).toEqual([]);
     expect(appKey('  Zoho CRM (EU) ')).toBe('zoho-crm-eu');
@@ -73,7 +73,7 @@ describe('an app\'s connection panel', () => {
   it('finds an app\'s connection by the app\'s key', () => {
     const items = [{ provider: 'hubspot' as const }];
     expect(connectionOf(items, 'HubSpot')).toBe(items[0]);
-    expect(connectionOf(items, 'Google Sheets')).toBeUndefined();
+    expect(connectionOf(items, 'Zoho CRM')).toBeUndefined();
     expect(connectionOf(undefined, 'HubSpot')).toBeUndefined();
   });
 

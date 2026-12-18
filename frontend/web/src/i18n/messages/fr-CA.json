@@ -3732,22 +3732,16 @@
         "catalog": {
           "names": {
             "lead_created_hubspot_contact": "Nouveau client potentiel vers un contact HubSpot",
-            "lead_created_sheets_row": "Nouveau client potentiel vers une ligne Google Sheets",
             "stage_changed_hubspot_update": "Changement d’étape vers le contact HubSpot",
             "dnc_changed_hubspot_contact": "Ne pas appeler vers le contact HubSpot",
-            "call_completed_sheets_row": "Appel terminé vers une ligne Google Sheets",
-            "call_missed_sheets_row": "Appel manqué vers une ligne Google Sheets",
             "lead_created_zoho_lead": "Nouveau client potentiel vers un prospect Zoho CRM",
             "stage_changed_zoho_lead": "Changement d’étape vers le prospect Zoho CRM",
             "dnc_changed_zoho_lead": "Ne pas appeler vers le prospect Zoho CRM"
           },
           "descriptions": {
             "lead_created_hubspot_contact": "Quand un client potentiel est créé, l’ajouter à HubSpot comme contact.",
-            "lead_created_sheets_row": "Quand un client potentiel est créé, ajouter une ligne à la feuille de calcul de votre choix.",
             "stage_changed_hubspot_update": "Quand un client potentiel change d’étape, mettre à jour le contact HubSpot correspondant.",
             "dnc_changed_hubspot_contact": "Quand le numéro d’un prospect est ajouté à votre liste de numéros à ne pas appeler ou en est retiré, marquer le contact HubSpot correspondant.",
-            "call_completed_sheets_row": "Après chaque appel avec un vrai appelant, ajouter une ligne avec son résumé et son résultat.",
-            "call_missed_sheets_row": "Quand un appel reste sans réponse, ajoute une ligne avec le numéro de la personne et la raison.",
             "lead_created_zoho_lead": "Quand un client potentiel est créé, l’ajouter à Zoho CRM comme prospect.",
             "stage_changed_zoho_lead": "Quand un client potentiel change d’étape, mettre à jour le prospect Zoho CRM correspondant.",
             "dnc_changed_zoho_lead": "Quand le numéro d’un prospect est ajouté à votre liste de numéros à ne pas appeler ou en est retiré, marquer le prospect Zoho CRM correspondant."

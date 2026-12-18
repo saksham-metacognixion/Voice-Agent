@@ -22,9 +22,10 @@ import { authFor, caller } from './d6-fixtures';
  */
 
 const HUBSPOT = 'lead_created_hubspot_contact';
-const SHEETS = 'lead_created_sheets_row';
-const CALL_SHEETS = 'call_completed_sheets_row';
-const MISSED_SHEETS = 'call_missed_sheets_row';
+const ZOHO = 'lead_created_zoho_lead';
+// The catalogue ships no call automation, so the call-event rules are checked on two rows of the test's own.
+const CALL_DONE = `test_call_completed_${Date.now()}`;
+const CALL_MISSED = `test_call_missed_${Date.now()}`;
 
 let h: D5Harness;
 let app: NestFastifyApplication;
@@ -36,9 +37,18 @@ beforeAll(async () => {
   app = h.app;
   auth = authFor(h.customerTenant);
   call = caller(app);
+  await adminDb.integrationAutomation.createMany({
+    data: [
+      { id: CALL_DONE, name: 'Completed call', description: 'Test.', event: 'call.completed', appName: 'Test app', position: 900 },
+      { id: CALL_MISSED, name: 'Missed call', description: 'Test.', event: 'call.missed', appName: 'Test app', position: 901 },
+    ],
+  });
 });
 
 afterAll(async () => {
+  const ids = [CALL_DONE, CALL_MISSED];
+  await adminDb.workspaceAutomation.deleteMany({ where: { automationId: { in: ids } } });
+  await adminDb.integrationAutomation.deleteMany({ where: { id: { in: ids } } });
   await h?.stop();
   await adminDb.$disconnect();
 });
@@ -87,7 +97,7 @@ describe('the automation catalogue (Settings → Integrations)', () => {
     expect(body.connect_available).toBe(false);
     const ids = body.items.map((i) => i.id);
     expect(ids.indexOf(HUBSPOT)).toBeGreaterThanOrEqual(0);
-    expect(ids.indexOf(HUBSPOT)).toBeLessThan(ids.indexOf(SHEETS));
+    expect(ids.indexOf(HUBSPOT)).toBeLessThan(ids.indexOf(ZOHO));
     const hubspot = body.items.find((i) => i.id === HUBSPOT)!;
     expect(hubspot).toMatchObject({
       app_name: 'HubSpot',
@@ -133,20 +143,20 @@ describe('the switch', () => {
 
     const listed = (await list(ws)).items;
     expect(listed.find((i) => i.id === HUBSPOT)!.enabled).toBe(true);
-    expect(listed.find((i) => i.id === SHEETS)!.enabled).toBe(false);
+    expect(listed.find((i) => i.id === ZOHO)!.enabled).toBe(false);
   });
 
   it('two requests at once make one row and one audit entry', async () => {
     const ws = await workspace('automations-race');
     const results = await Promise.all([
-      set(ws, SHEETS, true),
-      set(ws, SHEETS, true),
-      set(ws, SHEETS, true),
+      set(ws, ZOHO, true),
+      set(ws, ZOHO, true),
+      set(ws, ZOHO, true),
     ]);
     expect(results.map((r) => r.status)).toEqual([200, 200, 200]);
     expect(
       await adminDb.workspaceAutomation.count({
-        where: { tenantId: ws.workspaceId, automationId: SHEETS },
+        where: { tenantId: ws.workspaceId, automationId: ZOHO },
       }),
     ).toBe(1);
     expect(await auditCount(ws, 'automation.enabled')).toBe(1);
@@ -154,7 +164,7 @@ describe('the switch', () => {
 
   it('turns off and on again, auditing each change; off for one never switched on writes nothing', async () => {
     const ws = await workspace('automations-off');
-    const never = await set(ws, SHEETS, false);
+    const never = await set(ws, ZOHO, false);
     expect(never.body).toMatchObject({ enabled: false, status: 'off', changed_at: null });
     expect(await adminDb.workspaceAutomation.count({ where: { tenantId: ws.workspaceId } })).toBe(
       0,
@@ -197,11 +207,11 @@ describe('the switch', () => {
   it('with integrations on and Leads off, call automations are listed and switch on; lead ones are not', async () => {
     const ws = await workspace('automations-calls-only', { leads: false, integrations: true });
     const ids = (await list(ws)).items.map((i) => i.id);
-    expect(ids).toEqual(expect.arrayContaining([CALL_SHEETS, MISSED_SHEETS]));
+    expect(ids).toEqual(expect.arrayContaining([CALL_DONE, CALL_MISSED]));
     expect(ids).not.toContain(HUBSPOT);
-    expect(ids).not.toContain(SHEETS);
+    expect(ids).not.toContain(ZOHO);
 
-    const on = await set(ws, MISSED_SHEETS, true);
+    const on = await set(ws, CALL_MISSED, true);
     expect(on.status, JSON.stringify(on.body)).toBe(200);
     expect(on.body).toMatchObject({ event: 'call.missed', enabled: true, status: 'not_running' });
     const lead = await set(ws, HUBSPOT, true);
@@ -210,7 +220,7 @@ describe('the switch', () => {
 
     const neither = await workspace('automations-neither', { leads: false });
     expect((await list(neither)).items).toEqual([]);
-    const refused = await set(neither, CALL_SHEETS, true);
+    const refused = await set(neither, CALL_DONE, true);
     expect(refused.status).toBe(403);
     expect(refused.body.code).toBe('INTEGRATIONS_DISABLED');
   });
@@ -225,7 +235,7 @@ describe('the switch', () => {
     await app.get(PlatformConfigService).invalidateWorkspace(ws.workspaceId);
     const ids = (await list(ws)).items.map((i) => i.id);
     expect(ids).toContain(HUBSPOT);
-    expect(ids).not.toContain(SHEETS);
+    expect(ids).not.toContain(ZOHO);
     expect((await set(ws, HUBSPOT, false)).status).toBe(200);
     expect((await list(ws)).items.map((i) => i.id)).not.toContain(HUBSPOT);
   });

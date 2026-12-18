@@ -20,14 +20,6 @@ export const INTEGRATION_AUTOMATIONS_V1: CatalogueAutomation[] = [
     position: 15,
   },
   {
-    id: 'lead_created_sheets_row',
-    name: 'New lead to Google Sheets row',
-    description: 'When a lead is created, add a row to a spreadsheet you choose.',
-    event: 'lead.created',
-    app_name: 'Google Sheets',
-    position: 20,
-  },
-  {
     id: 'stage_changed_hubspot_update',
     name: 'Stage change to HubSpot contact',
     description: 'When a lead moves to another stage, update the matching HubSpot contact.',
@@ -58,21 +50,5 @@ export const INTEGRATION_AUTOMATIONS_V1: CatalogueAutomation[] = [
     event: 'lead.dnc_changed',
     app_name: 'Zoho',
     position: 37,
-  },
-  {
-    id: 'call_completed_sheets_row',
-    name: 'Completed call to Google Sheets row',
-    description: 'After each call with a real caller, add a row with its summary and outcome.',
-    event: 'call.completed',
-    app_name: 'Google Sheets',
-    position: 40,
-  },
-  {
-    id: 'call_missed_sheets_row',
-    name: 'Missed call to Google Sheets row',
-    description: 'When a caller is not answered, add a row with their number and the reason.',
-    event: 'call.missed',
-    app_name: 'Google Sheets',
-    position: 50,
   },
 ];
