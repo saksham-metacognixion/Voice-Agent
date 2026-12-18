@@ -68,7 +68,7 @@ export function LeadsList({ canImport }: { canImport: boolean }) {
       card: 'badge',
       cell: (lead) => {
         const source = leadSource(lead.source);
-        if (source.kind === 'hubspot') return <Badge variant="primary">{t('source.hubspot')}</Badge>;
+        if (source.kind === 'hubspot' || source.kind === 'zoho') return <Badge variant="primary">{t(`source.${source.kind}`)}</Badge>;
         if (source.kind === 'oraly') return <Badge variant="outline">{t('source.oraly')}</Badge>;
         return (
           <Badge variant="outline">

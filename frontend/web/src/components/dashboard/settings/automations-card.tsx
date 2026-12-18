@@ -2,12 +2,16 @@
 
 import {
   disconnectHubSpot,
+  disconnectZoho,
   isApiError,
   setAutomation,
   startHubSpotBackfill,
+  startZohoBackfill,
   startHubSpotConnect,
+  startZohoConnect,
   useApi,
   useGetHubSpotBackfill,
+  useGetZohoBackfill,
   useGetIntegrations,
   useListAutomationFailures,
   useListAutomations,
@@ -35,6 +39,7 @@ import { track } from '@/src/analytics/posthog';
 import { ConfirmDialog } from '@/src/components/dashboard/confirm-dialog';
 import { LoadError } from '@/src/components/dashboard/query-states';
 import { HubSpotImport } from '@/src/components/dashboard/settings/hubspot-import';
+import { ZohoImport } from '@/src/components/dashboard/settings/zoho-import';
 import {
   type AppGroup,
   appGroups,
@@ -51,6 +56,7 @@ import {
   showPlanNotice,
   switchBlock,
   rowNotice,
+  zohoReturn,
 } from '@/src/dashboard/automations-view';
 import { useServerCopy } from '@/src/i18n/server-copy';
 import { errorMessage } from '@/src/lib/errors';
@@ -142,6 +148,7 @@ function AutomationList({ list }: { list: AutomationsResponse }) {
             {open.name}
           </h3>
           {open.key === 'hubspot' ? <HubSpotPanel list={list} item={openConnection} /> : null}
+          {open.key === 'zoho' ? <ZohoPanel list={list} item={openConnection} /> : null}
           <ul className="divide-y divide-border rounded-lg border border-border">
             {open.items.map((item) => (
               <AutomationRow key={item.id} list={list} item={item} connectable={openConnection !== undefined} />
@@ -346,35 +353,46 @@ function FailedSends({ automations, app }: { automations: AutomationItem[]; app:
 
 const INTEGRATIONS_KEY = ['getIntegrations'];
 
-/** One message for HubSpot's redirect back, then the parameter goes so a reload does not repeat it. */
-function useConnectReturn() {
-  const t = useTranslations('dashboard.settings.automations.hubspot.returned');
+type Provider = 'hubspot' | 'zoho';
+
+/** One message for an app's redirect back, then the parameter goes so a reload does not repeat it. */
+function useReturnToast(provider: Provider, outcome: string | null, message: string | null) {
   const queryClient = useQueryClient();
   const [params, setParams] = useUrlQuery();
   const handled = React.useRef(false);
-  const outcome = integrationReturn(params.get('hubspot'));
 
   React.useEffect(() => {
-    if (handled.current || !params.has('hubspot')) return;
+    if (handled.current || !params.has(provider)) return;
     handled.current = true;
-    if (outcome) {
-      track('integration_connect_returned', { provider: 'hubspot', outcome });
-      if (outcome === 'connected') toast.success(t('connected'));
-      else toast.error(t(outcome));
+    if (outcome && message) {
+      track('integration_connect_returned', { provider, outcome });
+      if (outcome === 'connected') toast.success(message);
+      else toast.error(message);
       void queryClient.invalidateQueries({ queryKey: INTEGRATIONS_KEY });
     }
-    setParams((next) => next.delete('hubspot'), 'replace');
-  }, [outcome, params, queryClient, setParams, t]);
+    setParams((next) => next.delete(provider), 'replace');
+  }, [message, outcome, params, provider, queryClient, setParams]);
 }
 
-/** Starts HubSpot's consent flow: the API answers where to send the browser. */
-function useHubSpotConnect() {
+/** HubSpot's and Zoho's redirects back: `?hubspot=<outcome>` and `?zoho=<outcome>`. */
+function useConnectReturn() {
+  const th = useTranslations('dashboard.settings.automations.hubspot.returned');
+  const tz = useTranslations('dashboard.settings.automations.zoho.returned');
+  const [params] = useUrlQuery();
+  const hubspot = integrationReturn(params.get('hubspot'));
+  const zoho = zohoReturn(params.get('zoho'));
+  useReturnToast('hubspot', hubspot, hubspot ? th(hubspot) : null);
+  useReturnToast('zoho', zoho, zoho ? tz(zoho) : null);
+}
+
+/** Starts an app's consent flow: the API answers where to send the browser. */
+function useConnect(provider: Provider) {
   const tc = useTranslations();
   const api = useApi();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
-  // Back from HubSpot's consent screen restores this page from the back/forward cache with
+  // Back from the app's consent screen restores this page from the back/forward cache with
   // `busy` still true, and the button would spin for ever.
   React.useEffect(() => {
     const onShow = (event: PageTransitionEvent) => {
@@ -388,8 +406,8 @@ function useHubSpotConnect() {
     setBusy(true);
     setError(null);
     try {
-      const { url } = await startHubSpotConnect(api);
-      track('integration_connect_started', { provider: 'hubspot', reconnect });
+      const { url } = await (provider === 'zoho' ? startZohoConnect(api) : startHubSpotConnect(api));
+      track('integration_connect_started', { provider, reconnect });
       window.location.assign(url);
       // Stay busy: the page is being replaced.
     } catch (e) {
@@ -404,11 +422,11 @@ function useHubSpotConnect() {
 function HubSpotPanel({ list, item }: { list: AutomationsResponse; item: IntegrationItem | undefined }) {
   const t = useTranslations('dashboard.settings.automations.hubspot');
   const copy = useServerCopy();
-  const { connect, busy, error } = useHubSpotConnect();
+  const { connect, busy, error } = useConnect('hubspot');
   const panel = connectionPanel(item, list);
   const connection = item?.connection ?? null;
   // With this automation on, an imported lead is sent back to its own HubSpot contact: the import says so.
-  const newLead = list.items.find((a) => a.id === NEW_LEAD_AUTOMATION);
+  const newLead = list.items.find((a) => a.id === BACKFILL.hubspot.automation);
   if (panel === 'none' || panel === 'not_in_plan') return null;
 
   return (
@@ -438,7 +456,7 @@ function HubSpotPanel({ list, item }: { list: AutomationsResponse; item: Integra
         </Alert>
       ) : null}
       {panel === 'connected' ? <p className="text-sm text-muted-foreground">{t('sendsInfo')}</p> : null}
-      {panel === 'connected' ? <EarlierLeads /> : null}
+      {panel === 'connected' ? <EarlierLeads provider="hubspot" /> : null}
       {panel === 'connected' ? (
         <HubSpotImport
           onReconnect={() => void connect(true)}
@@ -452,17 +470,135 @@ function HubSpotPanel({ list, item }: { list: AutomationsResponse; item: Integra
   );
 }
 
-const BACKFILL_KEY = ['getHubSpotBackfill'];
-const NEW_LEAD_AUTOMATION = 'lead_created_hubspot_contact';
+/** The Zoho CRM account of the workspace, above Zoho's automations: connect, see, reconnect, disconnect. */
+function ZohoPanel({ list, item }: { list: AutomationsResponse; item: IntegrationItem | undefined }) {
+  const t = useTranslations('dashboard.settings.automations.zoho');
+  const { connect, busy, error } = useConnect('zoho');
+  const copy = useServerCopy();
+  const zohoNewLead = list.items.find((automation) => automation.id === BACKFILL.zoho.automation);
+  const panel = connectionPanel(item, list);
+  const connection = item?.connection ?? null;
+  if (panel === 'none' || panel === 'not_in_plan') return null;
 
-/** Leads from before the connection: how many are not in HubSpot, and the one button that sends them. */
-function EarlierLeads() {
-  const t = useTranslations('dashboard.settings.automations.hubspot.earlier');
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
+      {panel === 'connect' ? (
+        <>
+          <p className="text-sm font-medium">{t('notConnected')}</p>
+          <p className="text-sm text-muted-foreground">{t('asks')}</p>
+          <p className="text-sm text-muted-foreground">{t('whoCan')}</p>
+          <Button className="self-start" onClick={() => void connect(false)} loading={busy} disabled={busy}>
+            {t('connect')}
+          </Button>
+        </>
+      ) : null}
+      {connection ? (
+        <div className="flex flex-col gap-0.5">
+          <p className="text-sm font-medium">{t.rich('connectedTo', { account: accountLabel(connection), b: ltr })}</p>
+          <p className="text-sm text-muted-foreground">
+            {connection.connected_by
+              ? t('connectedBy', { name: connection.connected_by, date: formatDate(connection.connected_at) })
+              : t('connectedOn', { date: formatDate(connection.connected_at) })}
+          </p>
+        </div>
+      ) : null}
+      {panel === 'needs_reconnect' ? (
+        <Alert
+          variant="warning"
+          title={t('reconnectTitle')}
+          actions={
+            <Button size="sm" onClick={() => void connect(true)} loading={busy} disabled={busy}>
+              {t('reconnect')}
+            </Button>
+          }
+        >
+          {t('reconnectBody')}
+        </Alert>
+      ) : null}
+      {panel === 'connected' ? (
+        <ul className="flex list-disc flex-col gap-1 ps-5 text-sm text-muted-foreground">
+          <li>{t('sendsInfo')}</li>
+          <li>{t('keepsInfo')}</li>
+          <li>{t('convertedInfo')}</li>
+        </ul>
+      ) : null}
+      {panel === 'connected' ? <EarlierLeads provider="zoho" /> : null}
+      {panel === 'connected' ? (
+        <ZohoImport
+          onReconnect={() => void connect(true)}
+          reconnecting={busy}
+          sendsBack={zohoNewLead?.enabled ? copy.automationName(zohoNewLead.id, zohoNewLead.name) : null}
+        />
+      ) : null}
+      {error ? <Alert variant="danger">{error}</Alert> : null}
+      {connection ? <DisconnectZoho connection={connection} /> : null}
+    </div>
+  );
+}
+
+/** An account's name or id reads left to right in every language, and may be one long word. */
+const ltr = (chunks: React.ReactNode) => (
+  <span dir="ltr" className="[overflow-wrap:anywhere]">
+    {chunks}
+  </span>
+);
+
+function DisconnectZoho({ connection }: { connection: IntegrationConnection }) {
+  const t = useTranslations('dashboard.settings.automations.zoho');
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const [open, setOpen] = React.useState(false);
+
+  async function disconnect() {
+    try {
+      await disconnectZoho(api);
+      track('integration_disconnected', { provider: 'zoho' });
+      queryClient.setQueryData<IntegrationsOverview>(INTEGRATIONS_KEY, (prev) =>
+        prev ? { items: prev.items.map((i) => (i.provider === 'zoho' ? { ...i, connection: null } : i)) } : prev,
+      );
+      void queryClient.invalidateQueries({ queryKey: ['listAutomations'] });
+      toast.success(t('disconnected'));
+    } catch (e) {
+      // Already gone (another tab, another admin): show the page as it is now. The dialog shows the error.
+      if (isApiError(e, 'INTEGRATION_NOT_CONNECTED')) await queryClient.invalidateQueries({ queryKey: INTEGRATIONS_KEY });
+      throw e;
+    }
+  }
+
+  return (
+    <div className="border-t border-border pt-3">
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        {t('disconnect')}
+      </Button>
+      <ConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={t('disconnectTitle')}
+        description={t.rich('disconnectBody', { account: accountLabel(connection), b: ltr })}
+        consequences={[t('disconnectKeep'), t('disconnectFields')]}
+        confirmLabel={t('disconnectConfirm')}
+        destructive
+        onConfirm={disconnect}
+      />
+    </div>
+  );
+}
+
+/** Per app: the status query, the request, and the "new lead" automation its rows go under. */
+const BACKFILL = {
+  hubspot: { key: 'getHubSpotBackfill', use: useGetHubSpotBackfill, start: startHubSpotBackfill, automation: 'lead_created_hubspot_contact', fallback: 'New lead to HubSpot contact' },
+  zoho: { key: 'getZohoBackfill', use: useGetZohoBackfill, start: startZohoBackfill, automation: 'lead_created_zoho_lead', fallback: 'New lead to Zoho CRM lead' },
+} as const;
+
+/** Leads from before the connection: how many are not in the other app, and the one button that sends them. */
+function EarlierLeads({ provider }: { provider: Provider }) {
+  const app = BACKFILL[provider];
+  const t = useTranslations(`dashboard.settings.automations.${provider}.earlier`);
   const copy = useServerCopy();
   const api = useApi();
   const queryClient = useQueryClient();
   const [open, setOpen] = React.useState(false);
-  const status = useGetHubSpotBackfill(api);
+  const status = app.use(api);
   const sending = (status.data?.sending ?? 0) > 0;
   const refetch = status.refetch;
   // While a request is being sent the count goes down by itself.
@@ -475,9 +611,9 @@ function EarlierLeads() {
   if (view.kind === 'none') return null;
 
   async function start() {
-    const result = await startHubSpotBackfill(api);
-    track('integration_backfill_started', { provider: 'hubspot', queued: result.queued });
-    await queryClient.invalidateQueries({ queryKey: BACKFILL_KEY });
+    const result = await app.start(api);
+    track('integration_backfill_started', { provider, queued: result.queued });
+    await queryClient.invalidateQueries({ queryKey: [app.key] });
     await queryClient.invalidateQueries({ queryKey: ['listAutomations'] });
     toast.success(result.queued > 0 ? t('started', { count: result.queued }) : t('nothingLeft'));
   }
@@ -493,7 +629,7 @@ function EarlierLeads() {
       )}
       {view.kind === 'switch_on' ? (
         <p className="text-sm text-muted-foreground">
-          {t('switchOn', { name: copy.automationName(NEW_LEAD_AUTOMATION, 'New lead to HubSpot contact') })}
+          {t('switchOn', { name: copy.automationName(app.automation, app.fallback) })}
         </p>
       ) : null}
       {view.kind === 'offer' ? (

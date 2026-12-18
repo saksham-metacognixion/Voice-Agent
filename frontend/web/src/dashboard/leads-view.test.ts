@@ -13,6 +13,8 @@ describe('leadSource', () => {
   it('tells a HubSpot contact from a lead made in Oraly', () => {
     expect(leadSource('hubspot')).toEqual({ kind: 'hubspot' });
     expect(leadSource('HubSpot ')).toEqual({ kind: 'hubspot' });
+    expect(leadSource('zoho')).toEqual({ kind: 'zoho' });
+    expect(leadSource(' Zoho')).toEqual({ kind: 'zoho' });
     expect(leadSource(null)).toEqual({ kind: 'oraly' });
     expect(leadSource('  ')).toEqual({ kind: 'oraly' });
   });

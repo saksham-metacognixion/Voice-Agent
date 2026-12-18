@@ -9,3 +9,8 @@ import type { ApiClient } from './client';
 export function startHubSpotConnect(api: ApiClient) {
   return api.post('/integrations/hubspot/connect', {}, integrationConnectResponse, { credentials: 'include' });
 }
+
+/** The same for Zoho CRM: its callback is refused without the cookie this answer sets. */
+export function startZohoConnect(api: ApiClient) {
+  return api.post('/integrations/zoho/connect', {}, integrationConnectResponse, { credentials: 'include' });
+}

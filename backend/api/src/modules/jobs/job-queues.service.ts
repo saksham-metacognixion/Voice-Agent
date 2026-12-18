@@ -390,8 +390,10 @@ export class JobQueues implements OnApplicationShutdown {
   }
 
   /** ADR 0055 addendum. One attempt: the tick asks again for a connection whose check failed. */
-  enqueueIntegrationCheck(tenantId: string): Promise<EnqueueResult> {
-    return this.add<IntegrationCheckJob>(QUEUES.integrations, JOBS.integrationCheck, { tenantId }, { ...REPAIR_JOB_OPTIONS, jobId: `intc-${safeId(tenantId)}` }, 250);
+  enqueueIntegrationCheck(tenantId: string, provider: NonNullable<IntegrationCheckJob['provider']> = 'hubspot'): Promise<EnqueueResult> {
+    // HubSpot's id is the one from before a second app had a check; another app's names it.
+    const jobId = provider === 'hubspot' ? `intc-${safeId(tenantId)}` : `intc-${provider}-${safeId(tenantId)}`;
+    return this.add<IntegrationCheckJob>(QUEUES.integrations, JOBS.integrationCheck, { tenantId, provider }, { ...REPAIR_JOB_OPTIONS, jobId }, 250);
   }
 
   /**
@@ -399,12 +401,12 @@ export class JobQueues implements OnApplicationShutdown {
    * in the list, so a retry reads nothing twice. Verified: the request answers "started" only
    * for a job the queue holds.
    */
-  enqueueIntegrationImport(tenantId: string, importId: string): Promise<EnqueueResult> {
+  enqueueIntegrationImport(tenantId: string, importId: string, provider: 'hubspot' | 'zoho' = 'hubspot'): Promise<EnqueueResult> {
     return this.add<IntegrationImportJob>(
       QUEUES.integrations,
       JOBS.integrationImport,
-      { tenantId, importId },
-      { ...REPAIR_JOB_OPTIONS, attempts: INTEGRATION_IMPORT_ATTEMPTS, backoff: { type: 'exponential', delay: 15_000 }, jobId: `hsimp-${safeId(importId)}` },
+      provider === 'hubspot' ? { tenantId, importId } : { tenantId, importId, provider },
+      { ...REPAIR_JOB_OPTIONS, attempts: INTEGRATION_IMPORT_ATTEMPTS, backoff: { type: 'exponential', delay: 15_000 }, jobId: `${provider === 'zoho' ? 'zhimp' : 'hsimp'}-${safeId(importId)}` },
       ENQUEUE_TIMEOUT_MS,
       true,
     );

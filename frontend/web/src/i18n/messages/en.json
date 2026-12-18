@@ -3736,7 +3736,10 @@
             "stage_changed_hubspot_update": "Stage change to HubSpot contact",
             "dnc_changed_hubspot_contact": "Do not call to HubSpot contact",
             "call_completed_sheets_row": "Completed call to Google Sheets row",
-            "call_missed_sheets_row": "Missed call to Google Sheets row"
+            "call_missed_sheets_row": "Missed call to Google Sheets row",
+            "lead_created_zoho_lead": "New lead to Zoho CRM lead",
+            "stage_changed_zoho_lead": "Stage change to Zoho CRM lead",
+            "dnc_changed_zoho_lead": "Do not call to Zoho CRM lead"
           },
           "descriptions": {
             "lead_created_hubspot_contact": "When a lead is created, add them to HubSpot as a contact.",
@@ -3744,7 +3747,10 @@
             "stage_changed_hubspot_update": "When a lead moves to another stage, update the matching HubSpot contact.",
             "dnc_changed_hubspot_contact": "When a lead is put on or taken off your do-not-call list, mark the matching HubSpot contact.",
             "call_completed_sheets_row": "After each call with a real caller, add a row with its summary and outcome.",
-            "call_missed_sheets_row": "When a caller is not answered, add a row with their number and the reason."
+            "call_missed_sheets_row": "When a caller is not answered, add a row with their number and the reason.",
+            "lead_created_zoho_lead": "When a lead is created, add them to Zoho CRM as a lead.",
+            "stage_changed_zoho_lead": "When a lead moves to another stage, update the matching Zoho CRM lead.",
+            "dnc_changed_zoho_lead": "When a lead is put on or taken off your do-not-call list, mark the matching Zoho CRM lead."
           }
         },
         "hubspot": {
@@ -3857,6 +3863,122 @@
               "noPhone": "Contacts without a valid phone number are skipped.",
               "hubspotUntouched": "Nothing is changed in HubSpot.",
               "hubspotFields": "“{name}” is on, so each imported contact gets Oraly’s fields in HubSpot. Nothing else in HubSpot changes."
+            },
+            "start": "Start import",
+            "started": "Import started.",
+            "existingUntouched": "People who were already leads were left exactly as they were."
+          }
+        },
+        "zoho": {
+          "notConnected": "Zoho CRM is not connected.",
+          "asks": "Zoho will ask you to approve reading, adding and updating leads, searching your records, and adding Oraly’s own fields to leads.",
+          "whoCan": "Sign in to Zoho as someone who can add fields to the Leads module, usually an administrator. Oraly adds six fields there.",
+          "connect": "Connect Zoho CRM",
+          "connectedTo": "Connected to <b>{account}</b>",
+          "connectedBy": "Connected by {name} on {date}",
+          "connectedOn": "Connected on {date}",
+          "sendsInfo": "The automations you switch on send within about a minute.",
+          "keepsInfo": "Each lead goes to the Leads module. If Zoho already has a lead with the same email or phone number, that lead is updated and the details you filled in are kept.",
+          "convertedInfo": "A lead you convert to a contact in Zoho gets no more updates from Oraly.",
+          "reconnectTitle": "Zoho stopped accepting our access",
+          "reconnectBody": "This happens when Oraly’s access is removed in Zoho. Connect again to carry on.",
+          "reconnect": "Connect again",
+          "disconnect": "Disconnect Zoho CRM",
+          "disconnectTitle": "Disconnect Zoho CRM?",
+          "disconnectBody": "Oraly will stop using the Zoho CRM account <b>{account}</b>.",
+          "disconnectKeep": "Leads already in Zoho CRM stay as they are.",
+          "disconnectFields": "The Oraly fields stay on your Leads module until you delete them in Zoho.",
+          "disconnectConfirm": "Disconnect",
+          "disconnected": "Zoho CRM is disconnected.",
+          "returned": {
+            "connected": "Zoho CRM is connected.",
+            "denied": "You cancelled at Zoho, so nothing was connected.",
+            "scopes_missing": "Zoho did not give every permission, so nothing was connected. Try again and approve all of them.",
+            "expired": "That connection link expired or was opened in another browser. Start again from this page.",
+            "failed": "Zoho CRM could not be connected. Try again in a moment.",
+            "no_account": "That Zoho account has no Zoho CRM, so nothing was connected. Sign in with the account your CRM is on."
+          },
+          "earlier": {
+            "waiting": "{count, plural, one {# lead is not in Zoho CRM yet.} other {# leads are not in Zoho CRM yet.}}",
+            "sending": "{count, plural, one {Sending # earlier lead to Zoho CRM.} other {Sending # earlier leads to Zoho CRM.}}",
+            "switchOn": "Switch on “{name}” below to send them.",
+            "send": "Send them to Zoho CRM",
+            "confirmTitle": "{count, plural, one {Send # lead to Zoho CRM?} other {Send # leads to Zoho CRM?}}",
+            "confirmBody": "Each lead becomes a lead in Zoho CRM. A Zoho lead with the same email or phone number is updated, not duplicated.",
+            "confirmTime": "{minutes, plural, one {This takes about # minute.} other {This takes about # minutes.}}",
+            "confirmWho": "Won, lost and deleted leads are not sent.",
+            "confirmMore": "{now} are sent now. Come back for the other {rest} when these are done.",
+            "confirm": "Send",
+            "started": "{count, plural, one {# lead is on its way to Zoho CRM.} other {# leads are on their way to Zoho CRM.}}",
+            "nothingLeft": "Every lead is already in Zoho CRM or on its way."
+          },
+          "import": {
+            "title": "Import leads",
+            "intro": "Bring the leads of a Zoho CRM view into your Oraly leads.",
+            "open": "Import leads",
+            "reconnect": "Connect again",
+            "reconnectTitle": "Connect Zoho CRM again to import leads",
+            "reconnectBody": "Importing needs permission to read the views of your Zoho CRM leads, and this account was connected before Oraly asked for it. Everything else stays as it is.",
+            "planFull": "Your plan has no room for more leads, so nothing can be imported right now.",
+            "seePacks": "See packs",
+            "unnamedList": "A Zoho CRM view",
+            "running": "Importing from <b>{list}</b>",
+            "progressLabel": "Import progress",
+            "checked": "{read} leads checked",
+            "checkedOf": "{read} of {size} leads checked",
+            "addedSoFar": "{count} imported so far",
+            "canLeave": "You can leave this page. The import carries on.",
+            "lastTitle": "Last import",
+            "failedTitle": "The import did not finish",
+            "failed": {
+              "list_gone": "The view was deleted in Zoho CRM while it was being imported.",
+              "funnel_gone": "The workflow these leads were going into was archived.",
+              "not_connected": "Zoho CRM was disconnected while the import was running.",
+              "not_in_plan": "Your plan no longer includes integrations.",
+              "permission": "Zoho CRM refused to show the view. Connect Zoho CRM again, then import.",
+              "unreachable": "Zoho CRM did not answer. Try again in a few minutes. Leads already imported are not added twice.",
+              "interrupted": "The import stopped part way. Start it again. Leads already imported are not added twice."
+            },
+            "summary": {
+              "imported": "Imported",
+              "existing": "Already in your leads",
+              "skipped": "Skipped",
+              "noPhone": "No phone number",
+              "invalidPhone": "Phone number not valid",
+              "gone": "Deleted in Zoho CRM during the import",
+              "filled": "Missing details filled in"
+            },
+            "existingKept": "Nothing you entered in Oraly was changed. Only empty names and emails were filled in from Zoho CRM.",
+            "stopped": {
+              "plan_limit": "The import stopped when your plan had no room for more leads. The rest of the view was not imported.",
+              "max_leads": "One import brings in up to {max} leads. Import the same view again for the rest.",
+              "max_read": "One import checks up to {max} leads of a view. The leads after that were not checked."
+            },
+            "seeLeads": "See your leads",
+            "dialogTitle": "Import leads from Zoho CRM",
+            "dialogBody": "Choose one of the views of your Leads in Zoho CRM. Each of its leads with a phone number becomes a lead in Oraly.",
+            "list": {
+              "label": "Zoho CRM view",
+              "empty": "This Zoho CRM account has no views of its leads to show."
+            },
+            "workflow": {
+              "label": "Where should these leads go?",
+              "hint": "They start at the first stage of the workflow you choose.",
+              "default": "Default",
+              "stages": "Stages: {names}",
+              "one": "They go into <b>{name}</b>.",
+              "oneAt": "They go into <b>{name}</b> and start at {stage}.",
+              "noneTitle": "Create a lead workflow first",
+              "noneBody": "A workflow is the set of stages a lead moves through. Imported leads need one to go into.",
+              "noneLink": "Create a workflow"
+            },
+            "rules": {
+              "consent": "Imported leads have no calling consent, so Oraly will not call them.",
+              "existing": "Someone who is already a lead in Oraly is not added again. Only an empty name or email is filled in. Nothing you entered is changed.",
+              "noPhone": "Leads without a valid phone number are skipped.",
+              "converted": "Leads you converted in Zoho CRM are not imported.",
+              "untouched": "Nothing is changed in Zoho CRM.",
+              "fields": "“{name}” is on, so each imported lead gets Oraly’s fields in Zoho CRM. Nothing else in Zoho CRM changes."
             },
             "start": "Start import",
             "started": "Import started.",
@@ -4524,7 +4646,7 @@
     },
     "leads": {
       "title": "Leads",
-      "subtitle": "Every lead in this workspace, whether it was created in Oraly or imported from HubSpot.",
+      "subtitle": "Every lead in this workspace, whether it was created in Oraly or imported from HubSpot or Zoho CRM.",
       "workflows": "Workflows",
       "total": "{count, plural, one {# lead} other {# leads}}",
       "columns": {
@@ -4539,6 +4661,7 @@
       "noName": "No name",
       "source": {
         "hubspot": "HubSpot",
+        "zoho": "Zoho CRM",
         "oraly": "Oraly"
       },
       "consent": {
@@ -4612,8 +4735,8 @@
       },
       "consentNote": "Oraly never calls a lead with no calling consent.",
       "empty": "No leads yet",
-      "emptyBody": "Leads created in Oraly and contacts imported from HubSpot appear here. An owner or admin can import contacts in Settings.",
-      "emptyBodyImport": "Leads created in Oraly and contacts imported from HubSpot appear here.",
+      "emptyBody": "Leads created in Oraly and contacts imported from HubSpot or Zoho CRM appear here. An owner or admin can import contacts in Settings.",
+      "emptyBodyImport": "Leads created in Oraly and contacts imported from HubSpot or Zoho CRM appear here.",
       "emptyImport": "Import from HubSpot",
       "loadFailed": "Your leads could not be loaded"
     }

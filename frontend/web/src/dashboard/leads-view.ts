@@ -1,4 +1,4 @@
-import { HUBSPOT_LEAD_SOURCE, LEAD_CONSENT_EVIDENCE_MAX, type FunnelResponse, type GrantedConsentSource, type LeadSummary } from '@portal/schemas';
+import { HUBSPOT_LEAD_SOURCE, ZOHO_LEAD_SOURCE, LEAD_CONSENT_EVIDENCE_MAX, type FunnelResponse, type GrantedConsentSource, type LeadSummary } from '@portal/schemas';
 
 /** A lead's name as one line; null when the person has none on record. */
 export function leadName(contact: Pick<LeadSummary['contact'], 'first_name' | 'last_name'>): string | null {
@@ -8,14 +8,15 @@ export function leadName(contact: Pick<LeadSummary['contact'], 'first_name' | 'l
 
 /**
  * Where a lead came from, for the Source column. A lead with no source was made in Oraly (by
- * hand or from a call); anything else that is not HubSpot is shown in its own words.
+ * hand or from a call); anything else that is not an app we import from is shown in its own words.
  */
-export type LeadSource = { kind: 'hubspot' } | { kind: 'oraly' } | { kind: 'other'; text: string };
+export type LeadSource = { kind: 'hubspot' } | { kind: 'zoho' } | { kind: 'oraly' } | { kind: 'other'; text: string };
 
 export function leadSource(source: string | null): LeadSource {
   const text = source?.trim() ?? '';
   if (text === '') return { kind: 'oraly' };
-  return text.toLowerCase() === HUBSPOT_LEAD_SOURCE ? { kind: 'hubspot' } : { kind: 'other', text };
+  if (text.toLowerCase() === HUBSPOT_LEAD_SOURCE) return { kind: 'hubspot' };
+  return text.toLowerCase() === ZOHO_LEAD_SOURCE ? { kind: 'zoho' } : { kind: 'other', text };
 }
 
 /** The names a lead's workflow and stage ids stand for; null for one that is no longer there. */

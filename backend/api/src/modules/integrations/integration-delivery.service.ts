@@ -9,6 +9,9 @@ import { AccessFailure, HubSpotConnectionService } from './hubspot-connection.se
 import { DELIVERY_MAX_AGE_MS, DELIVERY_MAX_ATTEMPTS, RECONNECT_WAIT_MS, retryDelayMs } from './hubspot-contact';
 import { HubSpotDeliverySender } from './hubspot-delivery';
 import { HubSpotRejected, HubSpotUnavailable, errorWords } from './hubspot.gateway';
+import { ZohoConnectionService } from './zoho-connection.service';
+import { ZohoDeliverySender } from './zoho-delivery';
+import { ZohoRejected, ZohoUnavailable } from './zoho.gateway';
 
 const DNC_EVENT: IntegrationEvent = 'lead.dnc_changed';
 /** Leads handed to the queue by one tick; the rest wait for the next. */
@@ -49,8 +52,10 @@ export class IntegrationDeliveryService {
     private readonly connections: HubSpotConnectionService,
     hubspot: HubSpotDeliverySender,
     private readonly queues: JobQueues,
+    private readonly zohoConnections: ZohoConnectionService,
+    zoho: ZohoDeliverySender,
   ) {
-    this.senders = [hubspot];
+    this.senders = [hubspot, zoho];
   }
 
   /** One per app that is sent to. A lead's rows for one app never wait on another app's. */
@@ -75,12 +80,16 @@ export class IntegrationDeliveryService {
       const result = await this.queues.enqueueIntegrationCheck(tenantId);
       if (result === 'queued' || result === 'requeued') checks += 1;
     }
+    for (const tenantId of await this.zohoConnections.dueForCheck(CONNECTION_CHECK_FAILURES, now)) {
+      const result = await this.queues.enqueueIntegrationCheck(tenantId, 'zoho');
+      if (result === 'queued' || result === 'requeued') checks += 1;
+    }
     return { leads: due.length, queued, checks };
   }
 
   /**
    * One lead's pending rows, in the order the events happened. A row that has to wait stops
-   * the lead there, so a later event never reaches HubSpot before an earlier one. A backfill
+   * the lead there, so a later event never reaches the app before an earlier one. A backfill
    * row that was only given a later slot (never tried) is not waiting on anything: once a newer
    * event of the lead is due it goes out first, at once, instead of holding that event back.
    */
@@ -102,10 +111,10 @@ export class IntegrationDeliveryService {
     };
 
     const refusal = await this.refusalFor(tenantId, leadId);
-    const switched = await adminDb.workspaceAutomation.findMany({ where: { tenantId, enabled: true }, select: { automationId: true, automation: { select: { event: true } } } });
+    const switched = await adminDb.workspaceAutomation.findMany({ where: { tenantId, enabled: true }, select: { automationId: true, automation: { select: { event: true, appName: true } } } });
     const enabled = new Set(switched.map((r) => r.automationId));
-    // With the do-not-call automation on, every write says where the number stands, so a contact made for a listed number is marked from the start.
-    const marksDnc = switched.some((r) => r.automation.event === DNC_EVENT);
+    // With the app's do-not-call automation on, every write says where the number stands, so a contact made for a listed number is marked from the start.
+    const marksDnc = switched.some((r) => r.automation.event === DNC_EVENT && r.automation.appName.toLowerCase() === sender.provider);
     let access: { connectionId: string } | null = null;
     let proved = false;
 
@@ -229,11 +238,11 @@ export interface Diagnosis {
 
 /** Read from our own error types only, so no response body and nothing of the lead's can be in it. */
 export function diagnose(error: unknown): Diagnosis {
-  if (error instanceof HubSpotUnavailable || error instanceof HubSpotRejected) return { step: error.step, status: error.status, error: error.detail };
+  if (error instanceof HubSpotUnavailable || error instanceof HubSpotRejected || error instanceof ZohoUnavailable || error instanceof ZohoRejected) return { step: error.step, status: error.status, error: error.detail };
   const why = error instanceof AppError ? error.cause : null;
   if (why instanceof AccessFailure) return { step: why.step, status: why.status, error: why.detail };
   if (error instanceof AppError) return { step: null, status: null, error: error.code };
-  // Ours, not HubSpot's: a query that failed, a bug.
+  // Ours, not the app's: a query that failed, a bug.
   return { step: 'internal', status: null, error: errorWords(error instanceof Error ? error.name : null) ?? 'unknown' };
 }
 

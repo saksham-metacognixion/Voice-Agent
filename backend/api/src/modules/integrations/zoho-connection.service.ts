@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { type Prisma, withWorkspace } from '@portal/db';
+import { type Prisma, adminDb, withWorkspace } from '@portal/db';
 import {
   type IntegrationConnectResponse,
   type IntegrationConnection,
@@ -21,7 +21,7 @@ import { RedisCache, redisKeys } from '../redis';
 import { errorWords } from './hubspot.gateway';
 import { AccessFailure } from './hubspot-connection.service';
 import { type ZohoRegion, isZohoRegion, regionOfRedirect, zohoApiDomain } from './zoho-regions';
-import { ZohoGateway, ZohoGrantRevoked, ZohoUnavailable } from './zoho.gateway';
+import { ZOHO_CHECK_LOOKUP, type ZohoOwnFields, ZohoGateway, ZohoGrantRevoked, ZohoRejected, ZohoUnavailable } from './zoho.gateway';
 
 const PROVIDER = 'zoho';
 
@@ -56,6 +56,8 @@ export interface ZohoAccess {
   /** The account's own API origin, one of its region's hosts. */
   apiDomain: string;
   accessToken: string;
+  /** When the account was connected (ms): with the id, what this process keys its copies on. */
+  connectedAt: number;
 }
 
 interface CachedToken {
@@ -70,6 +72,17 @@ interface CachedToken {
  * per request.
  */
 const TOKEN_MARGIN_MS = 5 * 60_000;
+/** The names of our own fields in an account are read again after this long: someone may have deleted one. */
+const FIELDS_KEPT_MS = 60 * 60_000;
+/** An unproved connection is checked again this long after a failed check: quickly at first, then rarely. */
+const CHECK_RETRY_MS = 2 * 60_000;
+const CHECK_RETRY_SLOW_MS = 30 * 60_000;
+/** Connections handed to the queue for a check by one tick. */
+const CHECK_TICK_MAX = 50;
+const CHECK_CLEARED = { checkedAt: null, checkAttempts: 0, checkStep: null, checkStatus: null, checkError: null };
+
+/** `not_connected`: there is no usable connection to check (none, or one waiting to be reconnected). */
+export type ZohoCheckOutcome = 'verified' | 'failed' | 'not_connected';
 
 const CONNECTION_VIEW = {
   id: true,
@@ -84,8 +97,9 @@ const CONNECTION_VIEW = {
 const byWorkspace = (workspaceId: string) => ({ tenantId_provider: { tenantId: workspaceId, provider: PROVIDER } });
 
 /**
- * A workspace's Zoho CRM account (ADR 0055): connect, read the state, disconnect, and hand
- * out an access token. One connection per workspace. Nothing here sends a lead.
+ * A workspace's Zoho CRM account (ADR 0056): connect, read the state, disconnect, and hand
+ * out an access token. One connection per workspace. Nothing here sends a lead
+ * (`ZohoDeliverySender` does).
  *
  * Every method is read → close → Zoho or KMS → reopen to write: nothing awaits the network
  * inside `withWorkspace`.
@@ -99,6 +113,8 @@ export class ZohoConnectionService {
   /** By connection and the moment it was connected, so a reconnect never reads the token of the account before. */
   private readonly cached = new Map<string, CachedToken>();
   private readonly minting = new Map<string, Promise<CachedToken>>();
+  /** Our own fields' names in each connected account, by the same key as the token. */
+  private readonly fields = new Map<string, { names: ZohoOwnFields; until: number }>();
 
   constructor(
     private readonly zoho: ZohoGateway,
@@ -206,15 +222,20 @@ export class ZohoConnectionService {
         status: 'active',
         connectedBy: started.userId,
         connectedAt: new Date(),
-        ...(sameAccount ? {} : { verifiedAt: null }),
+        // Another account has proved nothing yet. The same account again keeps what it proved.
+        ...(sameAccount ? {} : { verifiedAt: null, ...CHECK_CLEARED }),
       };
-      await withWorkspace(started.workspaceId, async (db) => {
+      const connection = await withWorkspace(started.workspaceId, async (db) => {
         const row = await db.integrationConnection.upsert({
           where: byWorkspace(started.workspaceId),
           create: { tenantId: started.workspaceId, provider: PROVIDER, ...data },
           update: data,
-          select: { id: true },
+          select: { id: true, connectedAt: true },
         });
+        // Another account's leads are other records: ours are matched afresh there.
+        if (before.existing && !sameAccount) await db.integrationLink.deleteMany({ where: { tenantId: started.workspaceId, provider: PROVIDER } });
+        // What waited for this reconnect goes out on the next tick.
+        await db.integrationDelivery.updateMany({ where: { tenantId: started.workspaceId, provider: PROVIDER, status: 'pending' }, data: { nextAttemptAt: new Date() } });
         await db.auditLog.create({
           data: {
             tenantId: started.workspaceId,
@@ -226,9 +247,15 @@ export class ZohoConnectionService {
             metaJson: { provider: PROVIDER, account: org.id, account_name: org.name, region, same_account: before.existing ? sameAccount : null },
           },
         });
+        return row;
       });
       // A person keeps twenty refresh tokens at Zoho and the oldest is dropped silently: the one replaced is removed now.
       if (replaced && replacedRegion && replaced !== issued.refreshToken) await this.zoho.revoke(replacedRegion, replaced);
+      this.forget(connection.id);
+      // The connection stands whatever the check finds; a check that fails here is tried again by the tick.
+      await this.checkWith(
+        { workspaceId: started.workspaceId, connectionId: connection.id, connectedAt: connection.connectedAt.getTime(), accountId: org.id, apiDomain: issued.apiDomain, accessToken: issued.accessToken },
+      ).catch(() => undefined);
       return 'connected';
     } catch (error) {
       return await this.abandon(region, issuedToken, 'failed', error instanceof Error ? error.message : 'unknown error');
@@ -248,6 +275,8 @@ export class ZohoConnectionService {
     await withWorkspace(ctx, async (db) => {
       const { count } = await db.integrationConnection.deleteMany({ where: { id: row.id, tenantId: ctx.workspaceId } });
       if (count === 0) return;
+      // The ids belong to the account that is leaving; another account's leads are other records.
+      await db.integrationLink.deleteMany({ where: { tenantId: ctx.workspaceId, provider: PROVIDER } });
       await db.auditLog.create({
         data: {
           tenantId: ctx.workspaceId,
@@ -284,7 +313,7 @@ export class ZohoConnectionService {
     }
     const key = `${row.id}:${row.connectedAt.getTime()}`;
     const held = this.cached.get(key);
-    if (held && held.until > now) return { workspaceId, connectionId: row.id, accountId: row.accountId, apiDomain, accessToken: held.accessToken };
+    if (held && held.until > now) return { workspaceId, connectionId: row.id, connectedAt: row.connectedAt.getTime(), accountId: row.accountId, apiDomain, accessToken: held.accessToken };
 
     let minting = this.minting.get(key);
     if (!minting) {
@@ -292,9 +321,110 @@ export class ZohoConnectionService {
       this.minting.set(key, minting);
     }
     const fresh = await minting;
-    this.forget(row.id);
+    for (const other of this.cached.keys()) if (other.startsWith(`${row.id}:`)) this.cached.delete(other);
     this.cached.set(key, fresh);
-    return { workspaceId, connectionId: row.id, accountId: row.accountId, apiDomain, accessToken: fresh.accessToken };
+    return { workspaceId, connectionId: row.id, connectedAt: row.connectedAt.getTime(), accountId: row.accountId, apiDomain, accessToken: fresh.accessToken };
+  }
+
+  /**
+   * The names of our own fields in the connected account, made there when any is missing.
+   * Zoho takes a write that names a field it does not have and drops the value without a
+   * word, so the names are read before a lead is written, never guessed. Kept for an hour.
+   */
+  async fieldsFor(access: ZohoAccess, now = Date.now()): Promise<ZohoOwnFields> {
+    const key = `${access.connectionId}:${access.connectedAt}`;
+    const held = this.fields.get(key);
+    if (held && held.until > now) return held.names;
+    const names = await this.zoho.ensureLeadFields(access.apiDomain, access.accessToken);
+    this.fields.set(key, { names, until: now + FIELDS_KEPT_MS });
+    return names;
+  }
+
+  /** Zoho refused a token this process still held: the next `accessFor` asks for a new one. */
+  forgetToken(access: ZohoAccess): void {
+    this.cached.delete(`${access.connectionId}:${access.connectedAt}`);
+  }
+
+  /** The names are read again before the next write. Called by the connection check. */
+  forgetFields(access: ZohoAccess): void {
+    this.fields.delete(`${access.connectionId}:${access.connectedAt}`);
+  }
+
+  /**
+   * Proves the connection without touching a lead: a token, our own fields made on the Leads
+   * module (a write to the account's settings, harmless to repeat) and one search that matches
+   * nobody (a read). Passing sets `verified_at`, which is what lets an automation read
+   * `running`. A failure is recorded as what it met and the connection is left as it was.
+   */
+  async verify(workspaceId: string, now = new Date()): Promise<ZohoCheckOutcome> {
+    let access: ZohoAccess;
+    try {
+      access = await this.accessFor(workspaceId);
+    } catch (error) {
+      if (error instanceof AppError && (error.code === 'INTEGRATION_NOT_CONNECTED' || error.code === 'INTEGRATION_RECONNECT_REQUIRED' || error.code === 'NOT_CONFIGURED')) return 'not_connected';
+      const why = error instanceof AppError && error.cause instanceof AccessFailure ? error.cause : new AccessFailure('token', null, null);
+      await this.checkFailed(workspaceId, null, why, now);
+      return 'failed';
+    }
+    return this.checkWith(access, now);
+  }
+
+  private async checkWith(access: ZohoAccess, now = new Date()): Promise<ZohoCheckOutcome> {
+    const { workspaceId, connectionId } = access;
+    try {
+      this.forgetFields(access);
+      await this.fieldsFor(access);
+      await this.zoho.findLeads(access.apiDomain, access.accessToken, ZOHO_CHECK_LOOKUP);
+    } catch (error) {
+      const why =
+        error instanceof ZohoUnavailable || error instanceof ZohoRejected
+          ? new AccessFailure(error.step, error.status, error.detail)
+          : new AccessFailure('check', null, errorWords(error instanceof Error ? error.name : null));
+      this.log.warn(`integration connection ${connectionId}: the check did not pass (${[why.step, why.status === null ? null : `HTTP ${why.status}`, why.detail].filter(Boolean).join(', ')})`);
+      await this.checkFailed(workspaceId, connectionId, why, now);
+      return 'failed';
+    }
+    await withWorkspace(workspaceId, (db) => db.integrationConnection.updateMany({ where: { id: connectionId, tenantId: workspaceId }, data: { verifiedAt: now, ...CHECK_CLEARED } }));
+    return 'verified';
+  }
+
+  private async checkFailed(workspaceId: string, connectionId: string | null, why: AccessFailure, now: Date): Promise<void> {
+    await withWorkspace(workspaceId, (db) =>
+      db.integrationConnection.updateMany({
+        where: { tenantId: workspaceId, provider: PROVIDER, ...(connectionId ? { id: connectionId } : {}) },
+        data: { checkedAt: now, checkAttempts: { increment: 1 }, checkStep: why.step, checkStatus: why.status, checkError: why.detail },
+      }),
+    );
+  }
+
+  /** A lead that arrived proves the connection as well as a check does. Writes only while it is unproved. */
+  async markDelivered(workspaceId: string, connectionId: string, now = new Date()): Promise<void> {
+    await adminDb.integrationConnection.updateMany({ where: { id: connectionId, tenantId: workspaceId, verifiedAt: null }, data: { verifiedAt: now, ...CHECK_CLEARED } });
+  }
+
+  /**
+   * The workspaces whose connection is still to be proved and is due a check: never checked,
+   * or last checked `CHECK_RETRY_MS` ago (`CHECK_RETRY_SLOW_MS` once it has failed
+   * `slowAfter` times). Crosses workspaces, for the tick.
+   */
+  async dueForCheck(slowAfter: number, now = new Date()): Promise<string[]> {
+    if (!this.available) return [];
+    const rows = await adminDb.integrationConnection.findMany({
+      where: {
+        provider: PROVIDER,
+        status: 'active',
+        verifiedAt: null,
+        OR: [
+          { checkedAt: null },
+          { checkAttempts: { lt: slowAfter }, checkedAt: { lte: new Date(now.getTime() - CHECK_RETRY_MS) } },
+          { checkedAt: { lte: new Date(now.getTime() - CHECK_RETRY_SLOW_MS) } },
+        ],
+      },
+      select: { tenantId: true },
+      orderBy: { checkedAt: { sort: 'asc', nulls: 'first' } },
+      take: CHECK_TICK_MAX,
+    });
+    return rows.map((row) => row.tenantId);
   }
 
   private async mint(workspaceId: string, connectionId: string, region: ZohoRegion, stored: unknown, now: number): Promise<CachedToken> {
@@ -327,6 +457,7 @@ export class ZohoConnectionService {
   /** Drops what this process holds for a connection. Another process drops its own when the hour ends, or sooner on a reconnect. */
   private forget(connectionId: string): void {
     for (const key of this.cached.keys()) if (key.startsWith(`${connectionId}:`)) this.cached.delete(key);
+    for (const key of this.fields.keys()) if (key.startsWith(`${connectionId}:`)) this.fields.delete(key);
   }
 
   private async markReconnect(workspaceId: string, connectionId: string, reason: string): Promise<void> {

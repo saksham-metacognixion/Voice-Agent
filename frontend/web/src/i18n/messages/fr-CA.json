@@ -3736,7 +3736,10 @@
             "stage_changed_hubspot_update": "Changement d’étape vers le contact HubSpot",
             "dnc_changed_hubspot_contact": "Ne pas appeler vers le contact HubSpot",
             "call_completed_sheets_row": "Appel terminé vers une ligne Google Sheets",
-            "call_missed_sheets_row": "Appel manqué vers une ligne Google Sheets"
+            "call_missed_sheets_row": "Appel manqué vers une ligne Google Sheets",
+            "lead_created_zoho_lead": "Nouveau client potentiel vers un prospect Zoho CRM",
+            "stage_changed_zoho_lead": "Changement d’étape vers le prospect Zoho CRM",
+            "dnc_changed_zoho_lead": "Ne pas appeler vers le prospect Zoho CRM"
           },
           "descriptions": {
             "lead_created_hubspot_contact": "Quand un client potentiel est créé, l’ajouter à HubSpot comme contact.",
@@ -3744,7 +3747,10 @@
             "stage_changed_hubspot_update": "Quand un client potentiel change d’étape, mettre à jour le contact HubSpot correspondant.",
             "dnc_changed_hubspot_contact": "Quand le numéro d’un prospect est ajouté à votre liste de numéros à ne pas appeler ou en est retiré, marquer le contact HubSpot correspondant.",
             "call_completed_sheets_row": "Après chaque appel avec un vrai appelant, ajouter une ligne avec son résumé et son résultat.",
-            "call_missed_sheets_row": "Quand un appel reste sans réponse, ajoute une ligne avec le numéro de la personne et la raison."
+            "call_missed_sheets_row": "Quand un appel reste sans réponse, ajoute une ligne avec le numéro de la personne et la raison.",
+            "lead_created_zoho_lead": "Quand un client potentiel est créé, l’ajouter à Zoho CRM comme prospect.",
+            "stage_changed_zoho_lead": "Quand un client potentiel change d’étape, mettre à jour le prospect Zoho CRM correspondant.",
+            "dnc_changed_zoho_lead": "Quand le numéro d’un prospect est ajouté à votre liste de numéros à ne pas appeler ou en est retiré, marquer le prospect Zoho CRM correspondant."
           }
         },
         "hubspot": {
@@ -3857,6 +3863,122 @@
               "noPhone": "Les contacts sans numéro de téléphone valide sont ignorés.",
               "hubspotUntouched": "Rien n’est modifié dans HubSpot.",
               "hubspotFields": "« {name} » est activé. Chaque contact importé reçoit donc les champs d’Oraly dans HubSpot. Rien d’autre ne change dans HubSpot."
+            },
+            "start": "Lancer l’importation",
+            "started": "Importation lancée.",
+            "existingUntouched": "Les personnes qui étaient déjà des clients potentiels sont restées exactement telles quelles."
+          }
+        },
+        "zoho": {
+          "notConnected": "Zoho CRM n’est pas connecté.",
+          "asks": "Zoho vous demandera d’autoriser la lecture, l’ajout et la modification des prospects, la recherche dans vos enregistrements, ainsi que l’ajout des champs d’Oraly aux prospects.",
+          "whoCan": "Connectez-vous à Zoho avec un compte qui peut ajouter des champs au module Prospects (Leads), habituellement un administrateur. Oraly y ajoute six champs.",
+          "connect": "Connecter Zoho CRM",
+          "connectedTo": "Connecté à <b>{account}</b>",
+          "connectedBy": "Connecté par {name} le {date}",
+          "connectedOn": "Connecté le {date}",
+          "sendsInfo": "Les automatisations que vous activez envoient en une minute environ.",
+          "keepsInfo": "Chaque client potentiel va dans le module Prospects (Leads). Si Zoho a déjà un prospect avec le même courriel ou le même numéro de téléphone, ce prospect est mis à jour et les renseignements que vous avez saisis sont conservés.",
+          "convertedInfo": "Un prospect que vous convertissez en contact dans Zoho ne reçoit plus de mises à jour d’Oraly.",
+          "reconnectTitle": "Zoho n’accepte plus notre accès",
+          "reconnectBody": "Cela se produit lorsque l’accès d’Oraly est retiré dans Zoho. Reconnectez-le pour continuer.",
+          "reconnect": "Reconnecter",
+          "disconnect": "Déconnecter Zoho CRM",
+          "disconnectTitle": "Déconnecter Zoho CRM?",
+          "disconnectBody": "Oraly cessera d’utiliser le compte Zoho CRM <b>{account}</b>.",
+          "disconnectKeep": "Les prospects déjà dans Zoho CRM restent tels quels.",
+          "disconnectFields": "Les champs d’Oraly restent dans votre module Prospects jusqu’à ce que vous les supprimiez dans Zoho.",
+          "disconnectConfirm": "Déconnecter",
+          "disconnected": "Zoho CRM est déconnecté.",
+          "returned": {
+            "connected": "Zoho CRM est connecté.",
+            "denied": "Vous avez annulé chez Zoho : rien n’a été connecté.",
+            "scopes_missing": "Zoho n’a pas accordé toutes les autorisations : rien n’a été connecté. Réessayez en les approuvant toutes.",
+            "expired": "Ce lien de connexion a expiré ou a été ouvert dans un autre navigateur. Recommencez à partir de cette page.",
+            "failed": "Impossible de connecter Zoho CRM. Réessayez dans un moment.",
+            "no_account": "Ce compte Zoho n’a pas de Zoho CRM : rien n’a été connecté. Connectez-vous avec le compte où se trouve votre CRM."
+          },
+          "earlier": {
+            "waiting": "{count, plural, one {# prospect n’est pas encore dans Zoho CRM.} other {# prospects ne sont pas encore dans Zoho CRM.}}",
+            "sending": "{count, plural, one {Envoi de # prospect antérieur vers Zoho CRM.} other {Envoi de # prospects antérieurs vers Zoho CRM.}}",
+            "switchOn": "Activez « {name} » ci-dessous pour les envoyer.",
+            "send": "Les envoyer vers Zoho CRM",
+            "confirmTitle": "{count, plural, one {Envoyer # prospect vers Zoho CRM?} other {Envoyer # prospects vers Zoho CRM?}}",
+            "confirmBody": "Chaque prospect devient un prospect dans Zoho CRM. Un prospect Zoho qui a le même courriel ou le même numéro de téléphone est mis à jour, sans doublon.",
+            "confirmTime": "{minutes, plural, one {Cela prend environ # minute.} other {Cela prend environ # minutes.}}",
+            "confirmWho": "Les prospects gagnés, perdus ou supprimés ne sont pas envoyés.",
+            "confirmMore": "{now} sont envoyés maintenant. Revenez pour les {rest} autres une fois ceux-ci terminés.",
+            "confirm": "Envoyer",
+            "started": "{count, plural, one {# prospect est en route vers Zoho CRM.} other {# prospects sont en route vers Zoho CRM.}}",
+            "nothingLeft": "Tous les prospects sont déjà dans Zoho CRM ou en route."
+          },
+          "import": {
+            "title": "Importer des clients potentiels",
+            "intro": "Ajoutez les prospects d’une vue de Zoho CRM à vos clients potentiels dans Oraly.",
+            "open": "Importer des clients potentiels",
+            "reconnect": "Reconnecter",
+            "reconnectTitle": "Reconnectez Zoho CRM pour importer des clients potentiels",
+            "reconnectBody": "L’importation demande la permission de lire les vues de vos prospects dans Zoho CRM, et ce compte a été connecté avant qu’Oraly la demande. Tout le reste demeure tel quel.",
+            "planFull": "Votre formule n’a plus de place pour d’autres clients potentiels. Rien ne peut donc être importé pour l’instant.",
+            "seePacks": "Voir les forfaits",
+            "unnamedList": "Une vue de Zoho CRM",
+            "running": "Importation à partir de <b>{list}</b>",
+            "progressLabel": "Progression de l’importation",
+            "checked": "{read} prospects vérifiés",
+            "checkedOf": "{read} prospects vérifiés sur {size}",
+            "addedSoFar": "{count} importés jusqu’ici",
+            "canLeave": "Vous pouvez quitter cette page. L’importation se poursuit.",
+            "lastTitle": "Dernière importation",
+            "failedTitle": "L’importation ne s’est pas terminée",
+            "failed": {
+              "list_gone": "La vue a été supprimée dans Zoho CRM pendant l’importation.",
+              "funnel_gone": "Le parcours qui devait recevoir ces clients potentiels a été archivé.",
+              "not_connected": "Zoho CRM a été déconnecté pendant l’importation.",
+              "not_in_plan": "Votre formule ne comprend plus les intégrations.",
+              "permission": "Zoho CRM a refusé d’afficher la vue. Reconnectez Zoho CRM, puis importez de nouveau.",
+              "unreachable": "Zoho CRM n’a pas répondu. Réessayez dans quelques minutes. Les prospects déjà importés ne sont pas ajoutés deux fois.",
+              "interrupted": "L’importation s’est arrêtée en cours de route. Relancez-la. Les prospects déjà importés ne sont pas ajoutés deux fois."
+            },
+            "summary": {
+              "imported": "Importés",
+              "existing": "Déjà parmi vos clients potentiels",
+              "skipped": "Ignorés",
+              "noPhone": "Sans numéro de téléphone",
+              "invalidPhone": "Numéro de téléphone non valide",
+              "gone": "Supprimés dans Zoho CRM pendant l’importation",
+              "filled": "Renseignements manquants ajoutés"
+            },
+            "existingKept": "Rien de ce que vous avez saisi dans Oraly n’a changé. Seuls les noms et les courriels vides ont été remplis à partir de Zoho CRM.",
+            "stopped": {
+              "plan_limit": "L’importation s’est arrêtée quand votre formule n’a plus eu de place pour d’autres clients potentiels. Le reste de la vue n’a pas été importé.",
+              "max_leads": "Une importation ajoute jusqu’à {max} clients potentiels. Importez la même vue de nouveau pour le reste.",
+              "max_read": "Une importation vérifie jusqu’à {max} prospects d’une vue. Les prospects suivants n’ont pas été vérifiés."
+            },
+            "seeLeads": "Voir vos clients potentiels",
+            "dialogTitle": "Importer des clients potentiels de Zoho CRM",
+            "dialogBody": "Choisissez une des vues de vos prospects dans Zoho CRM. Chaque prospect de la vue qui a un numéro de téléphone devient un client potentiel dans Oraly.",
+            "list": {
+              "label": "Vue de Zoho CRM",
+              "empty": "Ce compte Zoho CRM n’a aucune vue de ses prospects à afficher."
+            },
+            "workflow": {
+              "label": "Où ces clients potentiels doivent-ils aller?",
+              "hint": "Ils commencent à la première étape du parcours que vous choisissez.",
+              "default": "Par défaut",
+              "stages": "Étapes : {names}",
+              "one": "Ils vont dans <b>{name}</b>.",
+              "oneAt": "Ils vont dans <b>{name}</b> et commencent à l’étape {stage}.",
+              "noneTitle": "Créez d’abord un parcours de clients potentiels",
+              "noneBody": "Un parcours est la suite d’étapes que traverse un client potentiel. Les clients potentiels importés doivent aller dans un parcours.",
+              "noneLink": "Créer un parcours"
+            },
+            "rules": {
+              "consent": "Les clients potentiels importés n’ont aucun consentement aux appels. Oraly ne les appellera donc pas.",
+              "existing": "Une personne qui est déjà un client potentiel dans Oraly n’est pas ajoutée de nouveau. Seuls un nom ou un courriel vides sont remplis. Rien de ce que vous avez saisi ne change.",
+              "noPhone": "Les prospects sans numéro de téléphone valide sont ignorés.",
+              "converted": "Les prospects que vous avez convertis dans Zoho CRM ne sont pas importés.",
+              "untouched": "Rien n’est modifié dans Zoho CRM.",
+              "fields": "« {name} » est activé. Chaque prospect importé reçoit donc les champs d’Oraly dans Zoho CRM. Rien d’autre ne change dans Zoho CRM."
             },
             "start": "Lancer l’importation",
             "started": "Importation lancée.",
@@ -4524,7 +4646,7 @@
     },
     "leads": {
       "title": "Clients potentiels",
-      "subtitle": "Tous les clients potentiels de cet espace de travail, qu’ils aient été créés dans Oraly ou importés de HubSpot.",
+      "subtitle": "Tous les clients potentiels de cet espace de travail, qu’ils aient été créés dans Oraly ou importés de HubSpot ou de Zoho CRM.",
       "workflows": "Parcours",
       "total": "{count, plural, one {# client potentiel} other {# clients potentiels}}",
       "columns": {
@@ -4539,6 +4661,7 @@
       "noName": "Sans nom",
       "source": {
         "hubspot": "HubSpot",
+        "zoho": "Zoho CRM",
         "oraly": "Oraly"
       },
       "consent": {
@@ -4612,8 +4735,8 @@
       },
       "consentNote": "Oraly n’appelle jamais un client potentiel sans consentement aux appels.",
       "empty": "Aucun client potentiel pour l’instant",
-      "emptyBody": "Les clients potentiels créés dans Oraly et les contacts importés de HubSpot s’affichent ici. Un propriétaire ou un administrateur peut importer des contacts dans les paramètres.",
-      "emptyBodyImport": "Les clients potentiels créés dans Oraly et les contacts importés de HubSpot s’affichent ici.",
+      "emptyBody": "Les clients potentiels créés dans Oraly et les contacts importés de HubSpot ou de Zoho CRM s’affichent ici. Un propriétaire ou un administrateur peut importer des contacts dans les paramètres.",
+      "emptyBodyImport": "Les clients potentiels créés dans Oraly et les contacts importés de HubSpot ou de Zoho CRM s’affichent ici.",
       "emptyImport": "Importer de HubSpot",
       "loadFailed": "Impossible de charger vos clients potentiels"
     }

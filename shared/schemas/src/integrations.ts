@@ -122,11 +122,14 @@ export interface DeliveryFailureFacts {
   lastError: string | null;
 }
 
+/** The other product's word for a grant that lacks a permission: HubSpot's, or Zoho's (which answers 401 for it). */
+const lacksScope = (error: string | null): boolean => error !== null && (error.includes('MISSING_SCOPES') || error.includes('OAUTH_SCOPE_MISMATCH'));
+
 /** Null when the cause is not one of the kinds: the customer is told only that the send failed. */
 export function deliveryFailureKindOf(facts: DeliveryFailureFacts): DeliveryFailureKind | null {
   if (facts.reason === 'expired') return 'expired';
   if (facts.lastStatus === 429) return 'rate_limit';
-  if (facts.lastStatus === 403 || facts.lastError?.includes('MISSING_SCOPES')) return 'permission';
+  if (facts.lastStatus === 403 || lacksScope(facts.lastError)) return 'permission';
   if (facts.reason?.startsWith('rejected_')) return 'rejected';
   if (facts.reason === 'gave_up' && (facts.lastStatus === null || facts.lastStatus >= 500)) return 'unreachable';
   return null;
@@ -135,7 +138,7 @@ export function deliveryFailureKindOf(facts: DeliveryFailureFacts): DeliveryFail
 /** Why a connection's check failed, in the kinds a send's failure uses. Null when it is none of them. */
 export function checkFailureKindOf(facts: { lastStatus: number | null; lastError: string | null }): DeliveryFailureKind | null {
   if (facts.lastStatus === 429) return 'rate_limit';
-  if (facts.lastStatus === 403 || facts.lastError?.includes('MISSING_SCOPES')) return 'permission';
+  if (facts.lastStatus === 403 || lacksScope(facts.lastError)) return 'permission';
   if (facts.lastStatus === null || facts.lastStatus >= 500) return 'unreachable';
   return null;
 }
@@ -223,16 +226,22 @@ export const HUBSPOT_IMPORT_SCOPE = 'crm.lists.read';
 /**
  * What we ask Zoho CRM for: leads to find, create and update the lead an Oraly lead matches
  * (no delete), the Leads fields to create our own once, and the organisation to name the
- * connected account. Zoho's consent is all or nothing.
+ * connected account. Zoho's record search needs its own search permission beside the module's
+ * read, and the views of the Leads module are read to bring one in (ADR 0056, inbound).
+ * Zoho's consent is all or nothing.
  */
 export const ZOHO_SCOPES = [
   'ZohoCRM.modules.leads.READ',
+  'ZohoSearch.securesearch.READ',
   'ZohoCRM.modules.leads.CREATE',
   'ZohoCRM.modules.leads.UPDATE',
   'ZohoCRM.settings.fields.READ',
   'ZohoCRM.settings.fields.CREATE',
+  'ZohoCRM.settings.custom_views.READ',
   'ZohoCRM.org.READ',
 ] as const;
+/** What lets us read the views of the Leads module, to bring one in. Granted with the rest since 18 Dec 2026. */
+export const ZOHO_IMPORT_SCOPE = 'ZohoCRM.settings.custom_views.READ';
 
 /** `needs_reconnect`: the other product refused our stored grant; the owner connects again. */
 export const integrationConnectionStatus = z.enum(['active', 'needs_reconnect']);
@@ -435,6 +444,41 @@ export const startHubSpotImportRequest = z.object({
   funnel_id: z.string().uuid(),
 });
 export type StartHubSpotImportRequest = z.infer<typeof startHubSpotImportRequest>;
+
+/*
+ * Zoho CRM, inbound (ADR 0056): one view of the Leads module into one funnel. The run, its
+ * counts, its stops and its failures are the HubSpot import's shapes: a "list" here is a view.
+ */
+
+/** The `source` of a lead a Zoho run makes. */
+export const ZOHO_LEAD_SOURCE = 'zoho';
+/** Leads read from Zoho per page, and written in one transaction. */
+export const ZOHO_IMPORT_PAGE = 50;
+
+/** A view of the Leads module, as the business named it in Zoho. Zoho does not say how many leads it holds. */
+export const zohoView = z.object({ id: z.string(), name: z.string() });
+export type ZohoView = z.infer<typeof zohoView>;
+/** GET /integrations/zoho/views. */
+export const zohoViewsResponse = z.object({ items: z.array(zohoView) });
+export type ZohoViewsResponse = z.infer<typeof zohoViewsResponse>;
+
+/** POST /integrations/zoho/import. */
+export const startZohoImportRequest = z.object({
+  view_id: z.string().regex(/^\d{1,30}$/, 'Choose a view.'),
+  funnel_id: z.string().uuid(),
+});
+export type StartZohoImportRequest = z.infer<typeof startZohoImportRequest>;
+
+export function zohoImportBlockOf(facts: HubSpotImportFacts): HubSpotImportBlock | null {
+  if (!facts.connection) return 'not_connected';
+  if (facts.connection.status !== 'active') return 'needs_reconnect';
+  return facts.connection.scopes.includes(ZOHO_IMPORT_SCOPE) ? null : 'permission_missing';
+}
+
+/** The phone a Zoho lead is brought in under: its phone number, else its mobile number. */
+export function zohoLeadPhones(fields: Record<string, string | null | undefined>): string[] {
+  return [fields.Phone, fields.Mobile].map((v) => (typeof v === 'string' ? v.trim() : '')).filter((v) => v !== '');
+}
 
 /** The phone a HubSpot contact is brought in under: its phone number, else its mobile number. */
 export function hubspotContactPhones(properties: Record<string, string | null | undefined>): string[] {

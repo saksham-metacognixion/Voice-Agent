@@ -4,7 +4,7 @@ import { ZOHO_REGIONS, type ZohoRegion } from './zoho-regions';
 export const ZOHO_CALLBACK_PATH = '/integrations/zoho/callback';
 
 /**
- * The Zoho client of this environment (ADR 0055): a server-based application in Zoho's API
+ * The Zoho client of this environment (ADR 0056): a server-based application in Zoho's API
  * console with multi-DC switched on. Unset = Zoho CRM cannot be connected here and the routes
  * say `NOT_CONFIGURED`.
  *

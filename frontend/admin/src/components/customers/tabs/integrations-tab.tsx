@@ -20,6 +20,9 @@ type Status = AdminIntegrationDelivery['status'];
  * SA2 Integrations (ADR 0055): what the workspace connected and switched on, then every send
  * to the other product with what a failed try met. Read-only: nothing is retried from here.
  */
+/** How each connected app is named to staff. */
+const APP_NAMES: Record<string, string> = { hubspot: 'HubSpot', zoho: 'Zoho CRM' };
+
 export function IntegrationsTab({ customerId }: { customerId: string }) {
   return (
     <div className="flex flex-col gap-4">
@@ -49,7 +52,7 @@ function Connections({ customerId }: { customerId: string }) {
             <div className="flex flex-col gap-4">
               {overview.data.connections.map((c) => (
                 <FactGrid key={c.provider} columns={2}>
-                  <Fact label="App">{c.provider === 'hubspot' ? 'HubSpot' : humanize(c.provider)}</Fact>
+                  <Fact label="App">{APP_NAMES[c.provider] ?? humanize(c.provider)}</Fact>
                   <Fact label="Connection">
                     <Badge variant={c.status === 'active' ? 'success' : 'warning'}>{c.status === 'active' ? 'Active' : 'Needs reconnecting'}</Badge>
                   </Fact>

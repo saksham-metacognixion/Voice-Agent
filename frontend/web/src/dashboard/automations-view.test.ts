@@ -15,6 +15,7 @@ import {
   hasFailedSends,
   integrationReturn,
   rowNotice,
+  zohoReturn,
 } from './automations-view';
 
 const item = { id: 'lead_created_hubspot_contact', enabled: false };
@@ -123,6 +124,18 @@ describe('an app\'s connection panel', () => {
   it('reads only a known outcome from the address', () => {
     for (const outcome of ['connected', 'denied', 'scopes_missing', 'expired', 'failed'] as const) expect(integrationReturn(outcome)).toBe(outcome);
     for (const value of [null, '', 'CONNECTED', 'ok', '<script>']) expect(integrationReturn(value)).toBeNull();
+  });
+
+  it('reads Zoho’s outcomes too, with the account that has no CRM, which HubSpot’s return never says', () => {
+    for (const outcome of ['connected', 'denied', 'scopes_missing', 'expired', 'failed', 'no_account'] as const) expect(zohoReturn(outcome)).toBe(outcome);
+    for (const value of [null, '', 'NO_ACCOUNT', 'ok']) expect(zohoReturn(value)).toBeNull();
+    expect(integrationReturn('no_account')).toBeNull();
+  });
+
+  it('finds Zoho’s connection from the catalogue’s app name', () => {
+    const items = [{ provider: 'hubspot' as const }, { provider: 'zoho' as const }];
+    expect(connectionOf(items, 'Zoho')).toBe(items[1]);
+    expect(appGroups([{ app_name: 'Zoho', enabled: true }])[0]?.key).toBe('zoho');
   });
 });
 

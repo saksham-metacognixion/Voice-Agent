@@ -8,5 +8,5 @@ export { IntegrationAlertsService, type IntegrationAlertTick } from './integrati
 export { HubSpotImportService, type ImportRunOutcome } from './hubspot-import.service';
 export { ZohoConnectionService } from './zoho-connection.service';
 export type { ZohoAccess } from './zoho-connection.service';
-export { ZohoGateway, ZohoGrantRevoked, ZohoUnavailable, ZOHO_TIMEOUT_MS } from './zoho.gateway';
+export { ZohoGateway, ZohoGrantRevoked, ZohoRejected, ZohoUnavailable, ZOHO_TIMEOUT_MS } from './zoho.gateway';
 export { ZohoConfig, ZOHO_CALLBACK_PATH } from './zoho.config';

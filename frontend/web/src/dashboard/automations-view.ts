@@ -7,6 +7,8 @@ import {
   type IntegrationReturnOutcome,
   backfillMinutes,
   integrationReturnOutcome,
+  type ZohoReturnOutcome,
+  zohoReturnOutcome,
 } from '@portal/schemas';
 
 /** Why a switch cannot be moved, judged before the request is sent. Off is never blocked. */
@@ -177,6 +179,12 @@ export function failureLead(lead: AutomationFailure['lead']): FailureLead {
  */
 export function integrationReturn(param: string | null): IntegrationReturnOutcome | null {
   const parsed = integrationReturnOutcome.safeParse(param);
+  return parsed.success ? parsed.data : null;
+}
+
+/** The same for Zoho's `?zoho=`, which can also say the account has no Zoho CRM. */
+export function zohoReturn(param: string | null): ZohoReturnOutcome | null {
+  const parsed = zohoReturnOutcome.safeParse(param);
   return parsed.success ? parsed.data : null;
 }
 

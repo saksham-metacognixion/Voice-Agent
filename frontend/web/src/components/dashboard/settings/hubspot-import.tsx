@@ -22,6 +22,9 @@ import { errorMessage } from '@/src/lib/errors';
 import { formatDateTime, formatNumber } from '@/src/lib/format';
 import { routes } from '@/src/routes';
 
+/** The two apps an import can read from. Each has the same copy keys under its own name. */
+export type ImportProvider = 'hubspot' | 'zoho';
+
 const IMPORT_KEY = ['getHubSpotImport'];
 const POLL_MS = 3_000;
 
@@ -103,8 +106,8 @@ export function HubSpotImport({ onReconnect, reconnecting, sendsBack }: { onReco
 }
 
 /** A run in progress: how far through the list it is and how many leads it has made. */
-function RunningImport({ run }: { run: HubSpotImportRun }) {
-  const t = useTranslations('dashboard.settings.automations.hubspot.import');
+export function RunningImport({ run, provider = 'hubspot' }: { run: HubSpotImportRun; provider?: ImportProvider }) {
+  const t = useTranslations(`dashboard.settings.automations.${provider}.import`);
   const percent = importPercent(run);
   const name = run.list.name ?? t('unnamedList');
   return (
@@ -126,8 +129,8 @@ function RunningImport({ run }: { run: HubSpotImportRun }) {
 }
 
 /** The newest finished run: what was imported, what was already here, what was skipped and why. */
-function LastImport({ run, maxLeads }: { run: HubSpotImportRun; maxLeads: number }) {
-  const t = useTranslations('dashboard.settings.automations.hubspot.import');
+export function LastImport({ run, maxLeads, provider = 'hubspot' }: { run: HubSpotImportRun; maxLeads: number; provider?: ImportProvider }) {
+  const t = useTranslations(`dashboard.settings.automations.${provider}.import`);
   const summary = importSummary(run);
   const failed = run.status === 'failed';
   const reasons = [
@@ -313,10 +316,11 @@ function ImportDialog({ open, onOpenChange, sendsBack }: { open: boolean; onOpen
   );
 }
 
-type Choice = ReturnType<typeof workflowChoice<FunnelResponse>>;
+export type WorkflowChoice = ReturnType<typeof workflowChoice<FunnelResponse>>;
 
 /** Where the contacts go: said in a sentence for one workflow, asked for several, explained for none. */
-function WorkflowStep({
+export function WorkflowStep({
+  provider = 'hubspot',
   choice,
   loading,
   error,
@@ -324,14 +328,16 @@ function WorkflowStep({
   picked,
   onPick,
 }: {
-  choice: Choice;
+  choice: WorkflowChoice;
   loading: boolean;
   error: unknown;
   onRetry: () => void;
   picked: string | null;
   onPick: (id: string) => void;
+  provider?: ImportProvider;
 }) {
-  const t = useTranslations('dashboard.settings.automations.hubspot.import.workflow');
+  const t = useTranslations(`dashboard.settings.automations.${provider}.import.workflow`);
+  const labelId = `${provider}-import-workflow`;
   if (loading) return <Lines count={2} />;
   if (error) return <LoadError compact error={error} onRetry={onRetry} />;
 
@@ -370,12 +376,12 @@ function WorkflowStep({
   return (
     <div className="flex flex-col gap-2">
       <div>
-        <p id="hubspot-import-workflow" className="text-sm font-medium">
+        <p id={labelId} className="text-sm font-medium">
           {t('label')}
         </p>
         <p className="text-xs text-muted-foreground">{t('hint')}</p>
       </div>
-      <RadioGroup value={picked ?? ''} onValueChange={onPick} aria-labelledby="hubspot-import-workflow" className="grid gap-2">
+      <RadioGroup value={picked ?? ''} onValueChange={onPick} aria-labelledby={labelId} className="grid gap-2">
         {choice.workflows.map((workflow) => (
           <RadioCard
             key={workflow.id}

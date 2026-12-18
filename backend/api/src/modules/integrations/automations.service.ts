@@ -23,6 +23,7 @@ import { AppError } from '../../common/errors/app-error';
 import type { WorkspaceContext } from '../auth';
 import { PlatformConfigService } from '../config';
 import { HubSpotConnectionService } from './hubspot-connection.service';
+import { ZohoConnectionService } from './zoho-connection.service';
 
 type CatalogueRow = Prisma.IntegrationAutomationGetPayload<object>;
 type ChoiceRow = Prisma.WorkspaceAutomationGetPayload<object>;
@@ -37,6 +38,7 @@ export class AutomationsService {
   constructor(
     private readonly config: PlatformConfigService,
     private readonly hubspot: HubSpotConnectionService,
+    private readonly zoho: ZohoConnectionService,
   ) {}
 
   async list(ctx: WorkspaceContext): Promise<AutomationsResponse> {
@@ -63,7 +65,7 @@ export class AutomationsService {
     return {
       items,
       included_in_plan: limits.integrations === true,
-      connect_available: this.hubspot.available,
+      connect_available: this.hubspot.available || this.zoho.available,
     };
   }
 

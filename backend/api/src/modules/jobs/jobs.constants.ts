@@ -231,11 +231,15 @@ export interface IntegrationDeliveryJob {
 
 export interface IntegrationCheckJob {
   tenantId: string;
+  /** Whose connection is checked. Left out by a job queued before Zoho had a check: HubSpot's. */
+  provider?: 'hubspot' | 'zoho';
 }
 
 export interface IntegrationImportJob {
   tenantId: string;
   importId: string;
+  /** Absent on a job queued before Zoho's import existed: HubSpot. */
+  provider?: 'hubspot' | 'zoho';
 }
 
 export interface LeadPostcallJob {

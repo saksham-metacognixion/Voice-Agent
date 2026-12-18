@@ -1,10 +1,12 @@
-import { Controller, Delete, Get, HttpCode, Post, Query, Req, Res } from '@nestjs/common';
-import type { IntegrationConnectResponse, IntegrationDisconnectResponse } from '@portal/schemas';
+import { Body, Controller, Delete, Get, HttpCode, Post, Query, Req, Res } from '@nestjs/common';
+import { type HubSpotImportStatus, type IntegrationBackfillResponse, type IntegrationBackfillStatus, type IntegrationConnectResponse, type IntegrationDisconnectResponse, type ZohoViewsResponse, startZohoImportRequest } from '@portal/schemas';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { portalUrl } from '../../common/env';
 import { type ConnectCookieScope, clearConnectCookie, readConnectCookie, setConnectCookie } from '../../common/http/connect-cookie';
 import { Ctx, Public, RequireEmailVerified, Roles } from '../auth';
 import type { WorkspaceContext } from '../auth';
+import { HubSpotBackfillService } from './hubspot-backfill.service';
+import { ZohoImportService } from './zoho-import.service';
 import { ZohoConnectionService } from './zoho-connection.service';
 import { ZOHO_CALLBACK_PATH, ZohoConfig } from './zoho.config';
 
@@ -16,13 +18,49 @@ export function zohoReturnUrl(outcome: string): string {
 const ZOHO_COOKIE: ConnectCookieScope = { prefix: 'zhc', path: ZOHO_CALLBACK_PATH };
 const cookieSecure = (config: ZohoConfig) => config.redirectUri.startsWith('https:');
 
-/** ADR 0055: the workspace's Zoho CRM connection. Owner/admin, like HubSpot's. */
+/** ADR 0056: the workspace's Zoho CRM connection. Owner/admin, like HubSpot's. */
 @Controller('integrations/zoho')
 export class ZohoController {
   constructor(
     private readonly zoho: ZohoConnectionService,
     private readonly config: ZohoConfig,
+    private readonly backfill: HubSpotBackfillService,
+    private readonly imports: ZohoImportService,
   ) {}
+
+  @Get('views')
+  @Roles('owner', 'admin')
+  views(@Ctx() ctx: WorkspaceContext): Promise<ZohoViewsResponse> {
+    return this.imports.views(ctx);
+  }
+
+  @Get('import')
+  @Roles('owner', 'admin')
+  importStatus(@Ctx() ctx: WorkspaceContext): Promise<HubSpotImportStatus> {
+    return this.imports.status(ctx);
+  }
+
+  @Post('import')
+  @HttpCode(200)
+  @Roles('owner', 'admin')
+  @RequireEmailVerified()
+  startImport(@Ctx() ctx: WorkspaceContext, @Body() body: unknown): Promise<HubSpotImportStatus> {
+    return this.imports.start(ctx, startZohoImportRequest.parse(body ?? {}));
+  }
+
+  @Get('backfill')
+  @Roles('owner', 'admin')
+  backfillStatus(@Ctx() ctx: WorkspaceContext): Promise<IntegrationBackfillStatus> {
+    return this.backfill.status(ctx, 'zoho');
+  }
+
+  @Post('backfill')
+  @HttpCode(200)
+  @Roles('owner', 'admin')
+  @RequireEmailVerified()
+  startBackfill(@Ctx() ctx: WorkspaceContext): Promise<IntegrationBackfillResponse> {
+    return this.backfill.start(ctx, 'zoho');
+  }
 
   @Post('connect')
   @HttpCode(200)
