@@ -2594,9 +2594,13 @@ model WorkspaceAutomation {
 model IntegrationConnection {
   id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   tenantId         String    @map("tenant_id") @db.Uuid
-  /// hubspot
+  /// hubspot | zoho
   provider         String
-  /// The account as the provider names it (a HubSpot account id).
+  /// Zoho only: the data centre the account lives in (`us`, `eu`, `in`...), as Zoho named it at sign-in.
+  region           String?
+  /// Zoho only: where that account's API is asked. Checked against the region's own hosts before it is stored.
+  apiDomain        String?   @map("api_domain")
+  /// The account as the provider names it (a HubSpot account id, a Zoho organisation id).
   accountId        String    @map("account_id")
   accountName      String?   @map("account_name")
   accountEmail     String?   @map("account_email")

@@ -5,24 +5,29 @@ import { type IntegrationCheckJob, type IntegrationDeliveryJob, type Integration
 import { AutomationsService } from './automations.service';
 import { HubSpotBackfillService } from './hubspot-backfill.service';
 import { HubSpotConnectionService } from './hubspot-connection.service';
+import { HubSpotDeliverySender } from './hubspot-delivery';
 import { HubSpotImportService } from './hubspot-import.service';
 import { HubSpotConfig } from './hubspot.config';
 import { HubSpotGateway } from './hubspot.gateway';
 import { IntegrationAlertsService } from './integration-alerts.service';
 import { IntegrationDeliveryService } from './integration-delivery.service';
 import { AutomationsController, HubSpotCallbackController, IntegrationsController } from './integrations.controller';
+import { ZohoConnectionService } from './zoho-connection.service';
+import { ZohoConfig } from './zoho.config';
+import { ZohoCallbackController, ZohoController } from './zoho.controller';
+import { ZohoGateway } from './zoho.gateway';
 
 /**
  * The integrations catalogue, its switches, the HubSpot connection, the sending of lead
- * events over it and the bringing in of a HubSpot list's contacts as leads (ADR 0055). Only `HubSpotGateway` talks to HubSpot. Imports `config` (and
+ * events over it and the bringing in of a HubSpot list's contacts as leads (ADR 0055), and the Zoho CRM connection (nothing is sent over it yet). Only `HubSpotGateway` talks to HubSpot and only `ZohoGateway` to Zoho. Imports `config` (and
  * the global `crypto`, `redis`, `jobs` and `alerts`); only `scheduled` imports it, for the outbox tick.
  */
 @Module({
   imports: [PlatformConfigModule],
-  controllers: [AutomationsController, IntegrationsController, HubSpotCallbackController],
+  controllers: [AutomationsController, IntegrationsController, HubSpotCallbackController, ZohoController, ZohoCallbackController],
   // A factory: the constructor's `env` parameter is for tests, not for the injector.
-  providers: [{ provide: HubSpotConfig, useFactory: () => new HubSpotConfig() }, HubSpotGateway, HubSpotConnectionService, AutomationsService, IntegrationDeliveryService, HubSpotBackfillService, HubSpotImportService, IntegrationAlertsService],
-  exports: [HubSpotConnectionService, IntegrationDeliveryService, IntegrationAlertsService, HubSpotImportService],
+  providers: [{ provide: HubSpotConfig, useFactory: () => new HubSpotConfig() }, HubSpotGateway, HubSpotConnectionService, AutomationsService, HubSpotDeliverySender, IntegrationDeliveryService, HubSpotBackfillService, HubSpotImportService, IntegrationAlertsService, { provide: ZohoConfig, useFactory: () => new ZohoConfig() }, ZohoGateway, ZohoConnectionService],
+  exports: [ZohoConnectionService, HubSpotConnectionService, IntegrationDeliveryService, IntegrationAlertsService, HubSpotImportService],
 })
 export class IntegrationsModule implements OnModuleInit {
   constructor(

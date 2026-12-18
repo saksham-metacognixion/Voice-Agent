@@ -2216,7 +2216,8 @@
                 },
                 "provider": {
                   "enum": [
-                    "hubspot"
+                    "hubspot",
+                    "zoho"
                   ],
                   "type": "string"
                 },
@@ -3642,7 +3643,8 @@
           },
           "provider": {
             "enum": [
-              "hubspot"
+              "hubspot",
+              "zoho"
             ],
             "type": "string"
           },
@@ -21146,7 +21148,8 @@
                 },
                 "provider": {
                   "enum": [
-                    "hubspot"
+                    "hubspot",
+                    "zoho"
                   ],
                   "type": "string"
                 }
@@ -51756,6 +51759,214 @@
           "integrations"
         ],
         "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    "/integrations/zoho": {
+      "delete": {
+        "description": "Spec ADR 0055.",
+        "operationId": "disconnectZoho",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/integrationDisconnectResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {FORBIDDEN_ROLE, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "FORBIDDEN_ROLE",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INTEGRATION_NOT_CONNECTED}",
+            "x-error-codes": [
+              "INTEGRATION_NOT_CONNECTED"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Disconnect the Zoho CRM account: our copy of the grant is deleted and Zoho is asked to delete its token",
+        "tags": [
+          "integrations"
+        ],
+        "x-auth": "workspace",
+        "x-roles": [
+          "owner",
+          "admin"
+        ]
+      }
+    },
+    "/integrations/zoho/callback": {
+      "get": {
+        "description": "Spec ADR 0055.",
+        "operationId": "finishZohoConnect",
+        "responses": {
+          "200": {
+            "description": "OK. The body depends on the decision (see the summary)."
+          }
+        },
+        "security": [],
+        "summary": "Where Zoho sends the browser back; always a 302 to the portal's /app/settings/?tab=integrations&app=zoho&zoho=<outcome>",
+        "tags": [
+          "integrations"
+        ],
+        "x-auth": "public",
+        "x-client": false
+      }
+    },
+    "/integrations/zoho/connect": {
+      "post": {
+        "description": "Spec ADR 0055.",
+        "operationId": "startZohoConnect",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/WorkspaceId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/integrationConnectResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {WORKSPACE_REQUIRED}",
+            "x-error-codes": [
+              "WORKSPACE_REQUIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {INVALID_TOKEN, UNAUTHENTICATED}",
+            "x-error-codes": [
+              "INVALID_TOKEN",
+              "UNAUTHENTICATED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {EMAIL_UNVERIFIED, FORBIDDEN_ROLE, INTEGRATION_NOT_IN_PLAN, LEADS_DISABLED, NOT_A_MEMBER, WORKSPACE_PAUSED}",
+            "x-error-codes": [
+              "EMAIL_UNVERIFIED",
+              "FORBIDDEN_ROLE",
+              "INTEGRATION_NOT_IN_PLAN",
+              "LEADS_DISABLED",
+              "NOT_A_MEMBER",
+              "WORKSPACE_PAUSED"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/errorResponse"
+                }
+              }
+            },
+            "description": "Error envelope; `code` ∈ {NOT_CONFIGURED, UPSTREAM_UNAVAILABLE}",
+            "x-error-codes": [
+              "NOT_CONFIGURED",
+              "UPSTREAM_UNAVAILABLE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Where to send the browser to connect a Zoho CRM account; the link works once, for ten minutes, in the browser that asked for it",
+        "tags": [
+          "integrations"
+        ],
+        "x-auth": "workspace",
+        "x-client": false,
+        "x-email-verified": true,
         "x-roles": [
           "owner",
           "admin"

@@ -6,3 +6,7 @@ export { HubSpotConfig, HUBSPOT_CALLBACK_PATH } from './hubspot.config';
 export { IntegrationDeliveryService, type DeliveryTick, type LeadSendOutcome } from './integration-delivery.service';
 export { IntegrationAlertsService, type IntegrationAlertTick } from './integration-alerts.service';
 export { HubSpotImportService, type ImportRunOutcome } from './hubspot-import.service';
+export { ZohoConnectionService } from './zoho-connection.service';
+export type { ZohoAccess } from './zoho-connection.service';
+export { ZohoGateway, ZohoGrantRevoked, ZohoUnavailable, ZOHO_TIMEOUT_MS } from './zoho.gateway';
+export { ZohoConfig, ZOHO_CALLBACK_PATH } from './zoho.config';

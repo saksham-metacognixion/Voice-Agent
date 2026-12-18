@@ -1831,6 +1831,15 @@ export function useGetHubSpotLists(api: ApiClient, query?: z.input<typeof hubspo
   return useQuery({ queryKey: ['getHubSpotLists', query ?? null], queryFn: () => getHubSpotLists(api, query), ...options });
 }
 
+/** DELETE /integrations/zoho — Disconnect the Zoho CRM account: our copy of the grant is deleted and Zoho is asked to delete its token (roles: owner, admin) — ADR 0055. */
+export function disconnectZoho(api: ApiClient) {
+  return api.del(`/integrations/zoho`, integrationDisconnectResponse);
+}
+
+export function useDisconnectZoho(api: ApiClient) {
+  return useMutation({ mutationFn: (_vars: void) => disconnectZoho(api) });
+}
+
 /** GET /invites — Unaccepted invitations, each with its server-derived status (pending or expired) (roles: owner, admin). */
 export function listInvites(api: ApiClient) {
   return api.get(`/invites`, inviteResponse.array());

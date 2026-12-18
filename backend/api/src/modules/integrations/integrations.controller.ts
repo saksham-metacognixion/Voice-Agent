@@ -24,6 +24,7 @@ import { HubSpotBackfillService } from './hubspot-backfill.service';
 import { HubSpotConnectionService } from './hubspot-connection.service';
 import { HubSpotImportService } from './hubspot-import.service';
 import { HUBSPOT_CALLBACK_PATH, HubSpotConfig } from './hubspot.config';
+import { ZohoConnectionService } from './zoho-connection.service';
 
 /** The automation catalogue and the workspace's switches (Settings → Integrations). */
 @Controller('automations')
@@ -66,6 +67,7 @@ export class IntegrationsController {
     private readonly config: HubSpotConfig,
     private readonly backfill: HubSpotBackfillService,
     private readonly imports: HubSpotImportService,
+    private readonly zoho: ZohoConnectionService,
   ) {}
 
   @Get('hubspot/lists')
@@ -105,7 +107,7 @@ export class IntegrationsController {
   @Get()
   @Roles('owner', 'admin')
   async overview(@Ctx() ctx: WorkspaceContext): Promise<IntegrationsOverview> {
-    return { items: [await this.hubspot.overview(ctx)] };
+    return { items: await Promise.all([this.hubspot.overview(ctx), this.zoho.overview(ctx)]) };
   }
 
   @Post('hubspot/connect')

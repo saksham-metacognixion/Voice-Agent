@@ -1,0 +1,872 @@
+{
+ "info": {
+  "_postman_id": "3e692e79-adec-4dcd-8ca5-94a8026c077b",
+  "name": "Voice Agent D40: Zoho CRM connection",
+  "description": "The Zoho CRM connection (ADR 0055): connect, the redirects that must not connect, and disconnect. 19 requests with 66 checks. Nothing is sent to Zoho CRM over the connection yet; that is the next step of the build.\n\n**Where it runs**: a local API only. Staging has no Zoho client and not this code.\n\n**Setup**\n1. Start the stack: `pnpm infra:up && pnpm db:deploy && pnpm db:seed`, then `pnpm dev`.\n2. Put the Zoho client in the repo's `.env` and restart the API: `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`. The client is a \"Server-based Applications\" client in Zoho's API console with multi-DC switched on and the redirect `http://localhost:4000/integrations/zoho/callback`. Folder A runs without it; B1 says so when it is missing.\n3. Import this collection and the `Voice Agent Zoho (local)` environment, and select the environment top right.\n4. Sign in to the local portal as an **owner or admin** and copy your access token: browser DevTools → Network → any request to the API → request header `Authorization`, the part after `Bearer `. Paste it into the environment's `token`. **It lasts 15 minutes**; a 401 `TOKEN_EXPIRED` means copy a fresh one.\n5. Switch Leads on for the workspace and put it on a plan with integrations (Growth or above). Run A1 and A2 to get `workspace_id`, then from the repo root:\n\n   `pnpm --filter @portal/api leads:flag <workspace_id> on`\n   `pnpm --filter @portal/api leads:plan <workspace_id> growth`\n\n**Order**: A → B → C. D is run after a real connection.\n\n**Postman settings**: the callback requests have \"Automatically follow redirects\" off (they check the 302 itself), and C3 needs Postman's cookie jar on, which is the default.\n\n**Connecting for real** (for folder D). The connect link only works in the browser that asked for it, and the portal has no Zoho button yet. Until it has one: open the local portal (`http://localhost:3000`) signed in, open DevTools → Console, and run this with your token and workspace id:\n\n```js\nconst token = 'PASTE_YOUR_TOKEN';\nconst workspace = 'PASTE_WORKSPACE_ID';\nconst res = await fetch('http://localhost:4000/integrations/zoho/connect', {\n  method: 'POST', credentials: 'include',\n  headers: { Authorization: 'Bearer ' + token, 'X-Workspace-Id': workspace },\n});\nlocation.href = (await res.json()).url;\n```\n\nZoho's sign-in opens. Approve, and you land on the portal's Settings page with `zoho=connected` in the address. Then run folder D. Other endings: `denied` (you pressed Reject), `expired` (more than ten minutes, or another browser), `scopes_missing`, `failed` (the API log line starting `zoho connection not completed` says why, without any secret).\n\n**What to look at in Zoho after D2**: Zoho Accounts → Security → Connected Apps no longer lists the client when `revoked` was true.\n\n**Roles**: with an editor's or viewer's token, `POST /integrations/zoho/connect`, `DELETE /integrations/zoho` and `GET /integrations` answer `403 FORBIDDEN_ROLE`.\n\n**Refusals this collection does not trigger**: `403 LEADS_DISABLED` (flag off), `403 INTEGRATION_NOT_IN_PLAN` (plan below Growth), `503 NOT_CONFIGURED` (no Zoho client), `403 EMAIL_UNVERIFIED`. Switch the flag off or the plan to `starter` with the two commands above and run B3 to see the first two.\n\n**Not checked here**: the data centres other than your own account's, a grant Zoho later revokes, and the reuse of one access token for its hour. The automated suite covers them against a stand-in for Zoho (`backend/api/test/d40-zoho-connection.e2e.test.ts`, 43 cases).",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "auth": {
+  "type": "bearer",
+  "bearer": [
+   {
+    "key": "token",
+    "value": "{{token}}",
+    "type": "string"
+   }
+  ]
+ },
+ "item": [
+  {
+   "name": "A. Before you start",
+   "item": [
+    {
+     "name": "1. GET /health/ready",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{api_base}}/health/ready",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "health",
+        "ready"
+       ]
+      },
+      "description": "The API, Postgres, Redis and the worker.",
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200 (503 = Postgres or Redis is down)', () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "2. GET /workspaces (fills workspace_id)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{api_base}}/workspaces",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "workspaces"
+       ]
+      },
+      "description": "Every workspace of the token's user. When `workspace_id` is empty, the first one where you are owner or admin is stored (connecting needs owner/admin)."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (!pm.environment.get('token')) throw new Error('Set `token` in the environment (see the collection description).');"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200 (401 = token wrong or older than 15 minutes)', () => pm.response.to.have.status(200));",
+         "const list = pm.response.json();",
+         "if (!pm.environment.get('workspace_id')) {",
+         "  const pick = list.find((w) => w.role === 'owner' || w.role === 'admin') || list[0];",
+         "  if (pick) pm.environment.set('workspace_id', pick.id);",
+         "}",
+         "console.log('workspaces:', list.map((w) => w.name + ' (' + w.role + ') ' + w.id).join(' | '));",
+         "pm.test('workspace_id is set', () => pm.expect(pm.environment.get('workspace_id')).to.be.ok);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "3. GET /flags (leads must be on)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/flags",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "flags"
+       ]
+      },
+      "description": "Connecting an app needs the `leads` flag. If this fails, switch it on for the workspace (collection description, step 5)."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "pm.test('flags.leads is true (see the collection description to switch it on)', () => pm.expect(pm.response.json().flags.leads).to.eql(true));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "B. Nothing connected yet",
+   "item": [
+    {
+     "name": "1. GET /integrations (Zoho listed, not connected)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/integrations",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "integrations"
+       ]
+      },
+      "description": "One item per app. Zoho CRM is listed beside HubSpot. `available: false` means this environment has no Zoho client (`ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET` in `.env`, then restart the API)."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "const items = pm.response.json().items;",
+         "pm.test('HubSpot and Zoho are both listed', () => pm.expect(items.map((i) => i.provider).sort()).to.eql(['hubspot', 'zoho']));",
+         "const zoho = items.find((i) => i.provider === 'zoho');",
+         "pm.test('Zoho can be connected here (false = no Zoho client in .env)', () => pm.expect(zoho.available).to.eql(true));",
+         "pm.test('Zoho is not connected (not null = run D2 first to disconnect)', () => pm.expect(zoho.connection).to.eql(null));",
+         "pm.test('no token, secret, region or API address in the answer', () => pm.expect(pm.response.text()).to.not.match(/refresh_token|access_token|client_secret|api_domain|\"region\"/));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "2. DELETE /integrations/zoho, nothing connected (409)",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/integrations/zoho",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "integrations",
+        "zoho"
+       ]
+      },
+      "description": "Disconnecting with no connection."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('409', () => pm.response.to.have.status(409));",
+         "pm.test('code is INTEGRATION_NOT_CONNECTED', () => pm.expect(pm.response.json().code).to.eql('INTEGRATION_NOT_CONNECTED'));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "3. POST /integrations/zoho/connect (fills zoho_state)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/integrations/zoho/connect",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "integrations",
+        "zoho",
+        "connect"
+       ]
+      },
+      "description": "Where to send the browser. The link works once, for ten minutes, and only in the browser that asked for it: the answer also sets a cookie, and the callback refuses a redirect that arrives without it.\n\n**Do not open this link from Postman to connect for real.** The cookie is in Postman, not in your browser, so the redirect back would end as `expired`. See \"Connecting for real\" in the collection description."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200 (503 NOT_CONFIGURED = ZOHO_CLIENT_ID / ZOHO_CLIENT_SECRET missing from .env)', () => pm.response.to.have.status(200));",
+         "const link = new URL(pm.response.json().url);",
+         "pm.test('sends the browser to Zoho\\'s sign-in', () => pm.expect(link.origin + link.pathname).to.eql('https://accounts.zoho.com/oauth/v2/auth'));",
+         "pm.test('asks for a code and a refresh token', () => { pm.expect(link.searchParams.get('response_type')).to.eql('code'); pm.expect(link.searchParams.get('access_type')).to.eql('offline'); });",
+         "const scopes = link.searchParams.get('scope').split(',');",
+         "pm.test('asks for leads, lead fields and the organisation, six permissions', () => pm.expect(scopes.sort()).to.eql(['ZohoCRM.modules.leads.CREATE','ZohoCRM.modules.leads.READ','ZohoCRM.modules.leads.UPDATE','ZohoCRM.org.READ','ZohoCRM.settings.fields.CREATE','ZohoCRM.settings.fields.READ']));",
+         "pm.test('never asks to delete, or for everything', () => pm.expect(scopes.some((s) => /\\.(ALL|DELETE)$/.test(s))).to.eql(false));",
+         "pm.test('comes back to this API', () => pm.expect(link.searchParams.get('redirect_uri')).to.include('/integrations/zoho/callback'));",
+         "pm.test('no client secret in the link', () => pm.expect(link.search).to.not.include('client_secret'));",
+         "const state = link.searchParams.get('state');",
+         "pm.test('carries a one-time state', () => pm.expect(state).to.match(/^[A-Za-z0-9_-]{40,}$/));",
+         "pm.environment.set('zoho_state', state);",
+         "const cookie = pm.response.headers.get('Set-Cookie') || '';",
+         "pm.test('sets the browser cookie: HttpOnly, callback path only, ten minutes', () => { pm.expect(cookie).to.match(/^zhc_[0-9a-f]{16}=/); pm.expect(cookie).to.include('HttpOnly'); pm.expect(cookie).to.include('Path=/integrations/zoho/callback'); pm.expect(cookie).to.include('Max-Age=600'); });",
+         "pm.test('the body holds the link and nothing else', () => pm.expect(Object.keys(pm.response.json())).to.eql(['url']));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "C. Redirects that must not connect",
+   "item": [
+    {
+     "name": "1. GET callback, no state (expired)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{api_base}}/integrations/zoho/callback",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "integrations",
+        "zoho",
+        "callback"
+       ]
+      },
+      "description": "Someone opening the callback address by hand.",
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('302 to the portal (200 = switch off \"Automatically follow redirects\" for this request)', () => pm.response.to.have.status(302));",
+         "const where = pm.response.headers.get('Location') || '';",
+         "const outcome = (where.match(/[?&]zoho=([a-z_]+)/) || [])[1];",
+         "console.log('redirect:', where);",
+         "pm.test('lands on Settings, Integrations, Zoho', () => pm.expect(where).to.include('/app/settings/?tab=integrations&app=zoho&zoho='));",
+         "pm.test('outcome is expired', () => pm.expect(outcome).to.eql('expired'));",
+         "pm.test('the answer is not cached and sends no referrer', () => { pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'); pm.expect(pm.response.headers.get('Referrer-Policy')).to.eql('no-referrer'); });"
+        ]
+       }
+      }
+     ],
+     "protocolProfileBehavior": {
+      "followRedirects": false
+     }
+    },
+    {
+     "name": "2. GET callback, a made-up state (expired)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{api_base}}/integrations/zoho/callback?state=this-state-was-never-issued-by-the-api-0123456789&code=anything",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "integrations",
+        "zoho",
+        "callback"
+       ],
+       "query": [
+        {
+         "key": "state",
+         "value": "this-state-was-never-issued-by-the-api-0123456789"
+        },
+        {
+         "key": "code",
+         "value": "anything"
+        }
+       ]
+      },
+      "description": "A state this API never issued.",
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('302 to the portal (200 = switch off \"Automatically follow redirects\" for this request)', () => pm.response.to.have.status(302));",
+         "const where = pm.response.headers.get('Location') || '';",
+         "const outcome = (where.match(/[?&]zoho=([a-z_]+)/) || [])[1];",
+         "console.log('redirect:', where);",
+         "pm.test('lands on Settings, Integrations, Zoho', () => pm.expect(where).to.include('/app/settings/?tab=integrations&app=zoho&zoho='));",
+         "pm.test('outcome is expired', () => pm.expect(outcome).to.eql('expired'));",
+         "pm.test('the answer is not cached and sends no referrer', () => { pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'); pm.expect(pm.response.headers.get('Referrer-Policy')).to.eql('no-referrer'); });"
+        ]
+       }
+      }
+     ],
+     "protocolProfileBehavior": {
+      "followRedirects": false
+     }
+    },
+    {
+     "name": "3. GET callback, consent cancelled (denied)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{api_base}}/integrations/zoho/callback?state={{zoho_state}}&error=access_denied",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "integrations",
+        "zoho",
+        "callback"
+       ],
+       "query": [
+        {
+         "key": "state",
+         "value": "{{zoho_state}}"
+        },
+        {
+         "key": "error",
+         "value": "access_denied"
+        }
+       ]
+      },
+      "description": "What Zoho sends when the person presses Reject. Uses the state from B3 and the cookie Postman kept from it. `expired` here means B3 was run more than ten minutes ago, or Postman's cookie jar is off: run B3 again.",
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (!pm.environment.get('zoho_state')) throw new Error('Run B3 first.');"
+        ]
+       }
+      },
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('302 to the portal (200 = switch off \"Automatically follow redirects\" for this request)', () => pm.response.to.have.status(302));",
+         "const where = pm.response.headers.get('Location') || '';",
+         "const outcome = (where.match(/[?&]zoho=([a-z_]+)/) || [])[1];",
+         "console.log('redirect:', where);",
+         "pm.test('lands on Settings, Integrations, Zoho', () => pm.expect(where).to.include('/app/settings/?tab=integrations&app=zoho&zoho='));",
+         "pm.test('outcome is denied', () => pm.expect(outcome).to.eql('denied'));",
+         "pm.test('the answer is not cached and sends no referrer', () => { pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'); pm.expect(pm.response.headers.get('Referrer-Policy')).to.eql('no-referrer'); });"
+        ]
+       }
+      }
+     ],
+     "protocolProfileBehavior": {
+      "followRedirects": false
+     }
+    },
+    {
+     "name": "4. GET callback, the same redirect again (expired)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{api_base}}/integrations/zoho/callback?state={{zoho_state}}&error=access_denied",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "integrations",
+        "zoho",
+        "callback"
+       ],
+       "query": [
+        {
+         "key": "state",
+         "value": "{{zoho_state}}"
+        },
+        {
+         "key": "error",
+         "value": "access_denied"
+        }
+       ]
+      },
+      "description": "A state works once.",
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('302 to the portal (200 = switch off \"Automatically follow redirects\" for this request)', () => pm.response.to.have.status(302));",
+         "const where = pm.response.headers.get('Location') || '';",
+         "const outcome = (where.match(/[?&]zoho=([a-z_]+)/) || [])[1];",
+         "console.log('redirect:', where);",
+         "pm.test('lands on Settings, Integrations, Zoho', () => pm.expect(where).to.include('/app/settings/?tab=integrations&app=zoho&zoho='));",
+         "pm.test('outcome is expired', () => pm.expect(outcome).to.eql('expired'));",
+         "pm.test('the answer is not cached and sends no referrer', () => { pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'); pm.expect(pm.response.headers.get('Referrer-Policy')).to.eql('no-referrer'); });"
+        ]
+       }
+      }
+     ],
+     "protocolProfileBehavior": {
+      "followRedirects": false
+     }
+    },
+    {
+     "name": "5. POST /integrations/zoho/connect again (fills zoho_state)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/integrations/zoho/connect",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "integrations",
+        "zoho",
+        "connect"
+       ]
+      },
+      "description": "A fresh attempt for C6."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200 (503 NOT_CONFIGURED = ZOHO_CLIENT_ID / ZOHO_CLIENT_SECRET missing from .env)', () => pm.response.to.have.status(200));",
+         "const link = new URL(pm.response.json().url);",
+         "pm.environment.set('zoho_state', link.searchParams.get('state'));",
+         "pm.test('a new state every time', () => pm.expect(pm.environment.get('zoho_state')).to.match(/^[A-Za-z0-9_-]{40,}$/));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "6. GET callback, a token server that is not Zoho's (failed)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{api_base}}/integrations/zoho/callback?state={{zoho_state}}&code=made-up-code&location=eu&accounts-server=https://accounts.zoho.eu.example.com",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "integrations",
+        "zoho",
+        "callback"
+       ],
+       "query": [
+        {
+         "key": "state",
+         "value": "{{zoho_state}}"
+        },
+        {
+         "key": "code",
+         "value": "made-up-code"
+        },
+        {
+         "key": "location",
+         "value": "eu"
+        },
+        {
+         "key": "accounts-server",
+         "value": "https://accounts.zoho.eu.example.com"
+        }
+       ]
+      },
+      "description": "The redirect names the token server in its query string, which anyone can write. One that is not the data centre's own is refused before any request is made, so the client secret never leaves for it. Nothing is sent to Zoho either.",
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('302 to the portal (200 = switch off \"Automatically follow redirects\" for this request)', () => pm.response.to.have.status(302));",
+         "const where = pm.response.headers.get('Location') || '';",
+         "const outcome = (where.match(/[?&]zoho=([a-z_]+)/) || [])[1];",
+         "console.log('redirect:', where);",
+         "pm.test('lands on Settings, Integrations, Zoho', () => pm.expect(where).to.include('/app/settings/?tab=integrations&app=zoho&zoho='));",
+         "pm.test('outcome is failed', () => pm.expect(outcome).to.eql('failed'));",
+         "pm.test('the answer is not cached and sends no referrer', () => { pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'); pm.expect(pm.response.headers.get('Referrer-Policy')).to.eql('no-referrer'); });"
+        ]
+       }
+      }
+     ],
+     "protocolProfileBehavior": {
+      "followRedirects": false
+     }
+    },
+    {
+     "name": "7. POST /integrations/zoho/connect again (fills zoho_state)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/integrations/zoho/connect",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "integrations",
+        "zoho",
+        "connect"
+       ]
+      },
+      "description": "A fresh attempt for C8."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200 (503 NOT_CONFIGURED = ZOHO_CLIENT_ID / ZOHO_CLIENT_SECRET missing from .env)', () => pm.response.to.have.status(200));",
+         "const link = new URL(pm.response.json().url);",
+         "pm.environment.set('zoho_state', link.searchParams.get('state'));",
+         "pm.test('a new state every time', () => pm.expect(pm.environment.get('zoho_state')).to.match(/^[A-Za-z0-9_-]{40,}$/));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "8. GET callback, a data centre we do not know (failed)",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": {
+       "raw": "{{api_base}}/integrations/zoho/callback?state={{zoho_state}}&code=made-up-code&location=xx",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "integrations",
+        "zoho",
+        "callback"
+       ],
+       "query": [
+        {
+         "key": "state",
+         "value": "{{zoho_state}}"
+        },
+        {
+         "key": "code",
+         "value": "made-up-code"
+        },
+        {
+         "key": "location",
+         "value": "xx"
+        }
+       ]
+      },
+      "description": "`location` must be one of us, eu, in, au, jp, ca, sa.",
+      "auth": {
+       "type": "noauth"
+      }
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('302 to the portal (200 = switch off \"Automatically follow redirects\" for this request)', () => pm.response.to.have.status(302));",
+         "const where = pm.response.headers.get('Location') || '';",
+         "const outcome = (where.match(/[?&]zoho=([a-z_]+)/) || [])[1];",
+         "console.log('redirect:', where);",
+         "pm.test('lands on Settings, Integrations, Zoho', () => pm.expect(where).to.include('/app/settings/?tab=integrations&app=zoho&zoho='));",
+         "pm.test('outcome is failed', () => pm.expect(outcome).to.eql('failed'));",
+         "pm.test('the answer is not cached and sends no referrer', () => { pm.expect(pm.response.headers.get('Cache-Control')).to.eql('no-store'); pm.expect(pm.response.headers.get('Referrer-Policy')).to.eql('no-referrer'); });"
+        ]
+       }
+      }
+     ],
+     "protocolProfileBehavior": {
+      "followRedirects": false
+     }
+    },
+    {
+     "name": "9. GET /integrations (still not connected)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/integrations",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "integrations"
+       ]
+      },
+      "description": "None of the redirects above stored anything."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "pm.test('Zoho is still not connected', () => pm.expect(pm.response.json().items.find((i) => i.provider === 'zoho').connection).to.eql(null));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "D. After connecting for real (see the description)",
+   "item": [
+    {
+     "name": "1. GET /integrations (Zoho connected)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/integrations",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "integrations"
+       ]
+      },
+      "description": "Run after \"Connecting for real\" in the collection description ended on `zoho=connected`."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "const zoho = pm.response.json().items.find((i) => i.provider === 'zoho');",
+         "pm.test('Zoho is connected (null = connect first, see the description)', () => pm.expect(zoho.connection).to.be.an('object'));",
+         "pm.test('status is active', () => pm.expect(zoho.connection.status).to.eql('active'));",
+         "pm.test('the organisation id is digits', () => pm.expect(zoho.connection.account_id).to.match(/^\\d+$/));",
+         "pm.test('connected_at is a date and connected_by names you', () => { pm.expect(new Date(zoho.connection.connected_at).getTime()).to.be.above(0); pm.expect(zoho.connection.connected_by).to.be.a('string'); });",
+         "console.log('connected to:', zoho.connection.account_name, zoho.connection.account_id);",
+         "pm.test('HubSpot is unaffected', () => pm.expect(pm.response.json().items.some((i) => i.provider === 'hubspot')).to.eql(true));",
+         "pm.test('no token, secret, region or API address in the answer', () => pm.expect(pm.response.text()).to.not.match(/refresh_token|access_token|client_secret|api_domain|\"region\"/));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "2. DELETE /integrations/zoho",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/integrations/zoho",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "integrations",
+        "zoho"
+       ]
+      },
+      "description": "Our copy of the grant is deleted and Zoho is asked to delete its token. `revoked: false` means Zoho could not be told; our copy is gone either way."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200 (409 = nothing was connected)', () => pm.response.to.have.status(200));",
+         "pm.test('disconnected is true', () => pm.expect(pm.response.json().disconnected).to.eql(true));",
+         "pm.test('revoked is a yes or a no', () => pm.expect(pm.response.json().revoked).to.be.a('boolean'));",
+         "console.log('Zoho was told:', pm.response.json().revoked);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "3. DELETE /integrations/zoho again (409)",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/integrations/zoho",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "integrations",
+        "zoho"
+       ]
+      },
+      "description": "Already disconnected."
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('409', () => pm.response.to.have.status(409));",
+         "pm.test('code is INTEGRATION_NOT_CONNECTED', () => pm.expect(pm.response.json().code).to.eql('INTEGRATION_NOT_CONNECTED'));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "4. GET /integrations (not connected again)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "X-Workspace-Id",
+        "value": "{{workspace_id}}"
+       }
+      ],
+      "url": {
+       "raw": "{{api_base}}/integrations",
+       "host": [
+        "{{api_base}}"
+       ],
+       "path": [
+        "integrations"
+       ]
+      },
+      "description": ""
+     },
+     "response": [],
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test('200', () => pm.response.to.have.status(200));",
+         "pm.test('Zoho is not connected', () => pm.expect(pm.response.json().items.find((i) => i.provider === 'zoho').connection).to.eql(null));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

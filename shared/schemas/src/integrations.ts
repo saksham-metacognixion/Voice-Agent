@@ -204,7 +204,7 @@ export type SetAutomationRequest = z.infer<typeof setAutomationRequest>;
  * product's own consent screen. What is sent over it is the workspace's switched-on automations.
  */
 
-export const INTEGRATION_PROVIDERS = ['hubspot'] as const;
+export const INTEGRATION_PROVIDERS = ['hubspot', 'zoho'] as const;
 export const integrationProvider = z.enum(INTEGRATION_PROVIDERS);
 export type IntegrationProvider = z.infer<typeof integrationProvider>;
 
@@ -220,13 +220,27 @@ export const HUBSPOT_SCOPES = ['oauth', 'crm.objects.contacts.read', 'crm.object
  */
 export const HUBSPOT_IMPORT_SCOPE = 'crm.lists.read';
 
+/**
+ * What we ask Zoho CRM for: leads to find, create and update the lead an Oraly lead matches
+ * (no delete), the Leads fields to create our own once, and the organisation to name the
+ * connected account. Zoho's consent is all or nothing.
+ */
+export const ZOHO_SCOPES = [
+  'ZohoCRM.modules.leads.READ',
+  'ZohoCRM.modules.leads.CREATE',
+  'ZohoCRM.modules.leads.UPDATE',
+  'ZohoCRM.settings.fields.READ',
+  'ZohoCRM.settings.fields.CREATE',
+  'ZohoCRM.org.READ',
+] as const;
+
 /** `needs_reconnect`: the other product refused our stored grant; the owner connects again. */
 export const integrationConnectionStatus = z.enum(['active', 'needs_reconnect']);
 export type IntegrationConnectionStatus = z.infer<typeof integrationConnectionStatus>;
 
 export const integrationConnection = z.object({
   status: integrationConnectionStatus,
-  /** The connected account as the other product names it (a HubSpot account id). */
+  /** The connected account as the other product names it (a HubSpot account id, a Zoho organisation id). */
   account_id: z.string(),
   /** Its display name (a HubSpot account's domain). Null when the product did not say. */
   account_name: z.string().nullable(),
@@ -434,3 +448,10 @@ export function hubspotContactPhones(properties: Record<string, string | null | 
  */
 export const integrationReturnOutcome = z.enum(['connected', 'denied', 'scopes_missing', 'expired', 'failed']);
 export type IntegrationReturnOutcome = z.infer<typeof integrationReturnOutcome>;
+
+/**
+ * Zoho's return (`&zoho=<outcome>`) has one more: `no_account` = the person signed in and
+ * their Zoho account has no Zoho CRM in it, so there was nothing to agree to.
+ */
+export const zohoReturnOutcome = z.enum([...integrationReturnOutcome.options, 'no_account']);
+export type ZohoReturnOutcome = z.infer<typeof zohoReturnOutcome>;

@@ -34,6 +34,7 @@ import { BookingController } from '../modules/booking/booking.controller';
 import { FunnelsController } from '../modules/leads/funnels.controller';
 import { LeadsController } from '../modules/leads/leads.controller';
 import { AutomationsController, HubSpotCallbackController, IntegrationsController } from '../modules/integrations/integrations.controller';
+import { ZohoCallbackController, ZohoController } from '../modules/integrations/zoho.controller';
 import { CalendarController, GoogleCallbackController } from '../modules/calendar/calendar.controller';
 import { ConfigController } from '../modules/config/config.controller';
 import { EventsController } from '../modules/events/events.controller';
@@ -87,6 +88,8 @@ export const CONTROLLERS = [
   AutomationsController,
   IntegrationsController,
   HubSpotCallbackController,
+  ZohoController,
+  ZohoCallbackController,
   BookingToolsController,
   CalendarController,
   GoogleCallbackController,

@@ -14,7 +14,8 @@
     "scripts/google-calendar-verify.ts",
     "scripts/booking-verify.ts",
     "scripts/booking-tools-verify.ts",
-    "scripts/hubspot-verify.ts"
+    "scripts/hubspot-verify.ts",
+    "scripts/zoho-verify.ts"
   ],
   "exclude": [
     "node_modules",
