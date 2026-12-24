@@ -302,6 +302,62 @@ describe('number release (§5.3, §13.11 number-release)', () => {
     // Run again: nothing left to release.
     expect(await rental.releaseOverdue()).toMatchObject({ candidates: 0 });
   });
+
+  it('gives a number from a failed activation back to the platform after a day, and the row forgets it', async () => {
+    const ws = await paidWorkspace(app, 'failed-purchase', 'growth');
+    const stale = await boughtNumber(ws, { nextRentalAt: null });
+    const fresh = await boughtNumber(ws, { nextRentalAt: null });
+    const twoDaysAgo = new Date(Date.now() - 48 * 3_600_000);
+    await adminDb.$executeRaw`UPDATE phone_numbers SET status = 'failed', updated_at = ${twoDaysAgo} WHERE id = ${stale.id}::uuid`;
+    await adminDb.$executeRaw`UPDATE phone_numbers SET status = 'failed', updated_at = now() WHERE id = ${fresh.id}::uuid`;
+
+    // The platform refuses once: the row keeps its number and ops hear of it.
+    retell.failNext('deletePhoneNumber', 1, new Error('retell answered 503'));
+    expect(await rental.releaseFailedPurchases()).toMatchObject({ candidates: 1, released: 0, failed: 1 });
+    expect((await adminDb.phoneNumber.findUniqueOrThrow({ where: { id: stale.id } })).e164).toBe(stale.e164);
+    // The failed attempt touched nothing, so the row is still a day old for the next run.
+    await adminDb.$executeRaw`UPDATE phone_numbers SET updated_at = ${twoDaysAgo} WHERE id = ${stale.id}::uuid`;
+
+    expect(await rental.releaseFailedPurchases()).toMatchObject({ candidates: 1, released: 1, failed: 0 });
+    const after = await adminDb.phoneNumber.findUniqueOrThrow({ where: { id: stale.id } });
+    expect(after.status).toBe('failed');
+    expect(after.e164).toBeNull();
+    expect(retell.phoneNumbers.has(stale.e164!)).toBe(false);
+    expect(await adminDb.auditLog.count({ where: { tenantId: ws.workspaceId, action: 'number.released_failed_purchase', targetId: stale.id } })).toBe(1);
+    expect(await adminDb.creditLedger.count({ where: { tenantId: ws.workspaceId, reason: 'rental' } })).toBe(0);
+
+    // Failed less than a day ago: kept for the customer's retry.
+    expect((await adminDb.phoneNumber.findUniqueOrThrow({ where: { id: fresh.id } })).e164).toBe(fresh.e164);
+    expect(retell.phoneNumbers.has(fresh.e164!)).toBe(true);
+    expect(await rental.releaseFailedPurchases()).toMatchObject({ candidates: 0 });
+  });
+
+  it('reports a platform number no row holds and an answering row the platform lost, and changes neither', async () => {
+    const ws = await paidWorkspace(app, 'inventory', 'growth');
+    const kept = await boughtNumber(ws);
+    const lost = await boughtNumber(ws);
+    retell.phoneNumbers.delete(lost.e164!);
+    const orphan = '+14165550199';
+    retell.phoneNumbers.set(orphan, { phone_number: orphan, phone_number_type: 'retell-twilio', phone_number_pretty: orphan, nickname: `${retell.config.objectName('num-orphan')}`, inbound_agents: [], inbound_webhook_url: 'x' });
+
+    const before = alerts.alerts.length;
+    const tick = await rental.reconcileInventory();
+    expect(tick.outcome).toBe('mismatch');
+    const alert = alerts.alerts.slice(before).find((a) => a.kind === 'number_inventory_mismatch');
+    expect(String(alert?.fields.on_platform_without_a_record)).toContain(orphan);
+    // The alert lists twenty at most and a shared database holds other suites' rows, so the lost row is counted, not looked for by name.
+    expect(tick.outcome === 'mismatch' && tick.missing).toBeGreaterThanOrEqual(1);
+    expect(String(alert?.fields.answering_here_not_on_platform)).not.toContain(kept.e164!);
+    expect(retell.phoneNumbers.has(orphan)).toBe(true);
+    expect((await adminDb.phoneNumber.findUniqueOrThrow({ where: { id: lost.id } })).status).toBe('active');
+    retell.phoneNumbers.delete(orphan);
+
+    // A list the platform cannot give decides nothing and pages nobody.
+    retell.failNext('listPhoneNumbers', 1, new Error('retell answered 503'));
+    const count = alerts.alerts.length;
+    expect(await rental.reconcileInventory()).toMatchObject({ outcome: 'provider_error' });
+    expect(alerts.alerts.length).toBe(count);
+  });
 });
 
 // ---------------------------------------------------------------------------

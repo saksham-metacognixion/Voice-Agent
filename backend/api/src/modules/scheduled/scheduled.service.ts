@@ -10,7 +10,7 @@ import { type DeliveryTick, type IntegrationAlertTick, IntegrationAlertsService,
 import { type HandoffsTick, LeadRulesService, StuckLeadsService, type StuckTick, type TimeRulesTick } from '../leads';
 import { JobRecordsService, LOST_JOB_REASON, type LostJob, type ScheduleSpec, scheduleLockTtlS } from '../jobs';
 import { DailyDigestService, LowBalanceAlertsService, NotificationsService } from '../notifications';
-import { NumberRentalService } from '../numbers';
+import { type InventoryTick, NumberRentalService } from '../numbers';
 import { RedisCache, redisKeys } from '../redis';
 import { RuntimeCacheService } from '../runtime-cache';
 import { VoicesService } from '../voices';
@@ -164,9 +164,16 @@ export class ScheduledJobsService {
     return this.retention.purgeExpired();
   }
 
-  /** §13.11 `number-release`, daily: numbers unpaid for `release_after_days_at_zero_balance`. */
-  numberRelease(): Promise<{ candidates: number; released: number; failed: number }> {
-    return this.rental.releaseOverdue();
+  /**
+   * §13.11 `number-release`, daily: numbers unpaid for `release_after_days_at_zero_balance`,
+   * then numbers a failed activation left on the platform, then the platform's list against
+   * our rows. The last two never throw, so neither can hide the first's result.
+   */
+  async numberRelease(): Promise<{ candidates: number; released: number; failed: number; failed_purchases: { candidates: number; released: number; failed: number }; inventory: InventoryTick }> {
+    const unpaid = await this.rental.releaseOverdue();
+    const failedPurchases = await this.rental.releaseFailedPurchases();
+    const inventory = await this.rental.reconcileInventory();
+    return { ...unpaid, failed_purchases: failedPurchases, inventory };
   }
 
   /** §13.11 `low-balance-alerts`, every 15 min: the backstop for the ledger listener, plus the outbox retry. */

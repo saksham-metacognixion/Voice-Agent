@@ -19,6 +19,7 @@ import { AppError } from '../../common/errors/app-error';
 import { Auth0ManagementService, WorkspaceMfaService, recordAccountEvent } from '../auth';
 import type { AuthenticatedUser } from '../auth';
 import { RedisCache, redisKeys } from '../redis';
+import { trialAvailable } from '../wallet';
 
 const HOUR_MS = 3_600_000;
 
@@ -60,10 +61,13 @@ export class AccountService {
   ) {}
 
   async me(person: AuthenticatedUser): Promise<AccountResponse> {
-    const user = await adminDb.user.findUniqueOrThrow({
-      where: { id: person.userId },
-      select: { id: true, email: true, name: true, tosVersion: true, tosAcceptedAt: true },
-    });
+    const [user, trial] = await Promise.all([
+      adminDb.user.findUniqueOrThrow({
+        where: { id: person.userId },
+        select: { id: true, email: true, name: true, tosVersion: true, tosAcceptedAt: true },
+      }),
+      trialAvailable(adminDb, person.userId),
+    ]);
     return {
       id: user.id,
       email: user.email,
@@ -71,6 +75,7 @@ export class AccountService {
       email_verified: person.emailVerified,
       mfa: person.mfa,
       terms: termsOf(user),
+      trial_available: trial,
     };
   }
 

@@ -122,6 +122,9 @@
               "required"
             ],
             "type": "object"
+          },
+          "trial_available": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -57063,9 +57066,10 @@
                 }
               }
             },
-            "description": "Error envelope; `code` ∈ {NUMBER_LIMIT}",
+            "description": "Error envelope; `code` ∈ {NUMBER_LIMIT, NUMBER_PURCHASE_NOT_APPROVED}",
             "x-error-codes": [
-              "NUMBER_LIMIT"
+              "NUMBER_LIMIT",
+              "NUMBER_PURCHASE_NOT_APPROVED"
             ]
           },
           "422": {

@@ -22,8 +22,8 @@ import { WalletService } from '../wallet';
  * §13.2 — sign-up and workspace creation, and the D6 workspace settings behind it.
  *
  *     POST /workspaces → transaction: tenants row (plan trial), memberships (Owner),
- *       credit_ledger +20 (reason trial, expires +30 days), default notification_settings,
- *       audit_log → response includes the workspace id.
+ *       credit_ledger +20 (reason trial, expires +30 days) for the person's first trial only
+ *       (ADR 0057), default notification_settings, audit_log → response includes the workspace id.
  *
  * Every one of those five is in **one** transaction, including the trial grant. That last
  * one is the reason `WalletService.withWalletTx` exists: the wallet is still the only
@@ -53,7 +53,8 @@ export class WorkspacesService {
    *
    * Duplicate submission is handled the way a double-clicked button should be: the same
    * user creating the same-named workspace twice gets the first one back, not a second
-   * workspace with a second trial grant. The check runs under an advisory lock keyed on
+   * workspace. The trial is not what this protects any more: it is once per person
+   * (`trial_grants`, ADR 0057), whatever the names. The check runs under an advisory lock keyed on
    * (user, normalised name), so two requests in flight at once cannot both pass it —
    * this is a real serialisation point, not a `if (!exists) create()`.
    */
@@ -62,7 +63,7 @@ export class WorkspacesService {
     await assertTermsAccepted(user.userId);
     const { policy, configVersion } = await this.config.walletPolicy();
 
-    const { workspaceId, reused, writes } = await adminDb.$transaction(
+    const { workspaceId, reused, writes, trialCredits } = await adminDb.$transaction(
       async (tx) => {
         await lockCreation(tx, user.userId, input.name);
 
@@ -74,7 +75,7 @@ export class WorkspacesService {
           select: { id: true },
         });
         if (existing) {
-          return { workspaceId: existing.id, reused: true, writes: [] };
+          return { workspaceId: existing.id, reused: true, writes: [], trialCredits: 0 };
         }
 
         const tenant = await tx.tenant.create({
@@ -97,9 +98,12 @@ export class WorkspacesService {
         // in the RLS migration is what keeps there being exactly one.
         await tx.notificationSetting.create({ data: { tenantId: tenant.id, userId: null } });
 
-        const { writes } = await this.wallet.withWalletTx(tx, tenant.id, (wallet) =>
-          this.wallet.trialGrant(tx, wallet, tenant.id, policy.trial_credits, policy.trial_validity_days, configVersion),
+        // ADR 0057: the trial is the person's, once. A second workspace is created all the
+        // same, with no credits; `trial` is null then.
+        const { result: trial, writes } = await this.wallet.withWalletTx(tx, tenant.id, (wallet) =>
+          this.wallet.trialGrant(tx, wallet, tenant.id, user.userId, policy.trial_credits, policy.trial_validity_days, configVersion),
         );
+        const trialCredits = trial ? trial.delta : 0;
 
         await tx.auditLog.create({
           data: {
@@ -113,13 +117,13 @@ export class WorkspacesService {
               country: input.country,
               currency: defaultCurrencyForCountry(input.country),
               timezone: input.timezone,
-              trial_credits: policy.trial_credits,
+              trial_credits: trialCredits,
               config_version: configVersion,
             } as Prisma.InputJsonValue,
           },
         });
 
-        return { workspaceId: tenant.id, reused: false, writes };
+        return { workspaceId: tenant.id, reused: false, writes, trialCredits };
       },
       { timeout: 15_000, maxWait: 5_000 },
     );
@@ -139,7 +143,7 @@ export class WorkspacesService {
       .refresh(workspaceId)
       .catch((error: unknown) => this.log.warn(`runtime-cache warm for the new workspace failed: ${String(error)}`));
 
-    this.log.log(`workspace ${workspaceId} created by ${user.userId} with ${policy.trial_credits} trial credits`);
+    this.log.log(`workspace ${workspaceId} created by ${user.userId} with ${trialCredits} trial credits`);
     return this.get({ userId: user.userId, workspaceId, role: 'owner', mfa: user.mfa });
   }
 

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { adminDb } from '@portal/db';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import Retell from 'retell-sdk';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StripeGateway } from '../src/modules/billing';
 import { NumberProvisioningService } from '../src/modules/numbers';
 import { RedisCache, redisKeys } from '../src/modules/redis';
@@ -259,6 +259,35 @@ describe('the first month of rental (ADR 0035, audit §6.1 #4)', () => {
     expect((await adminDb.phoneNumber.findUniqueOrThrow({ where: { id: sip.id } })).status).toBe('active');
     expect(await app.get(WalletService).balance(ws.workspaceId)).toBe(35);
   });
+});
+
+describe('a test environment with no purchase approval (ADR 0058)', () => {
+  it('fails the activation once, before a number row exists, pages nobody, and goes live once approved', async () => {
+    const ws = await paidWorkspace(app, 'act-unapproved', 'growth');
+    const headers = await auth(ws.sub, ws.workspaceId);
+    const agentId = await publishedAgent(call, headers);
+    await call('PUT', `/agents/${agentId}/phone-plan`, headers, { option: 'new', country: 'CA' });
+    const before = retell.countOf('createPhoneNumber');
+    const approval = vi.spyOn(retell, 'numberPurchaseApproval').mockReturnValue({ allowed: false, reason: 'not_approved' } as never);
+    try {
+      const jobId = (await call('POST', `/agents/${agentId}/activate`, headers, {})).body.job_id as string;
+      const job = await waitForJob(jobId, 30_000);
+      expect(job.status).toBe('failed');
+      const steps = job.stepsJson as { attempt: number; error_kind: string; customer_reason: string };
+      expect(steps.attempt).toBe(1);
+      expect(steps.error_kind).toBe('purchase_not_approved');
+      expect(steps.customer_reason).toMatch(/test environment/);
+      expect(retell.countOf('createPhoneNumber')).toBe(before);
+      expect(await adminDb.phoneNumber.count({ where: { agentId } })).toBe(0);
+      expect(alerts.alerts.filter((a) => a.kind === 'activation_failed' && a.fields.activation_job_id === jobId)).toHaveLength(0);
+    } finally {
+      approval.mockRestore();
+    }
+
+    const retry = await waitForJob((await call('POST', `/agents/${agentId}/activate`, headers, {})).body.job_id as string, 30_000);
+    expect(retry.status).toBe('succeeded');
+    expect(retell.countOf('createPhoneNumber') - before).toBe(1);
+  }, 60_000);
 });
 
 describe('retries and failure', () => {

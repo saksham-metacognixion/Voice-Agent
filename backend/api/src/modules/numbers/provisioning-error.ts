@@ -32,6 +32,8 @@ export type ProvisioningErrorKind =
   | 'not_configured'
   | 'rejected'
   | 'area_code_unavailable'
+  /** Outside prod, no `NUMBER_PURCHASE_APPROVED_UNTIL` in force (`number-purchase-policy.ts`; permanent). */
+  | 'purchase_not_approved'
   | 'unavailable'
   | 'internal';
 
@@ -150,4 +152,11 @@ export const PLATFORM_REJECTED_REASON = 'Your phone number settings were not acc
 
 function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** ADR 0058's refusal in the customer's words. Only a test environment ever shows it. */
+export const PURCHASE_NOT_APPROVED_REASON = 'Buying phone numbers is switched off in this test environment. Ask the team to approve a purchase.';
+
+export function purchaseNotApproved(detail: string, cause?: unknown): ProvisioningError {
+  return new ProvisioningError('purchase_not_approved', PURCHASE_NOT_APPROVED_REASON, detail, { retryable: false, cause });
 }

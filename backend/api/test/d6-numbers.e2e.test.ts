@@ -200,6 +200,23 @@ describe('POST /numbers/buy and the provisioning job', () => {
     expect(JSON.stringify(shown.body)).not.toMatch(/retell|twilio|inbound_token|tok_/i);
   }, 30_000);
 
+  it('with no purchase approval in a test environment it refuses before a row or a job exists (ADR 0058)', async () => {
+    const ws = await paidWorkspace(app, 'buy-unapproved', 'growth');
+    const headers = await auth(ws.sub, ws.workspaceId);
+    const agentId = await publishedAgent(call, headers);
+    const before = retell.countOf('createPhoneNumber');
+    const approval = vi.spyOn(retell, 'numberPurchaseApproval').mockReturnValue({ allowed: false, reason: 'approval_expired' } as never);
+    try {
+      const refused = await call('POST', '/numbers/buy', headers, { agent_id: agentId, country: 'CA' });
+      expect(refused.status).toBe(409);
+      expect(refused.body.code).toBe('NUMBER_PURCHASE_NOT_APPROVED');
+    } finally {
+      approval.mockRestore();
+    }
+    expect(await adminDb.phoneNumber.count({ where: { tenantId: ws.workspaceId } })).toBe(0);
+    expect(retell.countOf('createPhoneNumber')).toBe(before);
+  }, 30_000);
+
   it('a purchase that succeeded after our timeout is adopted, never bought twice', async () => {
     const ws = await paidWorkspace(app, 'buy-adopt', 'growth');
     const headers = await auth(ws.sub, ws.workspaceId);

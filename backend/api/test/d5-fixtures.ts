@@ -368,6 +368,11 @@ export class FakeRetellGateway {
     }));
   }
 
+  /** The stand-in buys nothing real, so it is never gated (ADR 0058). */
+  numberPurchaseApproval() {
+    return { allowed: true as const, until: null };
+  }
+
   async createPhoneNumber(input: { numberToken: string; agentId: string; country: 'US' | 'CA'; areaCode?: number; tollFree?: boolean; provider?: 'twilio' | 'telnyx'; nickname: string; allowedInboundCountries?: string[] }) {
     const area = input.areaCode ?? (input.country === 'CA' ? 450 : 620);
     // A real carrier never sells a number somebody holds. A random draw can: the suites share

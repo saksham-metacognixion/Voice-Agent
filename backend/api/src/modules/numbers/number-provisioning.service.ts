@@ -2,13 +2,13 @@ import { randomBytes } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma, adminDb } from '@portal/db';
 import { SipCredentialsCipher } from '../crypto';
-import { RetellGateway, isRetellNotFound, type PhoneNumberFacts } from '../retell';
+import { NumberPurchaseNotApproved, RetellGateway, isRetellNotFound, type PhoneNumberFacts } from '../retell';
 import { PlatformConfigService } from '../config';
 import { NotificationsFeedService } from '../notifications';
 import { RuntimeCacheService } from '../runtime-cache';
 import { RENTAL_REF_TYPE, WalletService, addMonths } from '../wallet/wallet.service';
 import { decideRental, firstMonthRentalDue } from './rental-rules';
-import { ProvisioningError, isCarrierUnsupported, isNoNumberStock, noNumbersAvailable } from './provisioning-error';
+import { ProvisioningError, isCarrierUnsupported, isNoNumberStock, noNumbersAvailable, purchaseNotApproved } from './provisioning-error';
 import { type NumberCarrier, nanpAreaCode, purchaseAttempts } from './purchase-attempts';
 
 /**
@@ -160,6 +160,8 @@ export class NumberProvisioningService {
           allowedInboundCountries: row.allowedCountries.length ? row.allowedCountries : undefined,
         });
       } catch (error) {
+        // The callers ask first (`assertPurchaseApproved`); this is an approval that ran out since.
+        if (error instanceof NumberPurchaseNotApproved) throw purchaseNotApproved(`number ${row.id}: ${error.message}`, error);
         if (isCarrierUnsupported(error)) {
           notSelling.add(attempt.provider);
           refused = error;
@@ -354,6 +356,52 @@ export class NumberProvisioningService {
     });
     await this.refresh(workspaceId, 'release');
     return { released: true };
+  }
+
+  /**
+   * A bought number whose activation failed for good is still on the platform, billed to us
+   * monthly, with no rental charged for it (the sweep charges `active` and `paused` rows).
+   * The daily tick gives it back once the row has sat `failed` for a day: platform first
+   * (404 = already gone), then the row forgets the number and stays `failed`, so a later
+   * retry re-cuts it from the plan and buys again (`refreshNumberRow`). Nothing was ever
+   * charged for it: a row whose first month was taken is `active`, never `failed`.
+   */
+  async releaseFailedPurchase(numberId: string, workspaceId: string): Promise<{ released: boolean; e164: string | null }> {
+    const row = await this.load(numberId, workspaceId);
+    if (row.status !== 'failed' || !row.e164 || row.type === 'custom_sip') return { released: false, e164: row.e164 };
+    const e164 = row.e164;
+    try {
+      await this.retell.deletePhoneNumber(e164);
+      this.log.log(`number ${row.id}: failed purchase ${e164} released on the platform`);
+    } catch (error) {
+      if (!isRetellNotFound(error)) throw error; // the row keeps the number; the next run retries
+      this.log.warn(`number ${row.id}: failed purchase ${e164} was already gone from the platform`);
+    }
+    const previous = row.retellMetaJson && typeof row.retellMetaJson === 'object' && !Array.isArray(row.retellMetaJson) ? row.retellMetaJson : {};
+    // Only while the row is still the failed holder of that number: a retry that went
+    // active in the meantime keeps its row as it is, and the inventory check reports it.
+    const done = await adminDb.phoneNumber.updateMany({
+      where: { id: row.id, status: 'failed', e164 },
+      data: { e164: null, retellMetaJson: { ...previous, released_unbound: { e164, at: new Date().toISOString() } } as Prisma.InputJsonValue },
+    });
+    await this.refresh(workspaceId, 'release:failed-purchase');
+    return { released: done.count === 1, e164 };
+  }
+
+  /** Every number the platform holds for this workspace of ours, for the daily inventory check. Throws on an incomplete list. */
+  async platformNumbers(): Promise<{ numbers: { e164: string; nickname: string | null }[]; prefix: string }> {
+    const all: PhoneNumberFacts[] = await this.retell.listPhoneNumbers();
+    return { numbers: all.map((n) => ({ e164: n.phone_number, nickname: n.nickname ?? null })), prefix: this.retell.config.objectName('') };
+  }
+
+  /**
+   * ADR 0058, asked before a number row is created for a purchase: outside prod with no
+   * approval in force this is the expected answer, and refusing here leaves no `failed`
+   * row behind. `buy` still catches the gateway's own refusal.
+   */
+  assertPurchaseApproved(): void {
+    const approval = this.retell.numberPurchaseApproval();
+    if (!approval.allowed) throw purchaseNotApproved(`number purchase not approved in this environment (${approval.reason})`);
   }
 
   /** Marks the row failed with a customer-safe reason. The row is kept so the reason is readable. */

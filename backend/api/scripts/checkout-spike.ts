@@ -34,7 +34,7 @@ async function main() {
     data: { authProviderId: `auth0|d3-spike-${run}`, email: `d3-spike-${run}@example.test`, name: 'D3 spike' },
   });
   await adminDb.membership.create({ data: { tenantId: tenant.id, userId: user.id, role: 'owner' } });
-  await wallet.grantTrial(tenant.id);
+  await wallet.grantTrial(tenant.id, user.id);
 
   const ctx = { userId: user.id, workspaceId: tenant.id, role: 'owner' as const };
   const out = await billing.createCheckout(ctx, { pack_id: packId, auto_topup: { enabled: true, threshold: 50 } });

@@ -86,13 +86,15 @@ async function main() {
     update: {},
   });
 
-  // A brand new workspace with no credits makes every wallet screen look broken, so give
-  // it the §5.4 trial grant — the same call sign-up will make on D5.
+  // The §5.4 trial, as sign-up grants it: once per person (ADR 0057). A person who has had
+  // one gets a workspace with no credits, and the wallet screens will show it as empty.
   const redis = createRedisClient(process.env.REDIS_URL);
   await waitForRedis(redis);
   const cache = new RedisCache(redis);
   const wallet = new WalletService(cache, new PlatformConfigService(cache));
-  if (created) await wallet.grantTrial(workspaceId);
+  if (created && !(await wallet.grantTrial(workspaceId, user.id))) {
+    console.error(`No trial credits granted to ${workspaceId}: this person has already had their free trial, or the trial size is 0.`);
+  }
   const balance = await wallet.balance(workspaceId);
 
   console.log(

@@ -280,6 +280,7 @@
       "creating": "Création…",
       "trialNote": "Vous commencez avec {credits, plural, one {# crédit gratuit} other {# crédits gratuits}} pour des appels test dans le navigateur.",
       "trialNoteNoAmount": "Vous commencez avec des crédits gratuits pour des appels test dans le navigateur.",
+      "trialUsed": "Vous avez déjà utilisé votre essai gratuit. Cet espace de travail commence sans crédits : les appels test seront possibles après l’achat d’un forfait.",
       "comingSoon": "{country} (bientôt)",
       "launchNote": "Nous sommes d’abord offerts aux États-Unis et au Canada. D’autres pays suivront bientôt."
     },

@@ -33,7 +33,7 @@ beforeAll(async () => {
 /** A trial workspace as sign-up leaves it: the owner and the 20-credit grant (§5.4). */
 async function trialWorkspace(label: string) {
   const ws = await createWorkspace(label);
-  await app.get(WalletService).grantTrial(ws.workspaceId);
+  await app.get(WalletService).grantTrial(ws.workspaceId, ws.userId);
   return ws;
 }
 

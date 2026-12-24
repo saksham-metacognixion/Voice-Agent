@@ -109,7 +109,7 @@ describe('POST /agents/:id/test/phone — "Call my phone" (W5, Phase 2)', () => 
 
   it('is closed to the trial (402 PURCHASE_REQUIRED) and needs a live number (409 NO_NUMBER)', async () => {
     const trial = await createWorkspace('cmp-trial');
-    await app.get(WalletService).grantTrial(trial.workspaceId);
+    await app.get(WalletService).grantTrial(trial.workspaceId, trial.userId);
     const trialHeaders = await auth(trial.sub, trial.workspaceId);
     const trialAgent = await publishedAgent(call, trialHeaders);
     const before = retell.countOf('createPhoneCall');

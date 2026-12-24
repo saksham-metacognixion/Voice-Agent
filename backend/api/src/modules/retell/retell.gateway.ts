@@ -3,6 +3,7 @@ import { BOOKING_TOOL_TIMEOUT_MS, type BookingToolName } from '@portal/schemas';
 import Retell, { toFile } from 'retell-sdk';
 import WebSocket from 'ws';
 import { resolvePublicAddress } from '../../common/http/public-address';
+import { NumberPurchaseNotApproved, type NumberPurchaseApproval, numberPurchaseApproval } from './number-purchase-policy';
 import { RetellConfig } from './retell.config';
 import { type RetellCallFacts, retellCallFacts } from './retell-webhook';
 import type { AgentSpec, AllowOptions, InboundAllow, InboundDecline, KnowledgeSourcesInput, LlmSpec, TransferTarget } from './retell.types';
@@ -353,8 +354,20 @@ export class RetellGateway {
 
   // ---------------------------------------------------------------- numbers (§11, §13.8)
 
-  /** Option A/B: a number Retell buys from Twilio/Telnyx. US/CA only today (ADR 0003 §4). */
-  createPhoneNumber(input: {
+  /**
+   * Whether `createPhoneNumber` would be let through right now. For a caller that can
+   * refuse before it creates a row or publishes anything; `createPhoneNumber` asks again.
+   */
+  numberPurchaseApproval(): NumberPurchaseApproval {
+    return numberPurchaseApproval({ env: this.config.env, approvedUntil: this.config.numberPurchaseApprovedUntil });
+  }
+
+  /**
+   * Option A/B: a number Retell buys from Twilio/Telnyx. US/CA only today (ADR 0003 §4).
+   * A monthly rental from the moment it answers, so outside prod it needs an approval in
+   * force (`number-purchase-policy.ts`), checked before the platform is asked.
+   */
+  async createPhoneNumber(input: {
     numberToken: string;
     agentId: string;
     country: 'US' | 'CA';
@@ -364,6 +377,8 @@ export class RetellGateway {
     nickname: string;
     allowedInboundCountries?: string[];
   }) {
+    const approval = this.numberPurchaseApproval();
+    if (!approval.allowed) throw new NumberPurchaseNotApproved(approval.reason);
     return this.client.phoneNumber.create({
       country_code: input.country,
       area_code: input.areaCode,

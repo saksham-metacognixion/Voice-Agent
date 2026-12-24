@@ -6,6 +6,7 @@ import { PlatformConfigService } from '../config';
 import { NotificationsService, WorkspaceAlertsService } from '../notifications';
 import { DuplicateRentalDebit, RENTAL_REF_TYPE, WalletService, addMonths } from '../wallet/wallet.service';
 import { NumberProvisioningService } from './number-provisioning.service';
+import { type InventoryDiff, inventoryDiff } from './number-inventory';
 import { decideRental } from './rental-rules';
 
 export type RentalOutcome =
@@ -20,6 +21,13 @@ export type ReleaseOutcome =
   | { outcome: 'failed'; numberId: string; workspaceId: string; error: string };
 
 export { decideRental } from './rental-rules';
+
+/** A bought number whose activation failed is kept this long for a retry, then given back to the platform. */
+export const FAILED_PURCHASE_HOLD_HOURS = 24;
+
+export type InventoryTick =
+  | { outcome: 'ok' | 'mismatch'; platform: number; held: number; orphans: number; missing: number; foreign: number }
+  | { outcome: 'provider_error'; error: string };
 
 /** Whole days between `since` and `now`, floored. */
 export function daysBetween(since: Date, now: Date): number {
@@ -72,13 +80,27 @@ export class NumberRentalService {
       select: { id: true, tenantId: true },
     });
     const totals = { due: due.length, charged: 0, overdue: 0, failed: 0, credits: 0 };
+    const failures: { numberId: string; workspaceId: string; error: string }[] = [];
     for (const row of due) {
       const outcome = await this.chargeOne(row.id, now);
       if (outcome.outcome === 'charged') {
         totals.charged += 1;
         if (!outcome.duplicate) totals.credits += outcome.credits;
       } else if (outcome.outcome === 'overdue') totals.overdue += 1;
-      else if (outcome.outcome === 'failed') totals.failed += 1;
+      else if (outcome.outcome === 'failed') {
+        totals.failed += 1;
+        failures.push({ numberId: outcome.numberId, workspaceId: outcome.workspaceId, error: outcome.error });
+      }
+    }
+    // A period that could not be charged is retried by the next hourly run, but a run that
+    // keeps failing collects nothing for a number we pay for: operations hear of each one.
+    if (failures.length) {
+      await this.ops.send({
+        kind: 'number_rental_failed',
+        severity: 'warning',
+        title: `Number rental could not be charged for ${failures.length} number${failures.length === 1 ? '' : 's'}`,
+        fields: { failed: failures.length, due: due.length, numbers: failures.slice(0, 10).map((f) => `${f.numberId} (${f.workspaceId}): ${f.error.slice(0, 120)}`).join('; ') },
+      });
     }
     if (due.length) this.log.log(`number-rental: ${due.length} due, ${totals.charged} charged (${totals.credits} credits), ${totals.overdue} overdue, ${totals.failed} failed`);
     return totals;
@@ -225,6 +247,96 @@ export class NumberRentalService {
     }
     if (rows.length) this.log.warn(`number-release: ${rows.length} unpaid past ${config.recurring.release_after_days_at_zero_balance} days, ${totals.released} released, ${totals.failed} failed`);
     return totals;
+  }
+
+  /**
+   * The daily tick's second pass: bought numbers left on the platform by an activation that
+   * failed for good. After `FAILED_PURCHASE_HOLD_HOURS` the number goes back to the platform
+   * and the row forgets it (NumberProvisioningService.releaseFailedPurchase). A SIP import
+   * costs us nothing and is left alone. Never throws.
+   */
+  async releaseFailedPurchases(now = new Date(), limit = 100): Promise<{ candidates: number; released: number; failed: number }> {
+    const totals = { candidates: 0, released: 0, failed: 0 };
+    try {
+      const cutoff = new Date(now.getTime() - FAILED_PURCHASE_HOLD_HOURS * 3_600_000);
+      const rows = await adminDb.phoneNumber.findMany({
+        where: { status: 'failed', e164: { not: null }, type: { not: 'custom_sip' }, updatedAt: { lte: cutoff } },
+        orderBy: { updatedAt: 'asc' },
+        take: limit,
+        select: { id: true, tenantId: true, e164: true, updatedAt: true },
+      });
+      totals.candidates = rows.length;
+      for (const row of rows) {
+        try {
+          const { released } = await this.provisioning.releaseFailedPurchase(row.id, row.tenantId);
+          if (!released) continue;
+          totals.released += 1;
+          await adminDb.auditLog.create({
+            data: {
+              tenantId: row.tenantId,
+              actorUserId: null,
+              action: 'number.released_failed_purchase',
+              targetType: 'phone_number',
+              targetId: row.id,
+              metaJson: { e164: row.e164, failed_since: row.updatedAt.toISOString() } as Prisma.InputJsonValue,
+            },
+          });
+          this.log.warn(`number-release ${row.id} (${row.tenantId}): ${row.e164} from a failed activation given back to the platform`);
+        } catch (error) {
+          totals.failed += 1;
+          const message = error instanceof Error ? error.message : String(error);
+          this.log.error(`number-release ${row.id} (${row.tenantId}): failed purchase not released, row left as-is: ${message}`);
+          await this.ops.send({
+            kind: 'number_release_failed',
+            severity: 'warning',
+            title: 'A number from a failed activation could not be released on the platform',
+            fields: { workspace_id: row.tenantId, number_id: row.id, e164: row.e164, error: message.slice(0, 200) },
+          });
+        }
+      }
+    } catch (error) {
+      this.log.error(`number-release: failed purchases not swept: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    return totals;
+  }
+
+  /**
+   * The daily tick's third pass: the platform's number list against our rows
+   * (`inventoryDiff`). A number the platform holds and no row does is billed to us with
+   * nobody paying rental; an answering row the platform does not list would be charged
+   * rental for nothing. One ops alert per run while either is true; nothing is released,
+   * bought or rewritten here. A list the platform could not give whole decides nothing.
+   * Never throws.
+   */
+  async reconcileInventory(): Promise<InventoryTick> {
+    let diff: InventoryDiff;
+    let platform: number;
+    let held: number;
+    try {
+      const { numbers, prefix } = await this.provisioning.platformNumbers();
+      const rows = await adminDb.phoneNumber.findMany({ where: { e164: { not: null }, status: { not: 'released' } }, select: { id: true, tenantId: true, e164: true, status: true } });
+      const holding = rows.map((r) => ({ id: r.id, tenantId: r.tenantId, e164: r.e164 as string, status: r.status }));
+      diff = inventoryDiff(numbers, holding, prefix);
+      platform = numbers.length;
+      held = holding.length;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.log.warn(`number-inventory: not compared: ${message}`);
+      return { outcome: 'provider_error', error: message.slice(0, 200) };
+    }
+    const counts = { platform, held, orphans: diff.orphans.length, missing: diff.missing.length, foreign: diff.foreign };
+    if (!diff.orphans.length && !diff.missing.length) return { outcome: 'ok', ...counts };
+    await this.ops.send({
+      kind: 'number_inventory_mismatch',
+      severity: 'warning',
+      title: 'Phone numbers on the platform and in our records do not match',
+      fields: {
+        ...counts,
+        on_platform_without_a_record: diff.orphans.slice(0, 20).map((n) => `${n.e164}${n.nickname ? ` (${n.nickname})` : ''}`).join(', ') || 'none',
+        answering_here_not_on_platform: diff.missing.slice(0, 20).map((r) => `${r.e164} (number ${r.id}, workspace ${r.tenantId})`).join(', ') || 'none',
+      },
+    });
+    return { outcome: 'mismatch', ...counts };
   }
 
   private async releaseOne(row: { id: string; tenantId: string; e164: string | null; rentalOverdueSince: Date | null }, now: Date): Promise<ReleaseOutcome> {

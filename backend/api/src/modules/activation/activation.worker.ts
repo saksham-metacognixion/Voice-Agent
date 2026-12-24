@@ -159,6 +159,9 @@ export class ActivationWorker {
       }
       assertPlanNumbers(found.plan);
       await this.assertBillingState(data.workspaceId);
+      // ADR 0058: asked before the row exists, so the expected refusal of a test environment
+      // leaves no failed number behind. A SIP line is imported, never bought.
+      if (found.plan.option !== 'sip') this.numbers.assertPurchaseApproved();
       numberId = found.kind === 'row' ? await this.refreshNumberRow(found.plan, found.number) : await this.createNumberRow(data, found.plan);
       state = completeStepFacts(state, { number_id: numberId });
       await this.save(data.jobId, state);
@@ -366,6 +369,12 @@ export class ActivationWorker {
     // The handler returns after this, so BullMQ records success: neither the worker's
     // final-attempt report nor `inSpan` sees the failure unless it is reported here.
     failActiveSpan(error);
+    // ADR 0058: a test environment with no purchase approval is working as intended. The
+    // customer's frame and the job row say why; nobody is paged for it.
+    if (error.kind === 'purchase_not_approved') {
+      this.log.warn(`activation ${data.jobId}: number purchase not approved in this environment; no alert sent`);
+      return;
+    }
     reportError(error, {
       tags: { queue: 'provisioning', job: 'activate-agent', failed_step: step, error_kind: error.kind },
       extra: { workspace_id: data.workspaceId, agent_id: data.agentId, activation_job_id: data.jobId, attempts, retryable: error.retryable, number_id: numberId, platform_status: error.options.status ?? null },

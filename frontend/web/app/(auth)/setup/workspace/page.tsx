@@ -1,11 +1,13 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { isApiError, useApi, useCreateWorkspace } from '@portal/api-client';
+import { isApiError, useApi, useCreateWorkspace, useGetAccount } from '@portal/api-client';
 import { createWorkspaceRequest, e164 } from '@portal/schemas';
 import { Alert, Button, Field, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@portal/ui';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { trialNote } from '@/src/lib/pricing';
 import { usePricingFigures } from '@/src/lib/use-pricing-figures';
 import * as React from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -47,6 +49,11 @@ function SetupInner() {
   const router = useRouter();
   const ws = useWorkspace();
   const create = useCreateWorkspace(api);
+  const queryClient = useQueryClient();
+  // Asked again on every visit: the guard's cached answer can date from before this
+  // person's first workspace, when the trial was still theirs to get.
+  const me = useGetAccount(api, { staleTime: 0 });
+  const note = trialNote({ fresh: me.isSuccess && !me.isFetching && !me.isRefetchError, trialAvailable: me.data?.trial_available }, figures.trialCredits);
   const [serverError, setServerError] = React.useState<string | null>(null);
   const zones = React.useMemo(timezones, []);
 
@@ -85,6 +92,7 @@ function SetupInner() {
         },
       });
       track('workspace_created', { country: created.country });
+      void queryClient.invalidateQueries({ queryKey: ['getAccount'] });
       await ws.refetchMemberships();
       ws.select(created.id);
       router.replace(routes.onboarding.template);
@@ -171,7 +179,11 @@ function SetupInner() {
         <Button type="submit" size="lg" loading={form.formState.isSubmitting} className="w-full">
           {form.formState.isSubmitting ? t('auth.setup.creating') : t('auth.setup.cta')}
         </Button>
-        <p className="text-center text-xs text-muted-foreground">{figures.trialCredits !== null ? t('auth.setup.trialNote', { credits: figures.trialCredits }) : t('auth.setup.trialNoteNoAmount')}</p>
+        {note ? (
+          <p className="text-center text-xs text-muted-foreground">
+            {note.kind === 'used' ? t('auth.setup.trialUsed') : note.kind === 'amount' ? t('auth.setup.trialNote', { credits: note.credits }) : t('auth.setup.trialNoteNoAmount')}
+          </p>
+        ) : null}
       </form>
     </AuthLayout>
   );

@@ -12,6 +12,7 @@ import { WalletService } from '../wallet';
 import { forwardingGuideFor } from './forwarding-guide';
 import { assertNumberFree, numberInUse } from './number-holds';
 import { newInboundToken } from './number-provisioning.service';
+import { PURCHASE_NOT_APPROVED_REASON } from './provisioning-error';
 import { decideRental } from './rental-rules';
 import { forwardingTestOf, toNumberResponse } from './number-response';
 import { NumberProvisioningService } from './number-provisioning.service';
@@ -295,6 +296,9 @@ export class NumbersService {
     // ADR 0035: a bought number's first month is charged when it goes active, so the
     // wallet has to cover it now rather than buy a number that then fails at bind.
     if (!sip) {
+      // ADR 0058: outside prod a purchase needs an approval in force. Refused before the row
+      // and the job exist; the gateway refuses again if the approval runs out in between.
+      if (!this.retell.numberPurchaseApproval().allowed) throw new AppError('NUMBER_PURCHASE_NOT_APPROVED', PURCHASE_NOT_APPROVED_REASON);
       const [{ config: pricing }, { policy }] = await Promise.all([this.config.currentPricing(), this.config.walletPolicy()]);
       const rental = pricing.recurring.number_rental_credits;
       if (decideRental({ balance, rental, grace: policy.grace_overdraft_credits }) === 'overdue') {

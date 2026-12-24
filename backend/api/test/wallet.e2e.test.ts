@@ -292,11 +292,11 @@ describe('bal:{ws} cache', () => {
 
 describe('grantTrial', () => {
   it('grants the policy amount once and never twice', async () => {
-    const ws = (await createWorkspace('trial')).tenantId;
-    const first = await svc.wallet.grantTrial(ws);
+    const { tenantId: ws, userId } = await createWorkspace('trial');
+    const first = await svc.wallet.grantTrial(ws, userId);
     const { policy } = await svc.config.walletPolicy();
     expect(first).toMatchObject({ delta: policy.trial_credits, reason: 'trial' });
-    expect(await svc.wallet.grantTrial(ws)).toBeNull();
+    expect(await svc.wallet.grantTrial(ws, userId)).toBeNull();
     expect(await ledgerSum(ws)).toBe(policy.trial_credits);
     const lot = await adminDb.creditLot.findFirstOrThrow({ where: { tenantId: ws } });
     expect(lot.policyVersion).toBeGreaterThanOrEqual(1);

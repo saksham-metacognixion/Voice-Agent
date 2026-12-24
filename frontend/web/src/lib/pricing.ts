@@ -28,3 +28,18 @@ export function pricingFigures(pricing: { rates: { standard_per_min: number; pre
     trialCredits: positive(pricing?.wallet_policy.trial_credits),
   };
 }
+
+/** What the workspace form says about the free trial. `null` = say nothing. */
+export type TrialNote = { kind: 'amount'; credits: number } | { kind: 'no_amount' } | { kind: 'used' } | null;
+
+/**
+ * The free trial is once per person (ADR 0057), so the form promises credits only to
+ * someone `GET /me` says would get them. Nothing is said until that answer is fresh: a
+ * cached "yes" from before the person's first workspace would promise credits the second
+ * one does not get. An API that does not send the field yet keeps the old sentence.
+ */
+export function trialNote(account: { fresh: boolean; trialAvailable: boolean | undefined }, trialCredits: number | null): TrialNote {
+  if (!account.fresh) return null;
+  if (account.trialAvailable === false) return { kind: 'used' };
+  return trialCredits !== null ? { kind: 'amount', credits: trialCredits } : { kind: 'no_amount' };
+}

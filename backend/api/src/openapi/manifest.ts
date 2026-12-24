@@ -809,7 +809,7 @@ export const MANIFEST: readonly EndpointSpec[] = [
     body: 'buyNumberRequest',
     response: { schema: 'numberAccepted' },
     roles: ['owner', 'admin'],
-    errors: ['PURCHASE_REQUIRED', 'NO_CREDITS', 'PLAN_LIMIT', 'NUMBER_LIMIT', 'EMAIL_UNVERIFIED', 'VALIDATION_FAILED'],
+    errors: ['PURCHASE_REQUIRED', 'NO_CREDITS', 'PLAN_LIMIT', 'NUMBER_LIMIT', 'NUMBER_PURCHASE_NOT_APPROVED', 'EMAIL_UNVERIFIED', 'VALIDATION_FAILED'],
   },
   {
     method: 'POST',

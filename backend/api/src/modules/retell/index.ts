@@ -36,4 +36,6 @@ export {
 } from './retell-webhook';
 export type { ParsedRetellWebhook, RetellCallFacts, RetellLifecycleEvent, RetellInboundEvent, RetellLifecycleEventType, RetellTransferEvent, RetellTransferEventType } from './retell-webhook';
 export { toolCallFacts } from './retell-tool-call';
+export { NumberPurchaseNotApproved, numberPurchaseApproval, numberPurchaseSetting, MAX_APPROVAL_DAYS } from './number-purchase-policy';
+export type { NumberPurchaseApproval, NumberPurchaseSetting } from './number-purchase-policy';
 export type { ToolCallFacts, ToolCallMade, ToolCallTurn } from './retell-tool-call';

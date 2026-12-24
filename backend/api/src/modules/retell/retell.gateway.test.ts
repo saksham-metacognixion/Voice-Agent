@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RetellConfig } from './retell.config';
+import { NumberPurchaseNotApproved } from './number-purchase-policy';
 import { RetellGateway, clampDuration, dataStorageSettingFor } from './retell.gateway';
 import { digitKeywordsFor, stackFor } from './retell.types';
 
@@ -9,7 +10,7 @@ const env = {
   APP_ENV: 'dev',
 };
 
-function gateway(overrides: Partial<typeof env> = {}) {
+function gateway(overrides: Partial<typeof env> & { NUMBER_PURCHASE_APPROVED_UNTIL?: string } = {}) {
   return new RetellGateway(new RetellConfig({ ...env, ...overrides }));
 }
 
@@ -147,7 +148,7 @@ describe('inbound answers (§13.9, ADR 0003 §1)', () => {
 
 describe('Retell projection', () => {
   it('binds a number to one agent with weight 1, pinned to latest_published', async () => {
-    const gw = gateway();
+    const gw = gateway({ NUMBER_PURCHASE_APPROVED_UNTIL: new Date(Date.now() + 60 * 60 * 1000).toISOString() });
     const create = vi.spyOn(gw.client.phoneNumber, 'create').mockResolvedValue({} as never);
     await gw.createPhoneNumber({ numberToken: 'num_0123456789', agentId: 'agent_1', country: 'CA', nickname: 'Maple' });
     expect(create).toHaveBeenCalledWith(
@@ -158,6 +159,17 @@ describe('Retell projection', () => {
         inbound_webhook_url: 'https://api.example.test/webhooks/retell/inbound/num_0123456789',
       }),
     );
+  });
+
+  it('asks the platform for no number outside prod without an approval in force', async () => {
+    const gw = gateway();
+    const create = vi.spyOn(gw.client.phoneNumber, 'create').mockResolvedValue({} as never);
+    await expect(gw.createPhoneNumber({ numberToken: 'num_0123456789', agentId: 'agent_1', country: 'CA', nickname: 'Maple' })).rejects.toThrow(NumberPurchaseNotApproved);
+    const expired = gateway({ NUMBER_PURCHASE_APPROVED_UNTIL: new Date(Date.now() - 1000).toISOString() });
+    const createExpired = vi.spyOn(expired.client.phoneNumber, 'create').mockResolvedValue({} as never);
+    await expect(expired.createPhoneNumber({ numberToken: 'num_0123456789', agentId: 'agent_1', country: 'CA', nickname: 'Maple' })).rejects.toThrow(NumberPurchaseNotApproved);
+    expect(create).not.toHaveBeenCalled();
+    expect(createExpired).not.toHaveBeenCalled();
   });
 
   it('re-pins latest_published on every re-point, so an edit never answers a live call', async () => {

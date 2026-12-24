@@ -89,6 +89,12 @@ export const accountResponse = z.object({
   /** This session passed a second factor. */
   mfa: z.boolean(),
   terms: termsStatus,
+  /**
+   * ADR 0057: this person's next workspace would start with the free trial. False once they
+   * have had one. Optional so a portal built with this schema reads an older API's answer;
+   * absent is "not known", never "no".
+   */
+  trial_available: z.boolean().optional(),
 });
 export type AccountResponse = z.infer<typeof accountResponse>;
 

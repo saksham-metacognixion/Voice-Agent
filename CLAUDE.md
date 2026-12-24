@@ -213,7 +213,7 @@ unchanged, no typed destination), the LLM reading a finished call on its own que
 scope; never in the call path, never moving credits), the seventeen Leads tables with `tenant_id` on
 each, append-only `stage_history` / `lead_activities` / `consent_records`, existing names reused
 (`dnc_entries`, `caller_id_verified_at`, `active:{ws}`; a Postgres `call_queue`, no Redis dial queue),
-the eleven CRM §17 defaults pending the owner and counsel (4 Dec; schema only, no routes yet). Rejected and why, in `docs/decisions/0001-tech-stack.md`: plain Fastify (less ceremony but the spec
+the eleven CRM §17 defaults pending the owner and counsel (4 Dec; schema only, no routes yet), 0057 the free trial once per person — `trial_grants` (one row per user and programme, append-only), the claim an `INSERT … ON CONFLICT DO NOTHING` in the POST /workspaces transaction, legacy trials backfilled for creator and owner, the repeats reported and never deducted, and the agent/generation gaps documented, not capped (23 Dec), 0058 test phone numbers need an approval to buy — outside prod `RetellGateway.createPhoneNumber` refuses (`NumberPurchaseNotApproved` → permanent `purchase_not_approved`) unless `NUMBER_PURCHASE_APPROVED_UNTIL` is an instant at most 7 days ahead, after the 17 test numbers ($34/month) were deleted by hand (23 Dec). Rejected and why, in `docs/decisions/0001-tech-stack.md`: plain Fastify (less ceremony but the spec
 names NestJS), Drizzle (SQL-first migrations but the spec names Prisma), FastAPI (would fork the shared
 zod schema layer), Next.js route handlers only (breaks SSE and BullMQ).
 
@@ -506,6 +506,17 @@ job settles.
   covered by the trigger, so a local `pnpm db:reset` still works.
 - A partial unique index on `credit_ledger (ref_id) WHERE reason = 'call'` is the idempotency guard:
   a replayed `call_ended` collides instead of double-billing.
+- **The free trial is once per person, not per workspace** (ADR 0057). `WalletService.trialGrant`
+  takes the user and calls `claimTrial()`: a `trial_grants` row (`trial_grants_user_program_key`)
+  inserted `ON CONFLICT DO NOTHING` in the caller's transaction, then the credit with `ref_type =
+  'trial_grant'`, `ref_id` = the grant (`credit_ledger_trial_grant_once_idx`). A later workspace
+  is created with no credit. A legacy `trial` row (any other `ref_type`) in a workspace the person
+  created counts as their trial; owning one counts only when no creator is on record (`legacyTrialOf`:
+  someone later made owner of another person's old workspace keeps their own trial). `GET /me`
+  answers `trial_available` (`trialAvailable()`, a read that claims nothing), and the workspace form's
+  note is `trialNote()` (`frontend/web/src/lib/pricing.ts`): silent until that answer is fresh, "already used" when false. Never key the trial on a workspace or a name again, and
+  never deduct a historical repeat automatically: `backend/db/scripts/trial-grants-audit.sql` is
+  the report, an adjustment is staff's.
 - Balance = Σ `credit_ledger.delta`, cached at `bal:{ws}` with a 1-hour TTL, rebuilt from the ledger
   on a miss or mismatch. Lots are consumed FIFO by `expires_at`. One ledger row per movement even
   when it spans lots; an overdraft leaves lots at 0 and the balance negative, and the next grant's lot
@@ -879,6 +890,15 @@ job settles.
   `insufficient_credits` (permanent) and the row stays `provisioning`: never active unpaid.
   `assertBillingState` and `POST /numbers/buy` refuse up front. SIP owes nothing. The hourly
   sweep is unchanged.
+- **Outside prod, a number is bought only with an approval in force** (ADR 0058):
+  `numberPurchaseApproval()` (`modules/retell/number-purchase-policy.ts`) is checked by
+  `RetellGateway.createPhoneNumber` before the platform is asked — `NUMBER_PURCHASE_APPROVED_UNTIL`,
+  an ISO instant with its zone (`Z` or an offset) at most 7 days ahead; unset, past or unreadable = refused, a permanent
+  `purchase_not_approved` on the activation. The activation's `provision` step asks first
+  (`NumberProvisioningService.assertPurchaseApproved`, before the number row exists; no `activation_failed`
+  alert for this kind) and `POST /numbers/buy` answers `409 NUMBER_PURCHASE_NOT_APPROVED` with no row. Prod is never gated. Never add a second way to buy a
+  number that skips the gateway method, and never set the approval in SSM without someone's yes
+  to the spend: 17 forgotten test numbers were $34 a month on 23 Dec.
 - **Look before you buy.** The platform has no idempotency keys, so every retry looks up what
   a dead run may have created: a bought number by its nickname `num-<20 hex of its id>`, a SIP
   import by its E.164, a knowledge base by its name `kb-<20 hex of the agent id>` (Retell caps
@@ -1085,6 +1105,14 @@ job settles.
   (`decideRental()`); warnings open at `rental_warning_days`; `number-release` releases after
   `release_after_days_at_zero_balance`, platform first, and a platform failure leaves the row
   `releasing`, never `released`.
+- **The daily `number-release` tick has three passes** (ADR 0058 addendum, 24 Dec): the unpaid
+  release above; `releaseFailedPurchases` — a bought number on a row `failed` for
+  `FAILED_PURCHASE_HOLD_HOURS` (24) is deleted on the platform and the row forgets it and stays
+  `failed`, so a retry buys again (`number.released_failed_purchase`); and `reconcileInventory` —
+  the platform's list against our rows through the pure `inventoryDiff()`, one
+  `number_inventory_mismatch` ops alert per run, nothing released or rewritten, a list the
+  platform cannot give whole decides nothing. The last two never throw. `chargeDue` raises
+  `number_rental_failed` for a period it could not charge.
 - **Alert state is a keyed `alerts` row**: `alerts_open_key_idx` on `(tenant_id, key) WHERE
 resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule that finds the
   condition still true opens nothing; `resolve()` closes it when the condition clears and the
@@ -2578,7 +2606,7 @@ token as an envelope), and since ADR 0052 `booking_settings` (one per workspace)
 Leads tables (CRM §12): `funnel_templates` (global), `funnels, stages, contacts, lead_lists, leads,
 intake_channels, import_jobs, import_rows, call_queue, dial_attempts, stage_history, review_items,
 lead_activities, tasks, playbooks, consent_records`, plus `calls.lead_id`, `calls.dial_attempt_id`, `calls.lead_processed_at`, `stages.handoff_funnel_id`,
-`agents.funnel_id`, `agent_versions.playbook_version`, `outbound_calls.source` / `lead_id`, and `integration_automations` (global) and `workspace_automations`, and since ADR 0055 `integration_connections`, `integration_links`, `integration_deliveries` and `integration_imports` (one HubSpot list or Zoho view brought into one funnel); a Zoho connection, link, delivery and import are rows of the same tables (`provider = zoho`, ADR 0056).
+`agents.funnel_id`, `agent_versions.playbook_version`, `outbound_calls.source` / `lead_id`, and `integration_automations` (global) and `workspace_automations`, and since ADR 0055 `integration_connections`, `integration_links`, `integration_deliveries` and `integration_imports` (one HubSpot list or Zoho view brought into one funnel); a Zoho connection, link, delivery and import are rows of the same tables (`provider = zoho`, ADR 0056), and since ADR 0057 `trial_grants` (one free trial per person, staff-side, append-only).
 
 Admin (§8): `staff_users, staff_role_limits, pricing_drafts, pricing_configs, stripe_price_map,
 promo_codes, custom_deals, tenant_overrides, agent_stack_configs, retell_cost_inputs,
@@ -2614,7 +2642,15 @@ verifies it.
 **Auth0**: two tenants, both **Single Page Application** type. Post-User-Registration Action → `POST /webhooks/auth` (shared-secret header, `user.registered`) → upsert `users`. That trigger is fire-and-forget on Auth0's side, so there are two safety nets, both the same idempotent `UsersService.upsert` (module `auth`): the customer Post-Login Action posts `user.login` to the same route on every login (deduped to a 204 after the first), and `AuthGuard` provisions the row itself when a verified token has no row and carries `https://portal/email`. Only that namespaced claim is trusted for provisioning, never a bare `email` claim. Post-Login Actions add `https://portal/email_verified`, `https://portal/email`, `https://portal/name` (customer) and `https://portal/mfa` (staff). Frontend uses `@auth0/auth0-spa-js` (Authorization Code + PKCE — no client secret in the browser, ADR 0008). Both tenants are configured from `infra/auth0/tenant.customer.yaml` and `tenant.staff.yaml` with the Auth0 Deploy CLI (`pnpm auth0:validate|check|export|plan|deploy`, a dev dependency — nothing global to install), Actions source in `infra/auth0/actions/`, procedure in `docs/runbooks/auth0.md`. The deploy CLI matches objects by **name**, so a wrong name creates a second application instead of failing: export and diff before the first deploy. Google's connection `options` stay in the dashboard; the one setting of ours there, `upstream_params.prompt = select_account` (Google's account picker, so "Sign out" on a wrong-email invite can switch accounts), is written by `pnpm auth0:google-picker customer --apply` — the customer tenant still runs on Auth0's development keys, which must be replaced before production. `pnpm --filter @portal/api verify:auth0` is the check against the real tenant — Actions deployed and bound, the shared secret, the access-token claims, and JIT provisioning.
 
 §21 is answered in `docs/decisions/0003-retell-findings.md` (15 Sep 2026), with fixtures. One Retell
-workspace per environment, never per tenant. Post-call analysis is a flat per-call charge, so
+workspace per environment, never per tenant — **in practice, since 23 Dec 2026, two**: local
+boxes (the repo `.env`) and staging (`/voice-agent/staging/RETELL_API_KEY`) use `oraly-dev`
+(`org_L2dPT6kGDvzMer4A`); prod alone uses the original workspace (`org_vJqsnccsUYJAm6RX`). So
+staging's nightly reconciliation also sees local test calls. A new workspace needs
+`pnpm --filter @portal/api voices:import` once; a database moved onto it needs its old platform
+ids cleared (`agents.retell_*`, `agent_versions.retell_agent_version`,
+`knowledge_sources.retell_source_id`) and its live agents republished with `refresh`, which
+creates them there (`agents:republish` skips an agent with no `retell_agent_id`). `RETELL_WEBHOOK_SECRET`
+is read by nothing. Post-call analysis is a flat per-call charge, so
 `post_call_analysis_model` is part of the tier stack. Retell's website widget is not used (§11.5 is ours).
 
 ## Business rules quick reference
@@ -2627,7 +2663,7 @@ credits/month; BYO SIP numbers cost 0.
 
 Wallet (§5.4): credits expire 12 months after purchase, FIFO, non-refundable. Low-balance alerts at
 20%, 5% and 0 of the last pack size. Auto top-up is opt-in, default suggestion on at 10% of last pack.
-Grace overdraft of 10 credits so a call is never cut mid-sentence. Free trial 20 credits, browser test
+Grace overdraft of 10 credits so a call is never cut mid-sentence. Free trial 20 credits, once per person (ADR 0057), browser test
 calls only, no card, no phone number before first purchase.
 
 Roles (§6.1): owner, admin, editor, viewer; exactly one owner per workspace.

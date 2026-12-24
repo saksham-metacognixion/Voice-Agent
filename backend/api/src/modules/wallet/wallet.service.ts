@@ -265,33 +265,46 @@ export class WalletService {
     await this.notifyListeners(workspaceId, writes);
   }
 
-  /** §5.4 free trial. Expiry comes from the policy current now, recorded on the lot. */
-  async grantTrial(workspaceId: string): Promise<LedgerWrite | null> {
+  /**
+   * §5.4 free trial for `userId`, credited to `workspaceId` if that person has never had
+   * one. Expiry comes from the policy current now, recorded on the lot. Not reached by any
+   * route: workspace creation calls `trialGrant` inside its own transaction.
+   */
+  async grantTrial(workspaceId: string, userId: string): Promise<LedgerWrite | null> {
     const { policy, configVersion } = await this.config.walletPolicy();
     if (policy.trial_credits <= 0) return null;
-    return this.withWallet(workspaceId, (tx, wallet) => this.trialGrant(tx, wallet, workspaceId, policy.trial_credits, policy.trial_validity_days, configVersion));
+    return this.withWallet(workspaceId, (tx, wallet) =>
+      this.trialGrant(tx, wallet, workspaceId, userId, policy.trial_credits, policy.trial_validity_days, configVersion),
+    );
   }
 
   /**
-   * The trial grant itself, idempotent on "this workspace already has a trial row".
-   * Shared by `grantTrial` and by workspace creation, which runs it inside its own
-   * transaction through `withWalletTx`.
+   * The trial grant itself (ADR 0057): once per **person**, whatever number of workspaces
+   * they create. The claim (`claimTrial`) and the ledger credit are written in the caller's
+   * transaction, so they commit or roll back together; the claim's unique key is what makes
+   * two concurrent workspace creations grant once. A workspace that already holds a trial
+   * row gets nothing either (the pre-ADR 0057 rule, kept).
    */
   async trialGrant(
     tx: Tx,
     wallet: WalletTx,
     workspaceId: string,
+    userId: string,
     credits: number,
     validityDays: number,
     configVersion: number,
   ): Promise<LedgerWrite | null> {
+    if (credits <= 0) return null;
     const already = await tx.creditLedger.findFirst({ where: { tenantId: workspaceId, reason: 'trial' }, select: { id: true } });
     if (already) return null;
+    const grantId = await claimTrial(tx, userId, workspaceId, credits);
+    if (!grantId) return null;
     return wallet.grant({
       credits,
       reason: 'trial',
       expiresAt: addDays(new Date(), validityDays),
-      refType: 'trial',
+      refType: 'trial_grant',
+      refId: grantId,
       policyVersion: configVersion,
     });
   }
@@ -665,6 +678,83 @@ export class DuplicateRentalDebit extends Error {
  */
 async function lockWallet(tx: Tx, workspaceId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'wallet:' + workspaceId}))`;
+}
+
+/** The trial programme of `trial_grants.program`. One automatic grant per person in it. */
+export const SIGNUP_TRIAL = 'signup';
+
+/**
+ * Claims `userId`'s one signup trial for `workspaceId` (ADR 0057). Answers the new
+ * `trial_grants` id, or null when the person already had a trial. Never a check-then-write:
+ * the INSERT's `ON CONFLICT DO NOTHING` on `trial_grants_user_program_key` is the decision, so
+ * a concurrent claim for the same person waits for this transaction and then claims nothing,
+ * and a rollback here leaves the person eligible.
+ *
+ * A trial given before the table existed counts as theirs (`legacyTrialOf`): it is recorded
+ * as a `backfill` grant and nothing is claimed.
+ */
+export async function claimTrial(tx: Tx, userId: string, workspaceId: string, credits: number): Promise<string | null> {
+  const held = await tx.trialGrant.findUnique({ where: { userId_program: { userId, program: SIGNUP_TRIAL } }, select: { id: true } });
+  if (held) return null;
+
+  const legacy = await legacyTrialOf(tx, userId);
+  if (legacy) {
+    await tx.$executeRaw`
+      INSERT INTO trial_grants (user_id, program, tenant_id, credits, source, created_at)
+      VALUES (${userId}::uuid, ${SIGNUP_TRIAL}, ${legacy.tenant_id}::uuid, ${legacy.delta}, 'backfill', ${legacy.created_at})
+      ON CONFLICT (user_id, program) DO NOTHING`;
+    return null;
+  }
+
+  const claimed = await tx.$queryRaw<{ id: string }[]>`
+    INSERT INTO trial_grants (user_id, program, tenant_id, credits, source)
+    VALUES (${userId}::uuid, ${SIGNUP_TRIAL}, ${workspaceId}::uuid, ${credits}, 'workspace_created')
+    ON CONFLICT (user_id, program) DO NOTHING
+    RETURNING id`;
+  return claimed[0]?.id ?? null;
+}
+
+/**
+ * The person's earliest trial from before `trial_grants` existed: a ledger `trial` row not
+ * written from a grant, in a workspace they created (`audit_log` `workspace.created`).
+ *
+ * Owning such a workspace counts only when no creator is on record for it. The migration
+ * marked every owner as of the deploy; from then on, someone made owner of another
+ * person's old workspace did not receive its trial and keeps their own (ADR 0057). A
+ * workspace the previous image created between the migration and the restart has its
+ * creator's audit row, which is what this is for.
+ */
+async function legacyTrialOf(db: TrialReader, userId: string): Promise<{ tenant_id: string; delta: Prisma.Decimal; created_at: Date } | null> {
+  const rows = await db.$queryRaw<{ tenant_id: string; delta: Prisma.Decimal; created_at: Date }[]>`
+    SELECT l.tenant_id, l.delta, l.created_at
+    FROM credit_ledger l
+    WHERE l.reason = 'trial'
+      AND l.ref_type IS DISTINCT FROM 'trial_grant'
+      AND l.tenant_id IN (
+        SELECT a.tenant_id FROM audit_log a WHERE a.actor_user_id = ${userId}::uuid AND a.action = 'workspace.created'
+        UNION
+        SELECT m.tenant_id FROM memberships m
+        WHERE m.user_id = ${userId}::uuid AND m.role = 'owner'
+          AND NOT EXISTS (
+            SELECT 1 FROM audit_log c
+            WHERE c.tenant_id = m.tenant_id AND c.action = 'workspace.created' AND c.actor_user_id IS NOT NULL
+          )
+      )
+    ORDER BY l.created_at
+    LIMIT 1`;
+  return rows[0] ?? null;
+}
+
+type TrialReader = Pick<Tx, 'trialGrant' | '$queryRaw'>;
+
+/**
+ * Whether `userId`'s next workspace would be given the signup trial: the read `claimTrial`
+ * decides on, without claiming. For what a screen says; the claim itself is the decision.
+ */
+export async function trialAvailable(db: TrialReader, userId: string): Promise<boolean> {
+  const held = await db.trialGrant.findUnique({ where: { userId_program: { userId, program: SIGNUP_TRIAL } }, select: { id: true } });
+  if (held) return false;
+  return (await legacyTrialOf(db, userId)) === null;
 }
 
 function addDays(date: Date, days: number): Date {

@@ -280,6 +280,7 @@
       "creating": "Creating…",
       "trialNote": "You start with {credits, plural, one {# free credit} other {# free credits}} for browser test calls.",
       "trialNoteNoAmount": "You start with free credits for browser test calls.",
+      "trialUsed": "You have already used your free trial. This workspace starts with no credits, so test calls open once you buy a pack.",
       "comingSoon": "{country} (coming soon)",
       "launchNote": "We are live in the United States and Canada first. Other countries are coming soon."
     },

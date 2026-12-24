@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import en from '../i18n/messages/en.json';
 import fr from '../i18n/messages/fr-CA.json';
 import ar from '../i18n/messages/ar.json';
-import { pricingFigures } from './pricing';
+import { pricingFigures, trialNote } from './pricing';
 
 const pricing = (premium: number, trial: number, standard = 1) => ({ rates: { standard_per_min: standard, premium_per_min: premium }, wallet_policy: { trial_credits: trial } });
 
@@ -29,5 +29,23 @@ describe('no catalogue types a rate or a trial size in (18 Nov QA)', () => {
     ['ar', ar as typeof en],
   ])('%s', (_locale, messages) => {
     for (const line of lines(messages)) expect(line).not.toMatch(/\d/);
+  });
+});
+
+describe('trialNote', () => {
+  it('says nothing until the account answer is fresh', () => {
+    expect(trialNote({ fresh: false, trialAvailable: true }, 20)).toBeNull();
+    expect(trialNote({ fresh: false, trialAvailable: false }, 20)).toBeNull();
+  });
+
+  it('promises the trial only to a person who would get it', () => {
+    expect(trialNote({ fresh: true, trialAvailable: true }, 20)).toEqual({ kind: 'amount', credits: 20 });
+    expect(trialNote({ fresh: true, trialAvailable: true }, null)).toEqual({ kind: 'no_amount' });
+    expect(trialNote({ fresh: true, trialAvailable: false }, 20)).toEqual({ kind: 'used' });
+    expect(trialNote({ fresh: true, trialAvailable: false }, null)).toEqual({ kind: 'used' });
+  });
+
+  it('keeps the old sentence for an API that does not send the field', () => {
+    expect(trialNote({ fresh: true, trialAvailable: undefined }, 20)).toEqual({ kind: 'amount', credits: 20 });
   });
 });

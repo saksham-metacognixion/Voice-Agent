@@ -33,6 +33,12 @@ export class RetellConfig {
   readonly timeoutMs: number;
   /** SDK-level retries with exponential backoff on 408/409/429/5xx and network errors. */
   readonly maxRetries: number;
+  /**
+   * `NUMBER_PURCHASE_APPROVED_UNTIL` as typed, for `number-purchase-policy.ts`. Read at
+   * boot; it is compared with the clock at each purchase, so an approval lapses without a
+   * restart.
+   */
+  readonly numberPurchaseApprovedUntil: string | undefined;
 
   constructor(env: NodeJS.ProcessEnv = process.env) {
     this.apiKey = env.RETELL_API_KEY?.trim() ?? '';
@@ -40,6 +46,7 @@ export class RetellConfig {
     this.env = resolveAppEnv(env);
     this.timeoutMs = positiveInt(env, 'RETELL_TIMEOUT_MS', 20_000);
     this.maxRetries = nonNegativeInt(env, 'RETELL_MAX_RETRIES', 3);
+    this.numberPurchaseApprovedUntil = env.NUMBER_PURCHASE_APPROVED_UNTIL;
     this.missing = (['RETELL_API_KEY', 'API_PUBLIC_URL'] as const).filter((k) => !env[k]?.trim());
 
     if (this.missing.length) {

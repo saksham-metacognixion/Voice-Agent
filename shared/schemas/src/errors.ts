@@ -136,6 +136,8 @@ export const ErrorCode = {
    * numbers, it has none left. Upgrade, or release one.
    */
   NUMBER_LIMIT: 'NUMBER_LIMIT',
+  /** ADR 0058: outside prod, a number is bought only with an approval in force. Never answered in prod. */
+  NUMBER_PURCHASE_NOT_APPROVED: 'NUMBER_PURCHASE_NOT_APPROVED',
   /** QA-108: DELETE /numbers/:id while a call on the number is live. Not NUMBER_IN_USE, which means another row holds the number. */
   NUMBER_ON_CALL: 'NUMBER_ON_CALL',
   /**
@@ -310,6 +312,7 @@ export const ERROR_STATUS: Record<ErrorCode, number> = {
   ACTIVATION_IN_PROGRESS: 409,
   NUMBER_IN_USE: 409,
   NUMBER_LIMIT: 409,
+  NUMBER_PURCHASE_NOT_APPROVED: 409,
   NUMBER_ON_CALL: 409,
   FORWARDING_NUMBER_INVALID: 409,
   VERSION_SYNCING: 409,

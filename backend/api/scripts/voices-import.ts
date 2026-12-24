@@ -9,7 +9,7 @@
  * Look before you add: a voice already listed under its `platformName` is left alone, so
  * a rerun adds nothing. The daily `voice-cache` job (or a worker boot on a stale cache)
  * then copies them into `voices`, where `curatedVoiceFor` fills in gender and accent.
- * Each platform workspace needs this once; staging and dev currently share one.
+ * Each platform workspace needs this once; local and staging share one, prod has its own.
  */
 import 'reflect-metadata';
 import { RetellConfig } from '../src/modules/retell/retell.config';
