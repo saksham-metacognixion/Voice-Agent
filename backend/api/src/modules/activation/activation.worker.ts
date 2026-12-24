@@ -133,8 +133,8 @@ export class ActivationWorker {
   /** §13.6 through the same service the route uses: leased, linted, idempotent. */
   private async stepPublish(data: ActivationJob, state: ActivationSteps): Promise<ActivationSteps> {
     const ctx = this.ctx(data);
-    // A draft stays a draft here: `mark_live` says "live", once the number is bound.
-    const result = await this.publishing.publish(ctx, data.agentId, data.versionNo ?? state.version_no, { holdStatus: true });
+    // A draft with no number stays a draft here: `mark_live` says "live", once the number is bound.
+    const result = await this.publishing.publish(ctx, data.agentId, data.versionNo ?? state.version_no);
     return completeStep(state, 'publish', { version_no: result.version_no, already_published: result.already_published, lint_warnings: result.lint.findings.length });
   }
 

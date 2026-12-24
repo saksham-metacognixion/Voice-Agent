@@ -170,6 +170,8 @@ describe('paused by staff names the ticket (H-02)', () => {
     await staffCall('POST', `/admin/customers/${ws.workspaceId}/resume`, reason);
 
     // An agent: staff with the ticket, then the customer's own pause.
+    // A staff resume puts the agent back where it was: live with a number, a draft without.
+    const before = (await adminDb.agent.findUniqueOrThrow({ where: { id: agentId } })).status;
     expect(await staffCall('POST', `/admin/agents/${agentId}/pause`, { ...reason, ticket_id: ticketId })).toMatchObject({ status: 200 });
     let agents = await call('GET', '/agents', owner);
     let row = (agents.body.items as Array<Record<string, unknown>>).find((a) => a.id === agentId)!;
@@ -177,7 +179,7 @@ describe('paused by staff names the ticket (H-02)', () => {
     expect(await staffCall('POST', `/admin/agents/${agentId}/resume`, reason)).toMatchObject({ status: 200 });
     agents = await call('GET', '/agents', owner);
     row = (agents.body.items as Array<Record<string, unknown>>).find((a) => a.id === agentId)!;
-    expect(row).toMatchObject({ status: 'live', paused_by: null, paused_ticket_id: null });
+    expect(row).toMatchObject({ status: before, paused_by: null, paused_ticket_id: null });
 
     expect(await call('POST', `/agents/${agentId}/pause`, owner, {})).toMatchObject({ status: 201 });
     agents = await call('GET', '/agents', owner);

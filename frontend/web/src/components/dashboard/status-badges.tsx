@@ -28,8 +28,8 @@ export function CallStatusBadge({ status }: { status: CallDisplayStatus }) {
   }
 }
 
-/** A live agent with no number reads "No number", not a green "Live": no caller can reach it (`agentNeedsNumber`). */
-export function AgentStatusBadge({ agent }: { agent: Pick<AgentSummary, 'status' | 'numbers_attached'> }) {
+/** A published agent with no number reads "No number", not "Live" or "Draft": no caller can reach it (`agentNeedsNumber`). */
+export function AgentStatusBadge({ agent }: { agent: Pick<AgentSummary, 'status' | 'published_version' | 'numbers_attached'> }) {
   const t = useTranslations('dashboard.agents.status');
   const status: AgentStatus = agent.status;
   if (agentNeedsNumber(agent)) return <Badge variant="warning">{t('noNumber')}</Badge>;

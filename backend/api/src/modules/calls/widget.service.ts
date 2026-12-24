@@ -156,7 +156,9 @@ export class WidgetService {
       throw new AppError('WIDGET_UNAVAILABLE', UNAVAILABLE);
     };
     if (agent.tenant.pausedAt) refuse('workspace paused');
-    if (agent.status !== 'live' || agent.publishedVersion === null || !agent.retellAgentId) refuse(`agent ${agent.status}`);
+    // Published and not paused. The website button needs no phone number, so a published
+    // agent with none (status `draft` since 24 Dec) still answers here.
+    if (agent.status === 'paused' || agent.publishedVersion === null || !agent.retellAgentId) refuse(`agent ${agent.status}`);
 
     // Independent reads, in one round: a public button should not pay six in a row.
     const [rejectInbound, published, { rate }, balance, live, caps] = await Promise.all([
@@ -253,7 +255,7 @@ function toWidget(row: { widgetEnabled: boolean; widgetKey: string | null; widge
     enabled: row.widgetEnabled,
     key: row.widgetKey,
     allowed_origins: row.widgetOrigins,
-    agent_live: row.status === 'live' && row.publishedVersion !== null,
+    agent_live: row.status !== 'paused' && row.publishedVersion !== null,
   };
 }
 

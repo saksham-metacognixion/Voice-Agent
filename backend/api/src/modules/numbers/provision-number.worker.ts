@@ -26,7 +26,7 @@ export class ProvisionNumberWorker {
     const attemptsLeft = Math.max(0, (job.opts.attempts ?? 1) - job.attemptsMade - 1);
     try {
       const provisioned = await this.provisioning.provision(numberId, workspaceId);
-      await this.provisioning.bind(numberId, workspaceId);
+      await this.provisioning.bind(numberId, workspaceId, { promoteAgent: true });
       this.log.log(`number ${numberId}: provisioned and bound (${provisioned.e164})`);
       return { outcome: 'active', e164: provisioned.e164 };
     } catch (raw) {

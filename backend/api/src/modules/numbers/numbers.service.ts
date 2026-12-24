@@ -2,9 +2,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Prisma, adminDb, isNumberHeldViolation, withWorkspace, type WorkspaceDb } from '@portal/db';
 import type { BuyNumberRequest, Carrier, ForwardingGuide, ImportNumberRequest, NumberAccepted, PhoneNumberResponse, UpdateNumberRequest } from '@portal/schemas';
 import { AppError } from '../../common/errors/app-error';
+// The two files, not the agents index: they are pure, and numbers stays off the agents module.
+import { AgentEvents } from '../agents/agent-events';
+import { promoteIfConnected } from '../agents/agent-status';
 import type { WorkspaceContext } from '../auth';
 import { PlatformConfigService } from '../config';
 import { SipCredentialsCipher } from '../crypto';
+import { EventsService } from '../events';
 import { JobQueues } from '../jobs';
 import { RetellGateway } from '../retell';
 import { RuntimeCacheService } from '../runtime-cache';
@@ -45,6 +49,7 @@ export class NumbersService {
     private readonly retell: RetellGateway,
     private readonly sip: SipCredentialsCipher,
     private readonly wallet: WalletService,
+    private readonly events: EventsService,
   ) {}
 
   async list(ctx: WorkspaceContext): Promise<PhoneNumberResponse[]> {
@@ -190,7 +195,7 @@ export class NumbersService {
    * identity — `e164`, type, token — is not on the request shape at all.
    */
   async update(ctx: WorkspaceContext, numberId: string, patch: UpdateNumberRequest): Promise<PhoneNumberResponse> {
-    const { row, repoint } = await withWorkspace(ctx, async (db) => {
+    const { row, repoint, promotedAgentId } = await withWorkspace(ctx, async (db) => {
       const current = await this.loadNumber(db, ctx, numberId);
       if (current.status === 'released' || current.status === 'releasing') throw new AppError('CONFLICT', 'This number has been released.');
 
@@ -238,14 +243,25 @@ export class NumbersService {
       }
 
       const updated = await db.phoneNumber.update({ where: { id: current.id }, data, include: WITH_PLAN_SIP });
+      // A number pointed at a published draft puts that agent on the phone.
+      const promoted =
+        typeof data.agentId === 'string' &&
+        (await promoteIfConnected(db, data.agentId, { tenantId: ctx.workspaceId, numberId: current.id, via: 'number_pointed', actorUserId: ctx.userId, ip: ctx.ip ?? null }));
       await this.audit(db, ctx, 'number.updated', current.id, { fields: Object.keys(patch), agent_id: patch.agent_id ?? null, paused: patch.paused ?? null });
       const counts = await this.calls7d(db, ctx, [current.id]);
-      return { row: { ...updated, calls7d: counts.get(current.id) ?? 0 }, repoint };
+      return { row: { ...updated, calls7d: counts.get(current.id) ?? 0 }, repoint, promotedAgentId: promoted ? (data.agentId as string) : null };
     });
 
+    if (promotedAgentId) {
+      await this.events
+        .publish(ctx.workspaceId, AgentEvents.topic(promotedAgentId), 'activated', { agent_id: promotedAgentId, number_id: row.id, e164: row.e164 })
+        .catch(() => null);
+    }
+
     if (repoint && row.e164) {
-      // Outside the transaction. If this fails the local row already names the new agent;
-      // the next `bind` (or the customer's retry) converges the platform side.
+      // Outside the transaction. If this fails the local row already names the new agent,
+      // and that agent may already read live; the next `bind` (or the customer's retry)
+      // converges the platform side.
       try {
         await this.retell.updatePhoneNumber(row.e164, { agentId: repoint.retellAgentId, numberToken: row.inboundToken });
       } catch (error) {

@@ -228,7 +228,7 @@ describe('knowledge sources', () => {
     expect(JSON.stringify(shown.body)).not.toContain('platform_error');
   }, 30_000);
 
-  it('a knowledge base attached to a live agent is republished onto the phone; a second source into the same base is not (ADR 0024)', async () => {
+  it('a knowledge base attached to a published agent is republished onto the platform; a second source into the same base is not (ADR 0024)', async () => {
     const ws = await paidWorkspace(app, 'kb-republish', 'growth');
     const headers = await auth(ws.sub, ws.workspaceId);
     const agentId = await publishedAgent(call, headers);
@@ -252,7 +252,8 @@ describe('knowledge sources', () => {
     const version = await adminDb.agentVersion.findUniqueOrThrow({ where: { agentId_versionNo: { agentId, versionNo: live.publishedVersion! } } });
     // The same version of ours, now on a newer platform version whose LLM carries the base.
     expect(agent.publishedVersion).toBe(live.publishedVersion);
-    expect(agent.status).toBe('live');
+    // A republish never changes the status: this agent has no number, so it was and stays a draft.
+    expect(agent.status).toBe(live.status);
     expect(version.retellAgentVersion).toBeGreaterThan(liveVersion.retellAgentVersion!);
     expect(retell.countOf('publishAgent') - publishesBefore).toBe(1);
     const llmUpdates = retell.calls.filter((c) => c.method === 'updateLlm');

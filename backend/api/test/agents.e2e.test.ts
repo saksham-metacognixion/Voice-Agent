@@ -494,7 +494,8 @@ describe('POST /agents/:id/publish (§13.6)', () => {
     const res = await req('POST', `/agents/${agentId}/publish`, {});
 
     expect(res.statusCode).toBe(201);
-    expect(res.json()).toMatchObject({ version_no: 1, status: 'live', already_published: false });
+    // No number is connected, so the published agent is still a draft (24 Dec).
+    expect(res.json()).toMatchObject({ version_no: 1, status: 'draft', already_published: false });
     // Which Retell version it became is bookkeeping on the row, never on the wire.
     expect(res.json()).not.toHaveProperty('retell_agent_version');
 
@@ -502,7 +503,7 @@ describe('POST /agents/:id/publish (§13.6)', () => {
     expect(retell.calls.map((c) => c.method)).toEqual(['createLlm', 'createAgent', 'publishAgent']);
 
     const agent = await adminDb.agent.findUniqueOrThrow({ where: { id: agentId } });
-    expect(agent).toMatchObject({ status: 'live', publishedVersion: 1 });
+    expect(agent).toMatchObject({ status: 'draft', publishedVersion: 1 });
     expect(agent.retellAgentId).toBeTruthy();
     expect(agent.retellLlmId).toBeTruthy();
     expect(agent.publishingSince).toBeNull();
@@ -625,7 +626,7 @@ describe('POST /agents/:id/publish (§13.6)', () => {
 
     const res = await req('POST', `/agents/${agentId}/publish`, {});
     expect(res.statusCode).toBe(201);
-    expect(res.json().status).toBe('live');
+    expect(res.json().status).toBe('draft');
 
     // One Retell agent, not two: the first attempt's ids were stored before it failed.
     expect(retell.countOf('createAgent')).toBe(1);
@@ -699,11 +700,11 @@ describe('pause, resume and delete', () => {
     ).toBe(1);
   });
 
-  it('resumes a published agent, and refuses to resume one that never went live', async () => {
+  it('resumes a published agent to where it can be (a draft with no number), and refuses one never published', async () => {
     const agentId = await agentWithPrompt();
     await req('POST', `/agents/${agentId}/publish`, {});
     await req('POST', `/agents/${agentId}/pause`);
-    expect((await req('POST', `/agents/${agentId}/resume`)).json().status).toBe('live');
+    expect((await req('POST', `/agents/${agentId}/resume`)).json().status).toBe('draft');
 
     const draftOnly = (await req('POST', '/agents', { template_id: 'custom' })).json().id;
     await adminDb.agent.update({ where: { id: draftOnly }, data: { status: 'paused' } });
@@ -865,7 +866,7 @@ describe('POST /agents/:id/duplicate (D3, QA-078)', () => {
 
     const published = await req('POST', `/agents/${res.json().id}/publish`, {}, auth);
     expect(published.statusCode).toBe(201);
-    expect(published.json()).toMatchObject({ version_no: 1, status: 'live' });
+    expect(published.json()).toMatchObject({ version_no: 1, status: 'draft' });
   });
 
   it('copies the draft, not a newer row the customer discarded', async () => {

@@ -24,4 +24,5 @@ export type { AgentStack } from './agent-stack.service';
 export { TemplatesService } from './templates.service';
 export { AgentsController, TemplatesController } from './agents.controller';
 export { AgentEvents } from './agent-events';
+export { CONNECTED_NUMBER, hasConnectedNumber, promoteIfConnected, statusAfterPublish, statusAfterResume } from './agent-status';
 export type { AgentEventType } from './agent-events';

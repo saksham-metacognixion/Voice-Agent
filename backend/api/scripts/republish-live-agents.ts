@@ -22,7 +22,7 @@ import { WorkerModule } from '../src/worker.module';
 async function main() {
   const apply = process.argv.includes('--apply');
   const agents = await adminDb.agent.findMany({
-    where: { status: 'live', deletedAt: null, publishedVersion: { not: null }, retellAgentId: { not: null }, tenant: { pausedAt: null } },
+    where: { status: { not: 'paused' }, deletedAt: null, publishedVersion: { not: null }, retellAgentId: { not: null }, tenant: { pausedAt: null } },
     select: { id: true, name: true, tenantId: true, publishedVersion: true, tenant: { select: { memberships: { where: { role: 'owner' }, select: { userId: true }, take: 1 } } } },
     orderBy: { createdAt: 'asc' },
   });

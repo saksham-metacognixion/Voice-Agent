@@ -876,9 +876,21 @@ job settles.
   `steps_json.steps.{publish,provision,bind,mark_live,notify}`), never one transaction:
   `publish → provision → bind → mark_live → notify`. The worker resumes at the first step
   not `completed`/`skipped` and persists each outcome before the next call. **Only
-  `mark_live` writes `agents.status`, and only after `bind` completed.** The activation's publish step
-  passes `holdStatus`, so a draft stays a draft until then (24 Dec: a go-live refused at the number
-  left the agent reading live); the Publish button's own publish still makes a draft live. A republish of an
+  `mark_live` writes `agents.status`, and only after `bind` completed.** **"Live" needs a
+  connected number** (24 Dec, `agents/agent-status.ts`): publishing says which version runs and
+  never moves a draft to live, from the Publish button or from the activation's publish step, so a
+  published agent with no number is `draft` with a `published_version`. The only writers of `live`
+  are `mark_live`, a number bound outside the wizard (`bind(…, {promoteAgent: true})` from the
+  `provision-number` job), a number pointed at the agent (`PATCH /numbers/:id {agent_id}`), a
+  publish or resume of an agent whose number is already connected (`statusAfterPublish` /
+  `statusAfterResume`, decided under the agent's row lock), all through `promoteIfConnected` or
+  those two functions. A live or paused agent keeps its status through a publish, so a publish never takes a
+  live agent back to draft (an agent published live before this, or whose number was released,
+  still reads `live`); a pause and resume puts it where it can be, a draft when it has no number.
+  A promotion by a number (added or pointed) writes `agent.activated` (`via: number_added |
+  number_pointed`) in the same transaction and sends the `activated` frame, as `mark_live` does. "Already published" is `isPublished` and ignores the status. The website
+  widget answers for a published agent that is not paused, number or no number. The portal's
+  `agentNeedsNumber` reads `published_version`, not the status. A republish of an
   agent that already has an active number skips `provision` and `bind`. Three attempts, and
   only for `classifyError()` retryable failures (platform 5xx/429/408/409, network, Postgres);
   a 4xx, a lint failure, no plan, no paid purchase or a plan limit ends on attempt one. The

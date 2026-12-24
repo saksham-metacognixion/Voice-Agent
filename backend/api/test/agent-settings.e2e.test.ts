@@ -126,6 +126,9 @@ async function liveAgentWithNumber() {
       country: 'CA',
     },
   });
+  // The number row is written by hand, so nothing bound it: asking for the publish again
+  // is what finds the published draft connected and puts it on the phone.
+  expect((await req('POST', `/agents/${agentId}/publish`, {})).json()).toMatchObject({ status: 'live', already_published: true });
   await runtimeCache.refresh(ws.workspaceId);
   return { agentId, e164 };
 }

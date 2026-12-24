@@ -13,7 +13,7 @@ import { useRole } from '@/src/workspace/use-role';
  * get one. Buying a number is owner/admin (`POST /numbers/buy`), so an editor or a
  * viewer is told who to ask instead of being sent to a page with no Add button.
  */
-export function NoNumberNotice({ agent }: { agent: Pick<AgentSummary, 'id' | 'status' | 'numbers_attached'> }) {
+export function NoNumberNotice({ agent }: { agent: Pick<AgentSummary, 'id' | 'status' | 'published_version' | 'numbers_attached'> }) {
   const t = useTranslations('dashboard.agents.noNumber');
   const { canAdmin } = useRole();
   if (!agentNeedsNumber(agent)) return null;

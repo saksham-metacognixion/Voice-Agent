@@ -178,7 +178,7 @@ export function SettingsTab({ agent, canEdit, canAdmin }: { agent: AgentDetail; 
             <CardDescription>{t('dangerHint')}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
-            {agent.status !== 'draft' ? (
+            {agent.status !== 'draft' || agent.published_version !== null ? (
               <div className="flex flex-col gap-1">
                 <Button variant="outline" disabled={!canAdmin} loading={actions.pausing} onClick={() => void actions.togglePause(agent)}>
                   {agent.status === 'paused' ? t('resume') : t('pause')}

@@ -4,6 +4,10 @@ import { Prisma, adminDb } from '@portal/db';
 import { SipCredentialsCipher } from '../crypto';
 import { NumberPurchaseNotApproved, RetellGateway, isRetellNotFound, type PhoneNumberFacts } from '../retell';
 import { PlatformConfigService } from '../config';
+// The two files, not the agents index: they are pure, and numbers stays off the agents module.
+import { AgentEvents } from '../agents/agent-events';
+import { promoteIfConnected } from '../agents/agent-status';
+import { EventsService } from '../events';
 import { NotificationsFeedService } from '../notifications';
 import { RuntimeCacheService } from '../runtime-cache';
 import { RENTAL_REF_TYPE, WalletService, addMonths } from '../wallet/wallet.service';
@@ -72,6 +76,7 @@ export class NumberProvisioningService {
     private readonly wallet: WalletService,
     private readonly config: PlatformConfigService,
     private readonly feed: NotificationsFeedService,
+    private readonly events: EventsService,
   ) {}
 
   // ------------------------------------------------------------------ provision
@@ -224,7 +229,7 @@ export class NumberProvisioningService {
    * webhook, then marks the row `active`. Idempotent: a number already bound is read,
    * found correct and not updated.
    */
-  async bind(numberId: string, workspaceId: string): Promise<{ e164: string; updated: boolean }> {
+  async bind(numberId: string, workspaceId: string, opts: { promoteAgent?: boolean } = {}): Promise<{ e164: string; updated: boolean }> {
     const row = await this.load(numberId, workspaceId);
     if (!row.e164) throw new ProvisioningError('number_missing', 'The number has not been provisioned yet.', `number ${numberId} has no e164`);
     if (row.status === 'released' || row.status === 'releasing') {
@@ -268,7 +273,20 @@ export class NumberProvisioningService {
         data: { ...activeData, nextRentalAt: row.nextRentalAt ?? (row.rentalCredits > 0 ? addMonths(new Date(), 1) : null) },
       });
     }
-    if (!wasActive || !correct) await this.refresh(workspaceId, 'bind');
+    // `promoteAgent` is the number added outside the wizard (D4 buy or import): its agent,
+    // published and still a draft, is on the phone from here. Not for an activation, where
+    // `mark_live` is the step that says so. Before the refresh, so `num:{e164}` is written
+    // once with the agent live.
+    const promoted =
+      opts.promoteAgent === true &&
+      (await adminDb.$transaction((tx) => promoteIfConnected(tx, agent.id, { tenantId: workspaceId, numberId: row.id, via: 'number_added' })));
+    if (promoted) this.log.log(`agent ${agent.id}: live, number ${row.id} connected`);
+    if (!wasActive || !correct || promoted) await this.refresh(workspaceId, 'bind');
+    if (promoted) {
+      await this.events
+        .publish(workspaceId, AgentEvents.topic(agent.id), 'activated', { agent_id: agent.id, number_id: row.id, e164: row.e164 })
+        .catch(() => null);
+    }
     // §7.2 "number provisioning done" (ADR 0041): once per number, on the first bind that
     // made it active — W7's activation and a D4 purchase both end here.
     if (!wasActive) {

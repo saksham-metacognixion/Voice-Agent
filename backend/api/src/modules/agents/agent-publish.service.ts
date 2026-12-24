@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma, adminDb, withWorkspace } from '@portal/db';
-import type { AgentDetail, AgentSettings, LintResult, PublishResponse } from '@portal/schemas';
+import type { AgentDetail, AgentSettings, AgentStatus, LintResult, PublishResponse } from '@portal/schemas';
 import { AppError } from '../../common/errors/app-error';
 import type { WorkspaceContext } from '../auth';
 import { PlatformConfigService } from '../config';
@@ -14,6 +14,7 @@ import { AgentEvents } from './agent-events';
 import { AgentRetellService } from './agent-retell.service';
 import { runtimeAddOns } from './agent-runtime';
 import { AgentStackService } from './agent-stack.service';
+import { hasConnectedNumber, promoteIfConnected, statusAfterPublish, statusAfterResume } from './agent-status';
 import { AgentsService, liveColumnsFrom, parseAnalysisFields, parseBrief, settingsOf } from './agents.service';
 
 /** How long a publish may hold its lease before another attempt may take it over. */
@@ -71,11 +72,12 @@ export class AgentPublishService {
    * agent, so a base attached after publish is not seen until a new platform version is
    * published — ADR 0024). It skips the "already live" short-circuit and nothing else.
    *
-   * `holdStatus` is the activation's publish step: the version is published, but a draft
-   * agent stays a draft, because it has no number yet and `mark_live` is what says "live"
-   * (§13.8). A go-live that fails at the number then leaves no agent reading live.
+   * Publishing says which version runs, never that the agent is on the phone: a draft
+   * stays a draft unless a number is already connected to it (`agent-status.ts`). The
+   * activation's `mark_live`, and a number added or pointed at the agent later, are what
+   * say "live". A live or paused agent keeps its status.
    */
-  async publish(ctx: WorkspaceContext, agentId: string, versionNo?: number, opts: { refresh?: boolean; holdStatus?: boolean } = {}): Promise<PublishResponse> {
+  async publish(ctx: WorkspaceContext, agentId: string, versionNo?: number, opts: { refresh?: boolean } = {}): Promise<PublishResponse> {
     const stack = await this.stack.current();
 
     // ---------------------------------------------------------------- read
@@ -128,8 +130,8 @@ export class AgentPublishService {
     }
 
     // ---------------------------------------------------------------- already live?
-    if (!opts.refresh && isLive(agent, version, opts.holdStatus)) {
-      return { agent_id: agentId, version_no: version.versionNo, status: statusAfterPublish(agent.status, opts.holdStatus), lint, already_published: true };
+    if (!opts.refresh && isPublished(agent, version)) {
+      return { agent_id: agentId, version_no: version.versionNo, status: await this.settledStatus(ctx, agentId), lint, already_published: true };
     }
 
     // ---------------------------------------------------------------- the stack (admin SA6)
@@ -172,8 +174,8 @@ export class AgentPublishService {
         }
         return { agent: freshAgent, version: freshVersion, settings: freshSettings };
       });
-      if (!opts.refresh && isLive(fresh.agent, fresh.version, opts.holdStatus)) {
-        return { agent_id: agentId, version_no: version.versionNo, status: statusAfterPublish(fresh.agent.status, opts.holdStatus), lint, already_published: true };
+      if (!opts.refresh && isPublished(fresh.agent, fresh.version)) {
+        return { agent_id: agentId, version_no: version.versionNo, status: await this.settledStatus(ctx, agentId), lint, already_published: true };
       }
 
       // -------------------------------------------------------------- Retell
@@ -217,7 +219,12 @@ export class AgentPublishService {
       await this.retell.publish(sync.agentId, sync.draftVersion, `v${version.versionNo}`);
 
       // -------------------------------------------------------------- persist + activate
-      await withWorkspace(ctx, async (db) => {
+      const status = await withWorkspace(ctx, async (db) => {
+        // The status is decided under the agent's row lock, from what is true now: a
+        // number connected while this publish was at the platform must not be answered
+        // with the "draft" this request read before it started.
+        const [locked] = await db.$queryRaw<{ status: string }[]>`SELECT status FROM agents WHERE id = ${agentId}::uuid FOR UPDATE`;
+        const next = statusAfterPublish(locked?.status ?? fresh.agent.status, await hasConnectedNumber(db, agentId));
         await db.agentVersion.update({
           where: { agentId_versionNo: { agentId, versionNo: version.versionNo } },
           data: { publishedAt: new Date(), retellAgentVersion: sync.draftVersion, lintJson: lint as unknown as Prisma.InputJsonValue },
@@ -234,7 +241,7 @@ export class AgentPublishService {
             // A paused agent stays paused. Publishing is "this version is the one to
             // run", not "put it back on the phone" — un-pausing is `POST /resume`, and
             // doing it here would quietly re-answer calls the customer stopped.
-            status: statusAfterPublish(fresh.agent.status, opts.holdStatus),
+            status: next,
             draftVersion: fresh.agent.draftVersion ?? version.versionNo,
           },
         });
@@ -244,7 +251,9 @@ export class AgentPublishService {
           settings: fresh.settings,
           lint_warnings: lint.findings.length,
           stack_version: stack.version,
+          status: next,
         });
+        return next;
       });
 
       // A live agent changes what the §13.9 hot path must answer — `num:{e164}` carries
@@ -263,7 +272,7 @@ export class AgentPublishService {
       return {
         agent_id: agentId,
         version_no: version.versionNo,
-        status: statusAfterPublish(fresh.agent.status, opts.holdStatus),
+        status,
         lint,
         already_published: false,
       };
@@ -273,6 +282,20 @@ export class AgentPublishService {
     } finally {
       await this.releaseLease(agentId, lease);
     }
+  }
+
+  /**
+   * The status a no-op publish answers. It also heals a published draft whose number is
+   * connected (a promotion that was missed), so asking twice never leaves it behind.
+   */
+  private async settledStatus(ctx: WorkspaceContext, agentId: string): Promise<AgentStatus> {
+    const { status, promoted } = await withWorkspace(ctx, async (db) => {
+      const promoted = await promoteIfConnected(db, agentId);
+      const row = await db.agent.findFirstOrThrow({ where: { id: agentId, tenantId: ctx.workspaceId }, select: { status: true } });
+      return { status: row.status as AgentStatus, promoted };
+    });
+    if (promoted) await this.refreshRuntimeCache(ctx.workspaceId, 'publish');
+    return status;
   }
 
   // ------------------------------------------------------------------ pause / resume
@@ -313,8 +336,12 @@ export class AgentPublishService {
         throw new AppError('AGENT_NOT_PUBLISHED', 'Publish this agent before putting it back on the phone.');
       }
 
-      await db.agent.update({ where: { id: agentId }, data: { status: 'live', pausedBy: null, pausedTicketId: null } });
-      await this.agents.audit(db, ctx, 'agent.resumed', agentId, { version_no: agent.publishedVersion });
+      // Back on the phone only when there is one: an agent with no number resumes as a draft.
+      let status = statusAfterResume(true, await hasConnectedNumber(db, agentId));
+      await db.agent.update({ where: { id: agentId }, data: { status, pausedBy: null, pausedTicketId: null } });
+      // A number bound since that read: its own promotion skipped the agent while it was paused.
+      if (status === 'draft' && (await promoteIfConnected(db, agentId))) status = 'live';
+      await this.agents.audit(db, ctx, 'agent.resumed', agentId, { version_no: agent.publishedVersion, status });
       return true;
     });
 
@@ -473,27 +500,16 @@ export class AgentPublishService {
 }
 
 /**
- * A paused agent stays paused. A draft becomes live, except inside an activation
- * (`holdStatus`), where it stays a draft until `mark_live`.
+ * Published means three agree: our row, the version's stamp and Retell's. The status is
+ * not part of it: a paused agent's version is published, and so is a draft's whose number
+ * is not connected yet. A publish of either is a no-op, not a second trip through Retell.
  */
-function statusAfterPublish(current: string, holdStatus = false): 'draft' | 'live' | 'paused' {
-  if (current === 'paused') return 'paused';
-  if (holdStatus && current !== 'live') return 'draft';
-  return 'live';
-}
-
-/** Live means all four agree: our row, its status, the version's stamp and Retell's. */
-function isLive(
-  agent: { publishedVersion: number | null; status: string },
+function isPublished(
+  agent: { publishedVersion: number | null },
   version: { versionNo: number; publishedAt: Date | null; retellAgentVersion: number | null },
-  holdStatus = false,
 ): boolean {
   return (
     agent.publishedVersion === version.versionNo &&
-    // `paused` counts: the version *is* published, the agent is just not answering. A
-    // publish of it should be a no-op rather than a second trip through Retell. So does a
-    // draft the activation published and held: its retry must not publish a second time.
-    (agent.status === 'live' || agent.status === 'paused' || holdStatus) &&
     version.publishedAt !== null &&
     version.retellAgentVersion !== null
   );

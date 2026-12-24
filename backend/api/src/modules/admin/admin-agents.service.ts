@@ -9,7 +9,7 @@ import type {
 } from '@portal/schemas';
 import { AppError } from '../../common/errors/app-error';
 import { cursorArgs, toPage } from '../../common/pagination';
-import { AgentEvents } from '../agents';
+import { AgentEvents, hasConnectedNumber, promoteIfConnected, statusAfterResume } from '../agents';
 import type { StaffContext } from '../auth';
 import { EventsService } from '../events';
 import { RuntimeCacheService } from '../runtime-cache';
@@ -149,9 +149,12 @@ export class AdminAgentsService {
     if (agent.status === 'paused') {
       // Back to what it was (QA-043): staff may pause a draft, and a draft has no version
       // to put on the phone, so it resumes as a draft rather than staying stuck.
-      const status = agent.publishedVersion === null ? 'draft' : 'live';
+      // Live only when a caller can ring it: published and a number connected.
       await adminDb.$transaction(async (tx) => {
+        let status = statusAfterResume(agent.publishedVersion !== null, await hasConnectedNumber(tx, id));
         await tx.agent.update({ where: { id }, data: { status, pausedBy: null, pausedTicketId: null } });
+        // A number bound since that read: its own promotion skipped the agent while it was paused.
+        if (status === 'draft' && (await promoteIfConnected(tx, id))) status = 'live';
         await tx.auditLog.create({
           data: {
             tenantId: agent.tenantId,

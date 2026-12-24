@@ -3,17 +3,19 @@ import { addNumberPath } from '../routes';
 import { agentNeedsNumber } from './agent-reach';
 
 describe('agentNeedsNumber', () => {
-  it('is true for a live agent with no number', () => {
-    expect(agentNeedsNumber({ status: 'live', numbers_attached: 0 })).toBe(true);
+  it('is true for a published agent with no number, whether it reads draft or (from before 24 Dec) live', () => {
+    expect(agentNeedsNumber({ status: 'draft', published_version: 2, numbers_attached: 0 })).toBe(true);
+    expect(agentNeedsNumber({ status: 'live', published_version: 2, numbers_attached: 0 })).toBe(true);
   });
 
   it('is false once a number is attached, even one still being set up', () => {
-    expect(agentNeedsNumber({ status: 'live', numbers_attached: 1 })).toBe(false);
+    expect(agentNeedsNumber({ status: 'live', published_version: 1, numbers_attached: 1 })).toBe(false);
+    expect(agentNeedsNumber({ status: 'draft', published_version: 1, numbers_attached: 1 })).toBe(false);
   });
 
-  it('leaves draft and paused agents to their own status', () => {
-    expect(agentNeedsNumber({ status: 'draft', numbers_attached: 0 })).toBe(false);
-    expect(agentNeedsNumber({ status: 'paused', numbers_attached: 0 })).toBe(false);
+  it('leaves an unpublished draft and a paused agent to their own status', () => {
+    expect(agentNeedsNumber({ status: 'draft', published_version: null, numbers_attached: 0 })).toBe(false);
+    expect(agentNeedsNumber({ status: 'paused', published_version: 3, numbers_attached: 0 })).toBe(false);
   });
 });
 

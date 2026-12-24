@@ -199,14 +199,15 @@ describe('the whole D5 flow, once, in order', () => {
       // ---- 10. publish
       const published = await call('POST', `/agents/${agentId}/publish`, auth, {});
       expect(published.status).toBe(201);
-      expect(published.body).toMatchObject({ version_no: 3, status: 'live', already_published: false });
+      // Published, not on the phone: no number is connected, so the agent stays a draft.
+      expect(published.body).toMatchObject({ version_no: 3, status: 'draft', already_published: false });
 
       const publishFrame = await stream.waitForType('published');
       expect(publishFrame.data.version_no).toBe(3);
 
       // ---- 11. and Retell has it
       const row = await adminDb.agent.findUniqueOrThrow({ where: { id: agentId } });
-      expect(row.status).toBe('live');
+      expect(row.status).toBe('draft');
       expect(row.publishedVersion).toBe(3);
       // Publishing is what made the draft's tier and voice live — and billable.
       expect(row.tier).toBe('premium');

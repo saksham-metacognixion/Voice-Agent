@@ -127,7 +127,7 @@ function AgentMenu({
         </DropdownMenuItem>
         {canAdmin ? (
           <>
-            {agent.status !== 'draft' ? (
+            {agent.status !== 'draft' || agent.published_version !== null ? (
               <DropdownMenuItem onSelect={onTogglePause}>
                 {agent.status === 'paused' ? <Play /> : <Pause />} {agent.status === 'paused' ? t('settings.resume') : t('settings.pause')}
               </DropdownMenuItem>
