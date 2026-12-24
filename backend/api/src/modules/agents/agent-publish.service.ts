@@ -70,8 +70,12 @@ export class AgentPublishService {
    * platform copy predates the agent's knowledge base (the LLM is versioned with the
    * agent, so a base attached after publish is not seen until a new platform version is
    * published — ADR 0024). It skips the "already live" short-circuit and nothing else.
+   *
+   * `holdStatus` is the activation's publish step: the version is published, but a draft
+   * agent stays a draft, because it has no number yet and `mark_live` is what says "live"
+   * (§13.8). A go-live that fails at the number then leaves no agent reading live.
    */
-  async publish(ctx: WorkspaceContext, agentId: string, versionNo?: number, opts: { refresh?: boolean } = {}): Promise<PublishResponse> {
+  async publish(ctx: WorkspaceContext, agentId: string, versionNo?: number, opts: { refresh?: boolean; holdStatus?: boolean } = {}): Promise<PublishResponse> {
     const stack = await this.stack.current();
 
     // ---------------------------------------------------------------- read
@@ -124,8 +128,8 @@ export class AgentPublishService {
     }
 
     // ---------------------------------------------------------------- already live?
-    if (!opts.refresh && isLive(agent, version)) {
-      return { agent_id: agentId, version_no: version.versionNo, status: 'live', lint, already_published: true };
+    if (!opts.refresh && isLive(agent, version, opts.holdStatus)) {
+      return { agent_id: agentId, version_no: version.versionNo, status: statusAfterPublish(agent.status, opts.holdStatus), lint, already_published: true };
     }
 
     // ---------------------------------------------------------------- the stack (admin SA6)
@@ -168,8 +172,8 @@ export class AgentPublishService {
         }
         return { agent: freshAgent, version: freshVersion, settings: freshSettings };
       });
-      if (!opts.refresh && isLive(fresh.agent, fresh.version)) {
-        return { agent_id: agentId, version_no: version.versionNo, status: 'live', lint, already_published: true };
+      if (!opts.refresh && isLive(fresh.agent, fresh.version, opts.holdStatus)) {
+        return { agent_id: agentId, version_no: version.versionNo, status: statusAfterPublish(fresh.agent.status, opts.holdStatus), lint, already_published: true };
       }
 
       // -------------------------------------------------------------- Retell
@@ -230,7 +234,7 @@ export class AgentPublishService {
             // A paused agent stays paused. Publishing is "this version is the one to
             // run", not "put it back on the phone" — un-pausing is `POST /resume`, and
             // doing it here would quietly re-answer calls the customer stopped.
-            status: fresh.agent.status === 'paused' ? 'paused' : 'live',
+            status: statusAfterPublish(fresh.agent.status, opts.holdStatus),
             draftVersion: fresh.agent.draftVersion ?? version.versionNo,
           },
         });
@@ -259,7 +263,7 @@ export class AgentPublishService {
       return {
         agent_id: agentId,
         version_no: version.versionNo,
-        status: fresh.agent.status === 'paused' ? 'paused' : 'live',
+        status: statusAfterPublish(fresh.agent.status, opts.holdStatus),
         lint,
         already_published: false,
       };
@@ -468,16 +472,28 @@ export class AgentPublishService {
   }
 }
 
+/**
+ * A paused agent stays paused. A draft becomes live, except inside an activation
+ * (`holdStatus`), where it stays a draft until `mark_live`.
+ */
+function statusAfterPublish(current: string, holdStatus = false): 'draft' | 'live' | 'paused' {
+  if (current === 'paused') return 'paused';
+  if (holdStatus && current !== 'live') return 'draft';
+  return 'live';
+}
+
 /** Live means all four agree: our row, its status, the version's stamp and Retell's. */
 function isLive(
   agent: { publishedVersion: number | null; status: string },
   version: { versionNo: number; publishedAt: Date | null; retellAgentVersion: number | null },
+  holdStatus = false,
 ): boolean {
   return (
     agent.publishedVersion === version.versionNo &&
     // `paused` counts: the version *is* published, the agent is just not answering. A
-    // publish of it should be a no-op rather than a second trip through Retell.
-    (agent.status === 'live' || agent.status === 'paused') &&
+    // publish of it should be a no-op rather than a second trip through Retell. So does a
+    // draft the activation published and held: its retry must not publish a second time.
+    (agent.status === 'live' || agent.status === 'paused' || holdStatus) &&
     version.publishedAt !== null &&
     version.retellAgentVersion !== null
   );

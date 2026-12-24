@@ -288,6 +288,30 @@ describe('a test environment with no purchase approval (ADR 0058)', () => {
     expect(retry.status).toBe('succeeded');
     expect(retell.countOf('createPhoneNumber') - before).toBe(1);
   }, 60_000);
+
+  it('a first go-live that fails at the number leaves the agent a draft, and the retry publishes nothing twice', async () => {
+    const ws = await paidWorkspace(app, 'act-unapproved-draft', 'growth');
+    const headers = await auth(ws.sub, ws.workspaceId);
+    const agentId = await publishedAgent(call, headers, { publish: false });
+    await call('PUT', `/agents/${agentId}/phone-plan`, headers, { option: 'new', country: 'CA' });
+    const approval = vi.spyOn(retell, 'numberPurchaseApproval').mockReturnValue({ allowed: false, reason: 'not_approved' } as never);
+    try {
+      const job = await waitForJob((await call('POST', `/agents/${agentId}/activate`, headers, {})).body.job_id as string, 30_000);
+      expect(job.status).toBe('failed');
+      expect((job.stepsJson as { error_kind: string }).error_kind).toBe('purchase_not_approved');
+    } finally {
+      approval.mockRestore();
+    }
+    const held = await adminDb.agent.findUniqueOrThrow({ where: { id: agentId } });
+    expect(held.status).toBe('draft');
+    expect(held.publishedVersion).toBe(1);
+
+    const published = retell.countOf('publishAgent');
+    const retry = await waitForJob((await call('POST', `/agents/${agentId}/activate`, headers, {})).body.job_id as string, 30_000);
+    expect(retry.status).toBe('succeeded');
+    expect(retell.countOf('publishAgent')).toBe(published);
+    expect((await adminDb.agent.findUniqueOrThrow({ where: { id: agentId } })).status).toBe('live');
+  }, 60_000);
 });
 
 describe('retries and failure', () => {

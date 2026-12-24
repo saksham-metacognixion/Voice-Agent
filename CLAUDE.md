@@ -876,7 +876,9 @@ job settles.
   `steps_json.steps.{publish,provision,bind,mark_live,notify}`), never one transaction:
   `publish → provision → bind → mark_live → notify`. The worker resumes at the first step
   not `completed`/`skipped` and persists each outcome before the next call. **Only
-  `mark_live` writes `agents.status`, and only after `bind` completed.** A republish of an
+  `mark_live` writes `agents.status`, and only after `bind` completed.** The activation's publish step
+  passes `holdStatus`, so a draft stays a draft until then (24 Dec: a go-live refused at the number
+  left the agent reading live); the Publish button's own publish still makes a draft live. A republish of an
   agent that already has an active number skips `provision` and `bind`. Three attempts, and
   only for `classifyError()` retryable failures (platform 5xx/429/408/409, network, Postgres);
   a 4xx, a lint failure, no plan, no paid purchase or a plan limit ends on attempt one. The
