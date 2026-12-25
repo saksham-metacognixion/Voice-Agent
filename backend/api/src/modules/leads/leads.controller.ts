@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Res
 import { Readable } from 'node:stream';
 import type { FastifyReply } from 'fastify';
 import {
+  type DeletedResponse,
   type LeadDetail,
   type LeadTimelineItem,
   type LeadsBoardResponse,
@@ -63,7 +64,7 @@ export class LeadsController {
   @Roles('owner', 'admin', 'editor')
   async export(@Ctx() ctx: WorkspaceContext, @Body() body: unknown, @Res() reply: FastifyReply): Promise<void> {
     const request = leadsExportRequest.parse(body ?? {});
-    await this.leads.auditExport(ctx, request);
+    const rows = await this.leads.exportCsv(ctx, request);
     const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
     void reply
       .code(200)
@@ -72,7 +73,7 @@ export class LeadsController {
         'content-disposition': `attachment; filename="leads-${stamp}.csv"`,
         'cache-control': 'private, no-store',
       })
-      .send(Readable.from(this.leads.exportCsv(ctx, request)));
+      .send(Readable.from(rows));
   }
 
   @Get(':id')
@@ -148,7 +149,7 @@ export class LeadsController {
 
   @Delete(':id')
   @Roles('owner', 'admin')
-  remove(@Ctx() ctx: WorkspaceContext, @Param('id') id: string): Promise<{ deleted: true }> {
+  remove(@Ctx() ctx: WorkspaceContext, @Param('id') id: string): Promise<DeletedResponse> {
     return this.leads.remove(ctx, id);
   }
 }

@@ -292,6 +292,20 @@ describe('what a request is refused for', () => {
     expect(await records(created.id)).toHaveLength(0);
   });
 
+  it('consent recorded while the number is being listed never outlasts the listing', async () => {
+    const ws = await workspace('consent-dnc-race');
+    for (let round = 0; round < 6; round += 1) {
+      const created = await lead(ws, { phone: `+1416555${String(7100 + round)}` });
+      const [granted, listed] = await Promise.all([record(ws, created.id), call('POST', `/leads/${created.id}/dnc`, await as(ws), {})]);
+      expect(listed.status, JSON.stringify(listed.body)).toBe(200);
+      expect([200, 409]).toContain(granted.status);
+      expect(await adminDb.lead.findUniqueOrThrow({ where: { id: created.id } })).toMatchObject({ consentSource: 'none', consentAt: null });
+      // Sorted: `created_at` is each transaction's start, so the two rows can come in either order.
+      const kinds = (await records(created.id)).map((r) => r.kind).sort();
+      expect(kinds).toEqual(granted.status === 200 ? ['granted', 'withdrawn'] : []);
+    }
+  });
+
   it('answers 404 for another workspace\'s lead, a deleted lead and an id that is not one', async () => {
     const ws = await workspace('consent-mine');
     const other = await workspace('consent-theirs');

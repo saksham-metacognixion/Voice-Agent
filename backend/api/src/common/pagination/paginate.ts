@@ -1,5 +1,7 @@
 import type { Page, PaginationQuery } from '@portal/schemas';
-import { type CursorPosition, decodeCursor, encodeCursor } from './cursor';
+import { type CursorPosition, decodeCursor, encodeCursor, invalidCursor } from './cursor';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** What Prisma needs spliced into findMany to resume from a cursor. */
 export interface PrismaCursorArgs {
@@ -12,10 +14,13 @@ export interface PrismaCursorArgs {
  * Asks for one row more than the page size. If it comes back, there is a next page —
  * which is one query instead of the count(*) that a total would cost on every request.
  */
-export function cursorArgs(query: PaginationQuery): PrismaCursorArgs {
+export function cursorArgs(query: PaginationQuery, options: { uuid?: boolean } = {}): PrismaCursorArgs {
   const position: CursorPosition | undefined = query.cursor
     ? decodeCursor(query.cursor)
     : undefined;
+  // A forged cursor naming something that is not a UUID is refused here: the database's own
+  // refusal of it is an unmapped error, and that is a 500.
+  if (position && options.uuid && !UUID.test(position.id)) throw invalidCursor();
 
   return {
     take: query.limit + 1,

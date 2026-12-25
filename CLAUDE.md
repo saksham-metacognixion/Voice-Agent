@@ -1947,7 +1947,9 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   live stage of a funnel, the default when none is named, with counts; a column continues
   through `GET /leads?stage_id=&cursor=`), `POST /leads`, `GET|PATCH|DELETE /leads/:id`,
   `PATCH /leads/:id/stage`, `POST /leads/:id/notes|handoff|dnc|merge`, `POST /leads/bulk`,
-  `POST /leads/export` (streamed CSV, `client: false`). Any member reads; editors and up
+  `POST /leads/export` (streamed CSV, `client: false`). `LeadsService.exportCsv` is the one way to
+  the rows: the flag, the audit row, then the generator. A `GET /leads` cursor that names no UUID is
+  `400 INVALID_CURSOR` (`cursorArgs(query, {uuid: true})`). Any member reads; editors and up
   write; delete (one or bulk) is owner/admin. **A viewer gets the phone masked**
   (`maskNumber`) and a viewer's free-text search never matches on phone digits.
 - **The view is one file, `lead-view.ts`**: `leadWhere` / `leadOrder` / `toSummary` for the
@@ -1995,7 +1997,11 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
   holds it: a `call` grant needs an attesting member (check), a settled suggestion never
   changes, a `withdrawn` record or a deleted / merged lead cancels the pending one. **An insert
   into `dnc_entries` now withdraws consent on every lead of that number** (trigger
-  `dnc_entries_withdraw_consent`, whoever wrote the row). The retention purge blanks a
+  `dnc_entries_withdraw_consent`, whoever wrote the row). **Every consent write and that trigger lock the
+  lead row first** (`LeadsService.loadLocked`, `FOR UPDATE OF ld` in the trigger; 25 Dec), so a grant and
+  a listing of the same number run one after the other and consent never outlasts the listing. **With the
+  flag off for a workspace a waiting suggestion is neither shown nor acted on** (confirm and reject are
+  `404`); it is kept and returns with the flag. The retention purge blanks a
   suggestion's words; a confirmed record keeps its copy. No route here writes `call_queue`.
   The model's accuracy at spotting consent is unmeasured, the negation guard is English only,
   and counsel's answer is owed: keep the flag off for customers. `call` is a new

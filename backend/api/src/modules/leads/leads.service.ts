@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Prisma, isUniqueViolation, withWorkspace } from '@portal/db';
 import {
+  type DeletedResponse,
   type CreateLeadRequest,
   type LeadDetail,
   type ConsentSuggestion,
@@ -41,6 +42,7 @@ import { FunnelsService, STORED_LEAD } from './funnels.service';
 import { createHandedOffLead } from './lead-handoff';
 import { LeadRulesService } from './lead-rules.service';
 import { assertLeadsEnabled } from './leads-flag';
+import { CONSENT_SUGGESTIONS_FLAG } from './postcall.rules';
 import {
   LEAD_INCLUDE,
   LIVE_STATUSES,
@@ -102,7 +104,7 @@ export class LeadsService {
     return withWorkspace(ctx, async (db) => {
       const where = leadWhere(ctx, query);
       const [rows, total] = await Promise.all([
-        db.lead.findMany({ where, include: LEAD_INCLUDE, orderBy: leadOrder(query.sort, query.order), ...cursorArgs(query) }),
+        db.lead.findMany({ where, include: LEAD_INCLUDE, orderBy: leadOrder(query.sort, query.order), ...cursorArgs(query, { uuid: true }) }),
         db.lead.count({ where }),
       ]);
       const page = toPage(rows, query);
@@ -148,11 +150,12 @@ export class LeadsService {
 
   async get(ctx: WorkspaceContext, id: string): Promise<LeadDetail> {
     await assertLeadsEnabled(this.config, ctx);
-    return withWorkspace(ctx, (db) => this.detail(db, ctx, id));
+    const suggestions = await this.suggestionsOn(ctx);
+    return withWorkspace(ctx, (db) => this.detail(db, ctx, id, suggestions));
   }
 
   /** C1 "Export CSV", streamed in batches; each batch its own short transaction (ADR 0006). */
-  async *exportCsv(ctx: WorkspaceContext, body: LeadsExportRequest): AsyncGenerator<string> {
+  private async *csvRows(ctx: WorkspaceContext, body: LeadsExportRequest): AsyncGenerator<string> {
     yield leadCsvHeader();
     const base = leadWhere(ctx, body);
     const where: Prisma.LeadWhereInput = body.ids?.length ? { AND: [base, { id: { in: [...new Set(body.ids)] } }] } : base;
@@ -179,10 +182,12 @@ export class LeadsService {
   }
 
   /** The export's audit row, written once the request is accepted (the file is the customer's own data). */
-  async auditExport(ctx: WorkspaceContext, body: LeadsExportRequest): Promise<void> {
+  /** The one way to an export: the flag, then the audit row, then the rows. Nothing streams unaudited. */
+  async exportCsv(ctx: WorkspaceContext, body: LeadsExportRequest): Promise<AsyncGenerator<string>> {
     await assertLeadsEnabled(this.config, ctx);
     const { ids, ...filters } = body;
     await withWorkspace(ctx, (db) => this.audit(db, ctx, 'lead.exported', null, { filters, ids: ids?.length ?? null }));
+    return this.csvRows(ctx, body);
   }
 
   // ------------------------------------------------------------------ writes
@@ -364,7 +369,7 @@ export class LeadsService {
   async recordConsent(ctx: WorkspaceContext, id: string, input: RecordLeadConsentRequest): Promise<LeadDetail> {
     await assertLeadsEnabled(this.config, ctx);
     await withWorkspace(ctx, async (db) => {
-      const lead = await this.load(db, ctx, id);
+      const lead = await this.loadLocked(db, ctx, id);
       const givenAt = new Date(input.given_at);
       if (givenAt.getTime() > Date.now() + CONSENT_CLOCK_SLACK_MS) throw invalid('given_at', 'Consent cannot be dated in the future.');
       // Someone who asked not to be called is taken off the list first, by a person, on purpose.
@@ -401,7 +406,7 @@ export class LeadsService {
   async withdrawConsent(ctx: WorkspaceContext, id: string, reason: string | undefined): Promise<LeadDetail> {
     await assertLeadsEnabled(this.config, ctx);
     const changed = await withWorkspace(ctx, async (db) => {
-      const lead = await this.load(db, ctx, id);
+      const lead = await this.loadLocked(db, ctx, id);
       if (lead.consentSource === 'none') return false;
       const record = await db.consentRecord.create({
         data: { tenantId: ctx.workspaceId, contactId: lead.contactId, leadId: lead.id, kind: 'withdrawn', source: lead.consentSource, capturedAt: new Date(), evidenceText: reason ?? null, attestedByUserId: ctx.userId },
@@ -425,10 +430,9 @@ export class LeadsService {
    */
   async confirmConsentSuggestion(ctx: WorkspaceContext, id: string, suggestionId: string): Promise<LeadDetail> {
     await assertLeadsEnabled(this.config, ctx);
+    await this.assertSuggestionsOn(ctx);
     await withWorkspace(ctx, async (db) => {
-      const lead = await this.load(db, ctx, id);
-      // Held to the end: two members confirming at once, or a withdrawal landing now, meet here.
-      await db.$queryRaw`SELECT 1 FROM "leads" WHERE "id" = ${lead.id}::uuid FOR UPDATE`;
+      const lead = await this.loadLocked(db, ctx, id);
       const suggestion = await this.pendingSuggestion(db, ctx, lead.id, suggestionId);
       if (await db.dncEntry.findUnique({ where: { tenantId_e164: { tenantId: ctx.workspaceId, e164: lead.contact.phoneE164 } }, select: { id: true } })) {
         throw new AppError('DNC_LISTED', 'This person is on your do-not-call list. Remove them from the list before recording consent.');
@@ -455,6 +459,7 @@ export class LeadsService {
   /** "Not consent": the suggestion is closed and nothing about the lead's consent changes. */
   async rejectConsentSuggestion(ctx: WorkspaceContext, id: string, suggestionId: string, reason: string | undefined): Promise<LeadDetail> {
     await assertLeadsEnabled(this.config, ctx);
+    await this.assertSuggestionsOn(ctx);
     await withWorkspace(ctx, async (db) => {
       const lead = await this.load(db, ctx, id);
       const suggestion = await this.pendingSuggestion(db, ctx, lead.id, suggestionId);
@@ -465,6 +470,18 @@ export class LeadsService {
     });
     this.announce(ctx, [{ leadId: id, type: 'updated' }]);
     return this.get(ctx, id);
+  }
+
+  /**
+   * With the suggestions flag off for the workspace a waiting suggestion is neither shown nor
+   * acted on; it is kept, and is back if the flag returns before it expires.
+   */
+  private async suggestionsOn(ctx: WorkspaceContext): Promise<boolean> {
+    return (await this.config.flagsFor(ctx.workspaceId)).flags[CONSENT_SUGGESTIONS_FLAG] === true;
+  }
+
+  private async assertSuggestionsOn(ctx: WorkspaceContext): Promise<void> {
+    if (!(await this.suggestionsOn(ctx))) throw new AppError('NOT_FOUND', 'That suggestion was not found.');
   }
 
   /** The lead's suggestion while it can still be acted on: waiting, in date, its words still held. */
@@ -520,11 +537,11 @@ export class LeadsService {
   }
 
   /** Owner/admin. Soft: calls, history and consent records reference a lead for ever. */
-  async remove(ctx: WorkspaceContext, id: string): Promise<{ deleted: true }> {
+  async remove(ctx: WorkspaceContext, id: string): Promise<DeletedResponse> {
     await assertLeadsEnabled(this.config, ctx);
     await withWorkspace(ctx, (db) => this.deleteIn(db, ctx, id));
     this.announce(ctx, [{ leadId: id, type: 'deleted' }]);
-    return { deleted: true as const };
+    return { deleted: true };
   }
 
   /**
@@ -728,20 +745,32 @@ export class LeadsService {
 
   // ------------------------------------------------------------------ helpers
 
-  private async detail(db: Db, ctx: WorkspaceContext, id: string): Promise<LeadDetail> {
+  private async detail(db: Db, ctx: WorkspaceContext, id: string, suggestions: boolean): Promise<LeadDetail> {
     const lead = await this.load(db, ctx, id);
     const merged = await db.lead.findMany({ where: { mergedIntoId: lead.id, tenantId: ctx.workspaceId }, select: { id: true } });
-    const [activities, next, previous, dnc, grant, suggestion] = await Promise.all([
+    const [activities, next, previous, dnc, newest, suggestion] = await Promise.all([
       db.leadActivity.findMany({ where: { leadId: { in: [lead.id, ...merged.map((m) => m.id)] }, tenantId: ctx.workspaceId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: LEAD_TIMELINE_MAX }),
       db.lead.findMany({ where: { previousLeadId: lead.id, tenantId: ctx.workspaceId, deletedAt: null }, orderBy: { createdAt: 'asc' } }),
       lead.previousLeadId ? db.lead.findFirst({ where: { id: lead.previousLeadId, tenantId: ctx.workspaceId, deletedAt: null } }) : null,
       this.dncPhones(db, ctx, [lead]),
-      lead.consentSource === 'none' ? null : db.consentRecord.findFirst({ where: { leadId: lead.id, tenantId: ctx.workspaceId, kind: 'granted' }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
-      db.consentSuggestion.findFirst({ where: { leadId: lead.id, tenantId: ctx.workspaceId, status: 'pending', expiresAt: { gt: new Date() }, callerWords: { not: null } } }),
+      lead.consentSource === 'none' ? null : db.consentRecord.findFirst({ where: { leadId: lead.id, tenantId: ctx.workspaceId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }),
+      !suggestions ? null : db.consentSuggestion.findFirst({ where: { leadId: lead.id, tenantId: ctx.workspaceId, status: 'pending', expiresAt: { gt: new Date() }, callerWords: { not: null } } }),
     ]);
+    // A grant that was taken back since is not this consent's evidence (consent can arrive by a merge).
+    const grant = newest?.kind === 'granted' ? newest : null;
     const names = await this.memberNames(db, [...activities.map((a) => a.actorUserId), grant?.attestedByUserId ?? null].filter((u): u is string => u !== null));
     const links: LeadLink[] = [...(previous ? [toLink(previous, 'previous')] : []), ...next.map((n) => toLink(n, 'next'))];
     return { ...toSummary(lead, ctx.role, dnc), consent: consentOf(lead, grant, names), consent_suggestion: suggestion ? toSuggestion(suggestion, ctx.role) : null, fields: readFields(lead.fieldsJson), links, timeline: activities.map((a) => toTimelineItem(a, names)) };
+  }
+
+  /**
+   * The lead as it stands once its row is ours until the transaction ends. Every consent write
+   * starts here, and so does the do-not-call trigger, so a grant and a listing of the same
+   * number happen one after the other and the second one sees the first.
+   */
+  private async loadLocked(db: Db, ctx: WorkspaceContext, id: string): Promise<LeadRow> {
+    if (uuid.safeParse(id).success) await db.$queryRaw`SELECT 1 FROM "leads" WHERE "id" = ${id}::uuid AND "tenant_id" = ${ctx.workspaceId}::uuid FOR UPDATE`;
+    return this.load(db, ctx, id);
   }
 
   private async load(db: Db, ctx: WorkspaceContext, id: string, field?: string): Promise<LeadRow> {

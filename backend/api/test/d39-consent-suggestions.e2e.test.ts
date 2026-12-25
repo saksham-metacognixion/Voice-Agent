@@ -251,6 +251,24 @@ describe('a member confirms or rejects', () => {
     expect((await suggestions(leadId))[0]).toMatchObject({ status: 'pending' });
   });
 
+  it('with suggestions switched off a waiting one is not shown or acted on, and is back when they return', async () => {
+    const { ws, leadId, sid } = await suggested('cs-flag-off', '+14165550518');
+    const flag = async (on: boolean) => {
+      await adminDb.tenantOverride.update({ where: { tenantId: ws.workspaceId }, data: { flagsJson: { leads: true, leads_consent_suggestions: on } } });
+      await app.get(PlatformConfigService).invalidateWorkspace(ws.workspaceId);
+    };
+    await flag(false);
+    expect((await detail(ws, leadId)).consent_suggestion).toBeNull();
+    expect((await confirm(ws, leadId, sid)).status).toBe(404);
+    expect((await reject(ws, leadId, sid)).status).toBe(404);
+    expect((await suggestions(leadId))[0]).toMatchObject({ status: 'pending' });
+    expect(await records(leadId)).toHaveLength(0);
+
+    await flag(true);
+    expect((await detail(ws, leadId)).consent_suggestion).toMatchObject({ id: sid });
+    expect((await confirm(ws, leadId, sid)).status).toBe(200);
+  });
+
   it('answers LEADS_DISABLED with the module off', async () => {
     const { ws, leadId, sid } = await suggested('cs-disabled', '+14165550517');
     await adminDb.tenantOverride.update({ where: { tenantId: ws.workspaceId }, data: { flagsJson: { leads: false } } });

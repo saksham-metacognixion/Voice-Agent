@@ -762,3 +762,21 @@ Exit check: `test/d39-consent-suggestions.e2e.test.ts` (20), `consentEvidence` i
 - The spec's P2/P3 items (re-engagement and inbound-call templates, scheduled fetch, the
   drop endpoint, the hosted form, voicemail drop, SMS/email steps) have tables that can hold
   them (`intake_channels.type`, `funnel_templates`) and no code.
+
+**Addendum, 25 Dec (code review of the leads routes).**
+
+- **One order for a grant and a listing.** `recordConsent` read the do-not-call list and then
+  wrote the grant with no lock, and the `dnc_entries` trigger read each lead's consent from its
+  own snapshot, so the two could pass each other and leave consent on a listed number. Every
+  consent write now starts with `LeadsService.loadLocked` (the lead row `FOR UPDATE`, then the
+  read), and the trigger locks the lead rows of the number as it reads them (migration
+  `20261225090000_dnc_consent_lock`). Whichever comes second sees the first: the grant is
+  refused `DNC_LISTED`, or the listing withdraws it.
+- **The flag off hides a waiting suggestion.** `leads_consent_suggestions` was read only by the
+  after-call job, so a suggestion already waiting could still be confirmed after the flag was
+  switched off. With the flag off for the workspace, `GET /leads/:id` answers
+  `consent_suggestion: null` and confirm and reject answer `404`. The row is kept and is back
+  if the flag returns before it expires.
+- **The consent shown on a card** takes its evidence from the lead's newest consent record
+  only when that record is a grant. A grant taken back and followed by consent that arrived by
+  a merge used to show the withdrawn grant's evidence.

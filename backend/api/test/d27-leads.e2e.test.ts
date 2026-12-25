@@ -321,6 +321,11 @@ describe('reading: the table, the board, the viewer', () => {
     expect(first.items.map((l) => l.id)).toEqual([a.id]);
     const next = (await call('GET', `/leads?limit=1&sort=created_at&order=asc&cursor=${(first as unknown as { next_cursor: string }).next_cursor}`, await as(ws))).body as { items: LeadSummary[] };
     expect(next.items.map((l) => l.id)).toEqual([b.id]);
+
+    const forged = Buffer.from(JSON.stringify([1, 'not-a-lead', null])).toString('base64url');
+    const refused = await call('GET', `/leads?cursor=${forged}`, await as(ws));
+    expect(refused.status).toBe(400);
+    expect(refused.body.code).toBe('INVALID_CURSOR');
   });
 
   it('draws the board as one column per stage with counts', async () => {

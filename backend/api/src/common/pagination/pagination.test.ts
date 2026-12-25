@@ -47,6 +47,13 @@ describe('cursorArgs', () => {
     const args = cursorArgs(query({ limit: 10, cursor: encodeCursor({ id: 'row_5' }) }));
     expect(args).toEqual({ take: 11, cursor: { id: 'row_5' }, skip: 1 });
   });
+
+  it('refuses a cursor that names no UUID when the list is keyed by one', () => {
+    const forged = encodeCursor({ id: 'row_5' });
+    expect(() => cursorArgs(query({ cursor: forged }), { uuid: true })).toThrow(AppError);
+    const id = '0b9f6c1e-3c57-4d0a-9d55-2f1f0f6f3a11';
+    expect(cursorArgs(query({ cursor: encodeCursor({ id }) }), { uuid: true })).toEqual({ take: 26, cursor: { id }, skip: 1 });
+  });
 });
 
 describe('toPage', () => {
