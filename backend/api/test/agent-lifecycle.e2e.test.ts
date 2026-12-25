@@ -137,7 +137,8 @@ describe('the whole D5 flow, once, in order', () => {
     const workspaceId = created.body.id as string;
     const auth = await authHeaders(user.sub, workspaceId);
 
-    expect(await app.get(WalletService).balance(workspaceId)).toBe(20);
+    // ADR 0059: the trial is 20 test credits, none of it spendable outside a browser test call.
+    expect(await app.get(WalletService).balances(workspaceId)).toEqual({ spendable: 0, test_credits: 20, total: 20 });
     expect((await call('GET', '/members', auth)).body).toHaveLength(1);
 
     // ---- 3. the SSE stream the wizard holds open while it works
