@@ -6,7 +6,7 @@ import { Coins } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { canTopUp, creditsOutlook } from '@/src/dashboard/home-view';
-import { balanceTone } from '@/src/dashboard/wallet-view';
+import { balanceTone, toneBalance } from '@/src/dashboard/wallet-view';
 import { formatCreditsValue, formatNumber } from '@/src/lib/format';
 import { routes } from '@/src/routes';
 import { useRole } from '@/src/workspace/use-role';
@@ -38,7 +38,7 @@ export function BalancePill({ className, compact = false }: { className?: string
     return <span className={cn('text-xs text-muted-foreground', className)} data-testid="balance-pill-unavailable">{compact ? '–' : t('shell.balanceUnavailable')}</span>;
   }
   const balance = Number(wallet.data.balance ?? 0);
-  const tone = balanceTone(balance, wallet.data.last_pack_credits);
+  const tone = balanceTone(toneBalance(wallet.data), wallet.data.last_pack_credits);
   const formatted = formatCreditsValue(balance);
   const rate = pricing.data?.rates.standard_per_min;
   const minutes = rate ? creditsOutlook({ balance, standardRatePerMin: rate, burn: 0 }).minutes : null;

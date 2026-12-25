@@ -47,8 +47,13 @@ export type AutoTopup = z.infer<typeof autoTopup>;
 
 /** GET /wallet — the D5 balance card. */
 export const walletResponse = z.object({
-  /** Σ credit_ledger.delta, 2 dp. Can be negative down to −grace (§5.4). */
+  /** Σ credit_ledger.delta, 2 dp. Can be negative down to −grace (§5.4). Free-trial credits are included. */
   balance: z.number(),
+  /**
+   * ADR 0059: the part of `balance` that is free-trial credits. They pay for browser test
+   * calls only; a number, its rental and real calls run on `balance − test_credits`.
+   */
+  test_credits: z.number().default(0),
   plan_tier: planTier,
   concurrency_cap: z.number().int(),
   kb_allowance: z.number().int(),
@@ -67,6 +72,8 @@ export const creditLotResponse = z.object({
   purchase_id: z.string().uuid().nullable(),
   credits_total: z.number(),
   credits_remaining: z.number(),
+  /** ADR 0059: a free-trial lot, spent only by browser test calls. */
+  test_only: z.boolean().default(false),
   expires_at: z.string(),
   created_at: z.string(),
 });

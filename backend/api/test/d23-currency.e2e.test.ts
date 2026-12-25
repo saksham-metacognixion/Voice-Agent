@@ -177,8 +177,9 @@ describe('workspace currency', () => {
     expect((await call('GET', `/admin/customers/${caId}`, staff.finance.token)).body).toMatchObject({ currency: 'CAD', currency_locked: false });
     expect((await customerAudits(caId, 'workspace.created'))[0]?.metaJson).toMatchObject({ country: 'CA', currency: 'CAD' });
     // The trial is the same 20 credits in either currency, with no card and no purchase.
-    expect(await balance(caId)).toBe(20);
-    expect(await balance(us.created.body.id as string)).toBe(20);
+    // Trial credits are in the total, not in the spendable balance (ADR 0059).
+    expect((await wallet.balances(caId)).total).toBe(20);
+    expect((await wallet.balances(us.created.body.id as string)).total).toBe(20);
   });
 
   it('owner and admin change it before the first purchase; editor and viewer cannot; an unknown currency is refused', async () => {

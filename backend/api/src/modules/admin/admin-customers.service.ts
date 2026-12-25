@@ -280,7 +280,8 @@ export class AdminCustomersService {
         Promise.all(
           ids.map(async (tenantId) => ({
             tenant_id: tenantId,
-            balance: await this.wallet.balance(tenantId),
+            // The total a customer sees (ADR 0059), free-trial credits included.
+            balance: (await this.wallet.balances(tenantId)).total,
           })),
         ),
         adminDb.$queryRaw<Array<{ tenant_id: string; created_at: Date }>>(
@@ -365,7 +366,7 @@ export class AdminCustomersService {
     const id = uuidParam(idRaw, 'Customer');
     await this.exists(id);
     const [balance, lots, ledger, adjustments, lastPack] = await Promise.all([
-      this.wallet.balance(id),
+      this.wallet.balances(id).then((b) => b.total),
       adminDb.creditLot.findMany({
         where: { tenantId: id },
         orderBy: [{ expiresAt: 'asc' }, { createdAt: 'asc' }],

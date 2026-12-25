@@ -15,6 +15,33 @@ export function balanceTone(balance: number, lastPackCredits: number | null | un
   return balance < threshold ? 'warning' : 'ok';
 }
 
+type WalletFigures = { balance: number; test_credits?: number | null; last_pack_credits?: number | null };
+
+/**
+ * Credits that can pay for a number, its rental and real calls (ADR 0059): the balance
+ * without the free-trial credits, which are for browser test calls only.
+ */
+export function spendableCredits(wallet: WalletFigures): number {
+  const test = Number.isFinite(wallet.test_credits) ? Math.max(0, Number(wallet.test_credits)) : 0;
+  return Math.round((wallet.balance - test) * 100) / 100;
+}
+
+/**
+ * The figure the "running low" and "out of credits" colours are judged on. Once a pack has
+ * been bought it is the spendable balance, so leftover trial credits do not make an empty
+ * wallet look funded; before that the trial is all the workspace has.
+ */
+export function toneBalance(wallet: WalletFigures): number {
+  return wallet.last_pack_credits ? spendableCredits(wallet) : wallet.balance;
+}
+
+/** Which note, if any, explains the trial credits inside the balance shown. */
+export function testCreditsNote(wallet: WalletFigures): { kind: 'all' | 'part'; credits: number } | null {
+  const test = Math.round((wallet.balance - spendableCredits(wallet)) * 100) / 100;
+  if (test <= 0) return null;
+  return { kind: test >= wallet.balance ? 'all' : 'part', credits: test };
+}
+
 /** D5 "Expiring soon": open lots whose expiry falls within `days` (spec p. 38: 60), soonest first. */
 export function expiringSoon(lots: CreditLotResponse[], now: Date, days = 60): CreditLotResponse[] {
   const horizon = now.getTime() + days * 24 * 60 * 60 * 1000;

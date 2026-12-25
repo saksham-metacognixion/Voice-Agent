@@ -72,7 +72,7 @@ export class TestCallService {
     await this.assertTestsOn();
     const target = await this.target(ctx, agentId, versionNo);
     const { agent, version } = target;
-    const ready = await this.ready(ctx, target);
+    const ready = await this.ready(ctx, target, 'browser');
     const slot = await this.takeSlot(ctx.workspaceId, ready);
 
     const call = await this.retell
@@ -177,7 +177,7 @@ export class TestCallService {
       throw new AppError('DESTINATION_IS_AGENT', message, [{ field: 'to', message }]);
     }
 
-    const ready = await this.ready(ctx, target);
+    const ready = await this.ready(ctx, target, 'phone');
     const slot = await this.takeSlot(ctx.workspaceId, ready);
     const call = await this.retell
       .createPhoneCall({
@@ -262,10 +262,13 @@ export class TestCallService {
    * the wallet after the other live calls, the plan's free line, the hourly window, the
    * draft's platform copy, and the call's ceiling.
    */
-  private async ready(ctx: WorkspaceContext, { agent, version }: TestTarget): Promise<ReadyTest> {
+  private async ready(ctx: WorkspaceContext, { agent, version }: TestTarget, via: 'browser' | 'phone'): Promise<ReadyTest> {
     const settings = settingsOf(version, agent);
     const { rate } = await this.config.rateFor(settings.tier);
-    const balance = await this.wallet.balance(ctx.workspaceId);
+    // ADR 0059: a browser test may spend free-trial credits as well; "Call my phone" rings a
+    // real line and runs on the spendable balance alone.
+    const wallet = await this.wallet.balances(ctx.workspaceId);
+    const balance = via === 'browser' ? wallet.total : wallet.spendable;
     if (!(balance > 0)) throw new AppError('NO_CREDITS', 'You are out of credits. Buy a pack to keep testing.');
 
     // The other live calls: their count is the concurrency check, their reservations are

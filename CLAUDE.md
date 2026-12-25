@@ -213,7 +213,7 @@ unchanged, no typed destination), the LLM reading a finished call on its own que
 scope; never in the call path, never moving credits), the seventeen Leads tables with `tenant_id` on
 each, append-only `stage_history` / `lead_activities` / `consent_records`, existing names reused
 (`dnc_entries`, `caller_id_verified_at`, `active:{ws}`; a Postgres `call_queue`, no Redis dial queue),
-the eleven CRM §17 defaults pending the owner and counsel (4 Dec; schema only, no routes yet), 0057 the free trial once per person — `trial_grants` (one row per user and programme, append-only), the claim an `INSERT … ON CONFLICT DO NOTHING` in the POST /workspaces transaction, legacy trials backfilled for creator and owner, the repeats reported and never deducted, and the agent/generation gaps documented, not capped (23 Dec), 0058 test phone numbers need an approval to buy — outside prod `RetellGateway.createPhoneNumber` refuses (`NumberPurchaseNotApproved` → permanent `purchase_not_approved`) unless `NUMBER_PURCHASE_APPROVED_UNTIL` is an instant at most 7 days ahead, after the 17 test numbers ($34/month) were deleted by hand (23 Dec). Rejected and why, in `docs/decisions/0001-tech-stack.md`: plain Fastify (less ceremony but the spec
+the eleven CRM §17 defaults pending the owner and counsel (4 Dec; schema only, no routes yet), 0057 the free trial once per person — `trial_grants` (one row per user and programme, append-only), the claim an `INSERT … ON CONFLICT DO NOTHING` in the POST /workspaces transaction, legacy trials backfilled for creator and owner, the repeats reported and never deducted, and the agent/generation gaps documented, not capped (23 Dec), 0058 test phone numbers need an approval to buy — outside prod `RetellGateway.createPhoneNumber` refuses (`NumberPurchaseNotApproved` → permanent `purchase_not_approved`) unless `NUMBER_PURCHASE_APPROVED_UNTIL` is an instant at most 7 days ahead, after the 17 test numbers ($34/month) were deleted by hand (23 Dec), 0059 free-trial credits pay for browser test calls only — `credit_lots.test_only`, `drawableLots()` (trial lots for a browser test, paid lots for everything else, any lot for a staff adjustment), `bal:{ws}` and `WalletService.balance()` as the *spendable* balance, `balances()` for `{spendable, test_credits, total}`, `test_credits` on `GET /wallet` (25 Dec). Rejected and why, in `docs/decisions/0001-tech-stack.md`: plain Fastify (less ceremony but the spec
 names NestJS), Drizzle (SQL-first migrations but the spec names Prisma), FastAPI (would fork the shared
 zod schema layer), Next.js route handlers only (breaks SSE and BullMQ).
 
@@ -517,7 +517,17 @@ job settles.
   note is `trialNote()` (`frontend/web/src/lib/pricing.ts`): silent until that answer is fresh, "already used" when false. Never key the trial on a workspace or a name again, and
   never deduct a historical repeat automatically: `backend/db/scripts/trial-grants-audit.sql` is
   the report, an adjustment is staff's.
-- Balance = Σ `credit_ledger.delta`, cached at `bal:{ws}` with a 1-hour TTL, rebuilt from the ledger
+- **Free-trial credits pay for browser test calls only** (ADR 0059). A trial lot is `credit_lots.test_only`,
+  written only by `trialGrant`. `drawableLots()` (`wallet/fifo.ts`) decides what a debit may draw: a `call`
+  debit with `browserTest` (`isTestCall` and the `web` channel) takes trial lots first, every other
+  `call` / `transfer` / `rental` / `kb` / `refund` debit takes paid lots only, a staff `adjustment` any lot.
+  **`bal:{ws}` and `WalletService.balance()` are the spendable balance** (total − live trial credits),
+  so the inbound check, the mints, rental, a number purchase and auto top-up never count trial credits;
+  rental reads `WalletTx.spendableInTx()`. `balances()` answers `{spendable, test_credits, total}`; the
+  browser test mint and every screen use the total, and a ledger row's `balance_after` is the total. A new
+  paid lot settles an overdraft measured on the spendable balance; a trial lot settles nothing. Never
+  read `balanceInTx()` for a money decision, and never give `grant` `testOnly` anywhere else.
+- Balance = Σ `credit_ledger.delta`, cached at `bal:{ws}` (as the spendable figure, above) with a 1-hour TTL, rebuilt from the ledger
   on a miss or mismatch. Lots are consumed FIFO by `expires_at`. One ledger row per movement even
   when it spans lots; an overdraft leaves lots at 0 and the balance negative, and the next grant's lot
   is created short by that amount (ADR 0010). Every wallet write runs under a per-workspace advisory
@@ -2370,7 +2380,7 @@ resolved_at IS NULL`. Open = `INSERT … ON CONFLICT DO NOTHING`; a schedule tha
 
 | Key                          | Contents                                                                                                                |
 | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `bal:{ws}`                   | cached credit balance, 1-hour TTL                                                                                       |
+| `bal:{ws}`                   | cached **spendable** credit balance (total − live free-trial credits, ADR 0059), 1-hour TTL                             |
 | `active:{ws}`                | **hash** of live calls: `call_id → "<reserved credits>\|<expires at ms>"`, key TTL = max duration + 5 min (ADR 0011 §1) |
 | `events:{ws}`                | pub/sub channel carrying that workspace's SSE frames (PUBLISH only, never a key)                                        |
 | `caps:{ws}`                  | plan caps and grace, from the current pricing config plus tenant overrides                                              |
@@ -2683,7 +2693,7 @@ credits/month; BYO SIP numbers cost 0.
 
 Wallet (§5.4): credits expire 12 months after purchase, FIFO, non-refundable. Low-balance alerts at
 20%, 5% and 0 of the last pack size. Auto top-up is opt-in, default suggestion on at 10% of last pack.
-Grace overdraft of 10 credits so a call is never cut mid-sentence. Free trial 20 credits, once per person (ADR 0057), browser test
+Grace overdraft of 10 credits so a call is never cut mid-sentence. Free trial 20 credits, once per person (ADR 0057), spent on browser test calls only even after a purchase (ADR 0059), browser test
 calls only, no card, no phone number before first purchase.
 
 Roles (§6.1): owner, admin, editor, viewer; exactly one owner per workspace.

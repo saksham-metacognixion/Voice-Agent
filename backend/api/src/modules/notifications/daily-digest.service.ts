@@ -113,7 +113,7 @@ export class DailyDigestService {
     const [totals, answered, balance] = await Promise.all([
       adminDb.call.aggregate({ where, _count: { _all: true }, _sum: { durationS: true, creditsCharged: true } }),
       adminDb.call.count({ where: { ...where, status: { not: 'declined' } } }),
-      this.wallet.balance(workspaceId),
+      this.wallet.balances(workspaceId).then((b) => b.total),
     ]);
     const calls = totals._count._all;
     return {

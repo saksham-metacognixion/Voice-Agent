@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Fact, LoadError } from '@/src/components/dashboard/query-states';
 import { canTopUp, creditsOutlook } from '@/src/dashboard/home-view';
+import { toneBalance } from '@/src/dashboard/wallet-view';
+import { TestCreditsNote } from '@/src/components/dashboard/test-credits-note';
 import { formatCreditsValue, formatDate, formatNumber } from '@/src/lib/format';
 import { routes } from '@/src/routes';
 import { useRole } from '@/src/workspace/use-role';
@@ -56,13 +58,14 @@ export function CreditsCard() {
         ) : (
           <>
             <div>
-              <p className={`text-3xl font-semibold tabular-nums tracking-tight ${wallet.data.balance <= 0 ? 'text-danger' : ''}`}>
+              <p className={`text-3xl font-semibold tabular-nums tracking-tight ${toneBalance(wallet.data) <= 0 ? 'text-danger' : ''}`}>
                 {formatCreditsValue(wallet.data.balance)} <span className="text-base font-normal text-muted-foreground">{t('credits')}</span>
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
                 {tc('shell.planTier', { tier: tc(`shell.tier.${wallet.data.plan_tier}`) })}
                 {wallet.data.last_pack_credits ? ` · ${t('ofPack', { pack: formatCreditsValue(wallet.data.last_pack_credits) })}` : ''}
               </p>
+              <TestCreditsNote wallet={wallet.data} className="mt-1 text-xs text-muted-foreground" />
             </div>
             {wallet.data.last_pack_credits ? (
               <Progress value={Math.max(0, Math.min(100, (wallet.data.balance / wallet.data.last_pack_credits) * 100))} aria-label={t('remaining')} />

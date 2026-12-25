@@ -137,7 +137,8 @@ export class NumberRentalService {
           return { outcome: 'free' as const, numberId, workspaceId, period };
         }
 
-        const balance = await wallet.balanceInTx();
+        // The spendable balance (ADR 0059): free-trial credits never pay for a number.
+        const balance = await wallet.spendableInTx();
         if (decideRental({ balance, rental, grace }) === 'overdue') {
           const since = row.rentalOverdueSince ?? now;
           if (!row.rentalOverdueSince) await tx.phoneNumber.update({ where: { id: row.id }, data: { rentalOverdueSince: since } });

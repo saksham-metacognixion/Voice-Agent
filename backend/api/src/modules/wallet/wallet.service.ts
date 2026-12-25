@@ -14,7 +14,7 @@ import { cursorArgs, toPage } from '../../common/pagination';
 import type { WorkspaceContext } from '../auth';
 import { PlatformConfigService } from '../config';
 import { RedisCache, redisKeys } from '../redis';
-import { allocateFifo, lotRemainingAfterSettling, roundCredits } from './fifo';
+import { allocateFifo, drawableLots, lotRemainingAfterSettling, roundCredits, type DebitPool } from './fifo';
 import { ledgerCsvHeader, ledgerCsvRow } from './ledger-csv';
 
 /** Ledger rows read per round trip while streaming an export (the call export's batch). */
@@ -44,6 +44,8 @@ export interface GrantInput {
   refId?: string;
   /** pricing_configs.version whose wallet_policy set the expiry. */
   policyVersion?: number;
+  /** ADR 0059: a free-trial lot, spent only by browser test calls. Set by the trial grant alone. */
+  testOnly?: boolean;
 }
 
 /**
@@ -57,6 +59,21 @@ export interface DebitInput {
   reason: Extract<LedgerReason, 'call' | 'transfer' | 'rental' | 'kb' | 'adjustment' | 'refund'>;
   refType?: string;
   refId?: string;
+  /**
+   * ADR 0059: a `call` debit for a test call placed from the browser, the one charge trial
+   * credits may pay. Anything else draws paid lots only.
+   */
+  browserTest?: boolean;
+}
+
+/** The three figures of a wallet (ADR 0059). `total` = `spendable` + `test_credits`. */
+export interface WalletBalances {
+  /** What real calls, rental and every other charge can use. Negative down to −grace. */
+  spendable: number;
+  /** Live free-trial credits: browser test calls only. */
+  test_credits: number;
+  /** Σ credit_ledger.delta: what the customer sees as their balance. */
+  total: number;
 }
 
 /** A listener for "the balance of this workspace changed" — D4 wires SSE, alerts, auto top-up. */
@@ -79,8 +96,12 @@ export const BALANCE_TTL_S = 3_600;
  * grace overdraft, idempotency and the balance cache are right.
  *
  * Model
- *   - Balance = Σ credit_ledger.delta. Cached at `bal:{ws}` (2 dp, string); rebuilt from
- *     the ledger whenever the cache is missing or disagrees. The ledger is the truth.
+ *   - Total balance = Σ credit_ledger.delta. The ledger is the truth.
+ *   - Spendable balance = total − the credits still in live free-trial lots (ADR 0059).
+ *     Trial credits pay for browser test calls only, so this is the figure every money
+ *     decision reads: the §13.9 inbound check, rental, a number purchase, auto top-up.
+ *     It is what `bal:{ws}` caches (2 dp, string) and what `balance()` answers; rebuilt
+ *     from the ledger and the lots whenever the cache is missing.
  *   - One ledger row per movement. A debit that spans several lots is still one row
  *     (the partial unique index on `ref_id WHERE reason='call'` needs it to be); the lots
  *     are drawn down FIFO by `expires_at` and `lot_id` names the first lot drawn.
@@ -114,7 +135,10 @@ export class WalletService {
 
   // ------------------------------------------------------------------ balance
 
-  /** `bal:{ws}`, else rebuilt from the ledger. Never throws on a Redis outage. */
+  /**
+   * The **spendable** balance (ADR 0059): `bal:{ws}`, else rebuilt from the ledger. Free-trial
+   * credits are not in it. Never throws on a Redis outage.
+   */
   async balance(workspaceId: string): Promise<number> {
     const cached = await this.cache.get(redisKeys.balance(workspaceId));
     if (cached !== null) {
@@ -124,8 +148,19 @@ export class WalletService {
     return this.rebuildBalance(workspaceId);
   }
 
+  /** Credits in live free-trial lots (ADR 0059): what a browser test call may spend on top of `balance()`. */
+  async testCredits(workspaceId: string): Promise<number> {
+    return liveTestCredits(adminDb, workspaceId);
+  }
+
+  /** Spendable, trial and total together: for a screen, or a decision that depends on which kind is left. */
+  async balances(workspaceId: string): Promise<WalletBalances> {
+    const [spendable, test] = await Promise.all([this.balance(workspaceId), this.testCredits(workspaceId)]);
+    return { spendable, test_credits: test, total: roundCredits(spendable + test) };
+  }
+
   /**
-   * Σ delta from the ledger, written back to the cache. The mismatch/miss repair path.
+   * The spendable balance from the ledger and the lots, written back to the cache. The mismatch/miss repair path.
    *
    * Takes the wallet lock for the few milliseconds it needs, and for the same reason the
    * writers publish inside it: a rebuild that summed *before* a concurrent debit committed
@@ -137,7 +172,7 @@ export class WalletService {
     return adminDb.$transaction(
       async (tx) => {
         await lockWallet(tx, workspaceId);
-        const balance = await this.sumLedger(tx, workspaceId);
+        const balance = await this.spendable(tx, workspaceId);
         await this.cacheBalance(workspaceId, balance);
         return balance;
       },
@@ -153,6 +188,12 @@ export class WalletService {
   private async sumLedger(tx: Tx, workspaceId: string): Promise<number> {
     const agg = await tx.creditLedger.aggregate({ where: { tenantId: workspaceId }, _sum: { delta: true } });
     return roundCredits(agg._sum.delta?.toNumber() ?? 0);
+  }
+
+  /** Total − live trial credits, read in `tx`. Under the wallet lock this is the figure no concurrent write can move. */
+  private async spendable(tx: Tx, workspaceId: string): Promise<number> {
+    const [total, test] = await Promise.all([this.sumLedger(tx, workspaceId), liveTestCredits(tx, workspaceId)]);
+    return roundCredits(total - test);
   }
 
   // ------------------------------------------------------------------ writes
@@ -177,8 +218,9 @@ export class WalletService {
           // §13.9 inbound check would then spend against. This is the one piece of I/O
           // allowed inside a wallet transaction: Redis is compose-local, `RedisCache` is
           // bounded by its own timeout and never throws, so it cannot stall the pool.
-          const last = writes.filter((w) => !w.duplicate).at(-1);
-          if (last) published = await this.cacheBalance(workspaceId, last.balance_after);
+          // The spendable figure, read once after every write of this transaction (ADR 0059):
+          // a ledger row's `balance_after` is the total and still counts trial credits.
+          if (writes.some((w) => !w.duplicate)) published = await this.cacheBalance(workspaceId, await this.spendable(tx, workspaceId));
           return out;
         },
         { timeout: options.timeout ?? 10_000, maxWait: 5_000 },
@@ -217,8 +259,8 @@ export class WalletService {
    * original row with `duplicate: true` and moves nothing. The guarantee is the partial
    * unique index in Postgres; the pre-check only saves an exception on the common replay.
    */
-  debitCall(workspaceId: string, callId: string, credits: number): Promise<LedgerWrite> {
-    return this.debit(workspaceId, { credits, reason: 'call', refType: 'call', refId: callId });
+  debitCall(workspaceId: string, callId: string, credits: number, options: { browserTest?: boolean } = {}): Promise<LedgerWrite> {
+    return this.debit(workspaceId, { credits, reason: 'call', refType: 'call', refId: callId, browserTest: options.browserTest === true });
   }
 
   /**
@@ -251,8 +293,7 @@ export class WalletService {
     const writes: LedgerWrite[] = [];
     await lockWallet(tx, workspaceId);
     const result = await fn(new WalletTx(this, tx, workspaceId, writes));
-    const last = writes.filter((w) => !w.duplicate).at(-1);
-    if (last) await this.cacheBalance(workspaceId, last.balance_after);
+    if (writes.some((w) => !w.duplicate)) await this.cacheBalance(workspaceId, await this.spendable(tx, workspaceId));
     return { result, writes };
   }
 
@@ -306,6 +347,7 @@ export class WalletService {
       refType: 'trial_grant',
       refId: grantId,
       policyVersion: configVersion,
+      testOnly: true,
     });
   }
 
@@ -333,8 +375,8 @@ export class WalletService {
   // ------------------------------------------------------------------ customer reads (D5)
 
   async summary(ctx: WorkspaceContext): Promise<WalletResponse> {
-    const { tenant, nextLot, lastPaid, balance } = await withWorkspace(ctx, async (db) => {
-      const [tenant, nextLot, lastPaid, sum] = await Promise.all([
+    const { tenant, nextLot, lastPaid, balance, testCredits } = await withWorkspace(ctx, async (db) => {
+      const [tenant, nextLot, lastPaid, sum, testCredits] = await Promise.all([
         db.tenant.findUniqueOrThrow({
           where: { id: ctx.workspaceId },
           select: { planTier: true, autoTopupJson: true },
@@ -350,19 +392,22 @@ export class WalletService {
           select: { credits: true },
         }),
         db.creditLedger.aggregate({ where: { tenantId: ctx.workspaceId }, _sum: { delta: true } }),
+        liveTestCredits(db, ctx.workspaceId),
       ]);
-      return { tenant, nextLot, lastPaid, balance: roundCredits(sum._sum.delta?.toNumber() ?? 0) };
+      return { tenant, nextLot, lastPaid, balance: roundCredits(sum._sum.delta?.toNumber() ?? 0), testCredits };
     });
     // The read above is the truth *as of that read*, but it happened outside the wallet
     // lock, so a debit may have committed and published since. Fill a miss, never overwrite:
     // a plain SET here would put a stale-high balance back over a writer's fresher one.
-    await this.cache.setIfAbsent(redisKeys.balance(ctx.workspaceId), balance.toFixed(2), BALANCE_TTL_S);
+    // The cache holds the spendable figure (ADR 0059), so the trial credits come off first.
+    await this.cache.setIfAbsent(redisKeys.balance(ctx.workspaceId), roundCredits(balance - testCredits).toFixed(2), BALANCE_TTL_S);
     // The limits in force, not the plan's own: a staff override (SA2 "Edit overrides") is
     // enforced from `caps:{ws}` at once, and D5's plan line must say the same numbers.
     const caps = await this.config.capsFor(ctx.workspaceId);
 
     return {
       balance,
+      test_credits: testCredits,
       plan_tier: tenant.planTier,
       concurrency_cap: caps.concurrency_cap,
       kb_allowance: caps.kb_allowance,
@@ -383,6 +428,7 @@ export class WalletService {
       purchase_id: lot.purchaseId,
       credits_total: lot.creditsTotal.toNumber(),
       credits_remaining: lot.creditsRemaining.toNumber(),
+      test_only: lot.testOnly,
       expires_at: lot.expiresAt.toISOString(),
       created_at: lot.createdAt.toISOString(),
     }));
@@ -477,15 +523,20 @@ export class WalletTx {
     await this.sweepExpired();
     const before = await this.balanceInTx();
     const after = roundCredits(before + credits);
+    // An overdraft is always on the spendable side (trial lots are never overdrawn), so that
+    // is the figure a new paid lot settles against. A trial lot settles nothing: it cannot
+    // pay off what a real call or a rental left owing (ADR 0059).
+    const owed = input.testOnly ? 0 : await this.spendableInTx();
 
     const lot = await this.tx.creditLot.create({
       data: {
         tenantId: this.workspaceId,
         purchaseId: input.purchaseId,
         creditsTotal: credits,
-        creditsRemaining: lotRemainingAfterSettling(credits, before),
+        creditsRemaining: lotRemainingAfterSettling(credits, owed),
         expiresAt: input.expiresAt,
         policyVersion: input.policyVersion,
+        testOnly: input.testOnly === true,
       },
     });
     const row = await this.tx.creditLedger.create({
@@ -541,10 +592,15 @@ export class WalletTx {
     const openLots = await this.tx.creditLot.findMany({
       where: { tenantId: this.workspaceId, creditsRemaining: { gt: 0 }, expiresAt: { gt: now } },
       orderBy: [{ expiresAt: 'asc' }, { createdAt: 'asc' }],
-      select: { id: true, creditsRemaining: true },
+      select: { id: true, creditsRemaining: true, testOnly: true },
     });
+    // ADR 0059: trial lots pay for a browser test call and nothing else. What a paid-only
+    // debit cannot cover is the overdraft, exactly as when no lot was left at all.
     const { draws } = allocateFifo(
-      openLots.map((l) => ({ id: l.id, remaining: l.creditsRemaining.toNumber() })),
+      drawableLots(
+        openLots.map((l) => ({ id: l.id, remaining: l.creditsRemaining.toNumber(), testOnly: l.testOnly })),
+        debitPool(input),
+      ),
       credits,
     );
     for (const draw of draws) {
@@ -621,9 +677,17 @@ export class WalletTx {
     return this.record(row, false);
   }
 
-  /** Σ delta inside the locked transaction — the balance no concurrent write can move. */
+  /** Σ delta inside the locked transaction: the **total**, trial credits included. For a ledger row's `balance_after`. */
   balanceInTx(): Promise<number> {
     return this.service['sumLedger'](this.tx, this.workspaceId);
+  }
+
+  /**
+   * The spendable balance inside the locked transaction (ADR 0059): the total without the
+   * live trial credits. What a rental, or any other charge decided here, may count on.
+   */
+  spendableInTx(): Promise<number> {
+    return this.service['spendable'](this.tx, this.workspaceId);
   }
 
   private record(row: { id: string; delta: Prisma.Decimal; balanceAfter: Prisma.Decimal; reason: LedgerReason; refId: string | null; lotId: string | null }, duplicate: boolean): LedgerWrite {
@@ -639,6 +703,21 @@ export class WalletTx {
     this.writes.push(write);
     return write;
   }
+}
+
+/** Which lots a debit may draw (ADR 0059). Only a browser test call reaches the trial lots; staff may take back anything. */
+function debitPool(input: DebitInput): DebitPool {
+  if (input.reason === 'adjustment') return 'any';
+  return input.reason === 'call' && input.browserTest === true ? 'test_call' : 'paid';
+}
+
+/** Credits in the workspace's live trial lots, on whichever connection the caller holds. */
+async function liveTestCredits(db: Pick<Tx, 'creditLot'>, workspaceId: string): Promise<number> {
+  const agg = await db.creditLot.aggregate({
+    where: { tenantId: workspaceId, testOnly: true, creditsRemaining: { gt: 0 }, expiresAt: { gt: new Date() } },
+    _sum: { creditsRemaining: true },
+  });
+  return roundCredits(agg._sum.creditsRemaining?.toNumber() ?? 0);
 }
 
 /** Thrown only when two `call_ended` for one call race past the pre-check; the caller treats it as a no-op. */

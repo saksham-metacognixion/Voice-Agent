@@ -18599,6 +18599,10 @@
             "format": "uuid",
             "nullable": true,
             "type": "string"
+          },
+          "test_only": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [
@@ -28859,6 +28863,10 @@
               "volume"
             ],
             "type": "string"
+          },
+          "test_credits": {
+            "default": 0,
+            "type": "number"
           }
         },
         "required": [

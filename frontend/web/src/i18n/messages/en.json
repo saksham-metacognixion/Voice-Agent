@@ -101,6 +101,10 @@
     "balance": "{credits} credits",
     "balanceTitle": "Credit balance",
     "balanceUnavailable": "Balance unavailable",
+    "testCredits": {
+      "all": "These are free trial credits. They pay for browser test calls only.",
+      "part": "Free trial credits in this balance: {credits}. They pay for browser test calls only."
+    },
     "trial": "Free trial",
     "planTier": "{tier} plan",
     "pausedBanner": "This workspace is paused. Your agent is not answering calls.",

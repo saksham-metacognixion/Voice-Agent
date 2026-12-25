@@ -508,7 +508,9 @@ export class CallsService {
     let duplicate = false;
     if (charge.billable && charge.credits > 0) {
       try {
-        const write = await this.wallet.debitCall(workspaceId, call.call_id, charge.credits);
+        // ADR 0059: only a test call placed from the browser may spend free-trial credits.
+        const browserTest = isTestCall(call) && channelOf(call.call_type) === 'web';
+        const write = await this.wallet.debitCall(workspaceId, call.call_id, charge.credits, { browserTest });
         credits = Math.abs(write.delta);
         duplicate = write.duplicate;
       } catch (error) {

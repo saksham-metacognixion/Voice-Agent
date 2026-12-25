@@ -9,6 +9,25 @@
 export interface OpenLot {
   id: string;
   remaining: number;
+  /** A free-trial lot (ADR 0059): only a browser test call may draw it down. */
+  testOnly?: boolean;
+}
+
+/**
+ * What a debit may draw from (ADR 0059).
+ *   - `test_call`: a test call placed from the browser. Trial lots first, then paid ones.
+ *   - `paid`: everything a customer is charged for: a real call, a transferred leg, number
+ *     rental, a knowledge fee, a refund reversal. Trial lots are never touched.
+ *   - `any`: a staff adjustment, which may take back whatever is there, soonest to expire first.
+ */
+export type DebitPool = 'test_call' | 'paid' | 'any';
+
+/** The lots `pool` may draw, in draw order. `lots` arrive soonest-to-expire first and keep that order within a group. */
+export function drawableLots<T extends OpenLot>(lots: readonly T[], pool: DebitPool): T[] {
+  if (pool === 'any') return [...lots];
+  const paid = lots.filter((lot) => !lot.testOnly);
+  if (pool === 'paid') return paid;
+  return [...lots.filter((lot) => lot.testOnly), ...paid];
 }
 
 export interface LotDraw {

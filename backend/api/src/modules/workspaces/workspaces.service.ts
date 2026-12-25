@@ -366,7 +366,8 @@ export class WorkspacesService {
         id: row.tenant.id,
         name: row.tenant.name,
         role: row.role,
-        balance: await this.wallet.balance(row.tenant.id).catch(() => null),
+        // The total the workspace's own pages show (ADR 0059), free-trial credits included.
+        balance: await this.wallet.balances(row.tenant.id).then((b) => b.total).catch(() => null),
       })),
     );
   }

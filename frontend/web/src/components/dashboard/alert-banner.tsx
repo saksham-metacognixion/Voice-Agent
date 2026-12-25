@@ -38,13 +38,18 @@ export function AlertBanner() {
       </Alert>
     );
   }
-  const items = alerts.data.items;
-  if (items.length === 0) return null;
+  const all = alerts.data.items;
+  if (all.length === 0) return null;
+  // One debit can cross several low-balance thresholds at once. They are one message to the
+  // reader, so only the lowest is shown and dismissing it dismisses the rest.
+  const lowBalance = all.filter((a) => a.type === 'low_balance').sort((a, b) => (a.threshold ?? 0) - (b.threshold ?? 0));
+  const items = all.filter((a) => a.type !== 'low_balance' || a.id === lowBalance[0]?.id);
 
   async function onDismiss(id: string) {
     setBusy(id);
     try {
-      await dismiss.mutateAsync({ params: { id } });
+      const ids = lowBalance.some((a) => a.id === id) ? lowBalance.map((a) => a.id) : [id];
+      for (const one of ids) await dismiss.mutateAsync({ params: { id: one } });
       await queryClient.invalidateQueries({ queryKey: ['listActiveAlerts'] });
     } catch (e) {
       // The alert stays; the next attempt is one click away.

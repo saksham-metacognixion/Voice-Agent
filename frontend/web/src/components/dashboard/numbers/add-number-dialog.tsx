@@ -14,6 +14,7 @@ import { normaliseE164 } from '@/src/components/wizard/transfer-targets-editor';
 import { countryName } from '@/src/lib/countries';
 import { errorMessage } from '@/src/lib/errors';
 import { addNumberBlock, type AddNumberBlock } from '@/src/dashboard/numbers-view';
+import { spendableCredits } from '@/src/dashboard/wallet-view';
 import { formatCreditsValue } from '@/src/lib/format';
 import { routes } from '@/src/routes';
 import { isAreaCodeNotInCountry } from '@/src/wizard/area-code';
@@ -82,7 +83,8 @@ export function AddNumberDialog({ open, onOpenChange, agentId: preselect = null 
   }, [open]);
 
   const rental = pricing.data?.recurring.number_rental_credits ?? null;
-  const balance = wallet.data?.balance ?? null;
+  // What can pay the rental: free-trial credits are for browser test calls only (ADR 0059).
+  const balance = wallet.data ? spendableCredits(wallet.data) : null;
   const cannotAfford = option !== 'sip' && rental !== null && balance !== null && balance < rental;
   const sipPack = cheapestPackWith(pricing.data, 'sip_import');
   const sipLocked = flags.data && !flags.data.gates.sip_import ? (sipPack ? tw('options.sip.locked', { pack: sipPack.name }) : tw('options.sip.lockedGeneric')) : null;

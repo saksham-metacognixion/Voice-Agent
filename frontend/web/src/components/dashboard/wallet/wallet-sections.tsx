@@ -22,7 +22,8 @@ import { LoadError } from '@/src/components/dashboard/query-states';
 import { PackageSelector } from '@/src/components/wizard/package-selector';
 import { activitySeries } from '@/src/dashboard/activity-series';
 import { useDashboardLive } from '@/src/dashboard/use-dashboard-live';
-import { LEDGER_REASONS, autoTopupBody, autoTopupPackGone, balanceTone, expiringSoon, ledgerLink, ledgerReasonParam, packLinkParam, usageSummary } from '@/src/dashboard/wallet-view';
+import { LEDGER_REASONS, autoTopupBody, autoTopupPackGone, balanceTone, expiringSoon, ledgerLink, ledgerReasonParam, packLinkParam, toneBalance, usageSummary } from '@/src/dashboard/wallet-view';
+import { TestCreditsNote } from '@/src/components/dashboard/test-credits-note';
 import { saveBlob } from '@/src/lib/download';
 import { errorMessage } from '@/src/lib/errors';
 import { formatCreditsValue, formatDate, formatDateTime, formatNumber } from '@/src/lib/format';
@@ -86,11 +87,12 @@ export function BalanceCard() {
               <p
                 data-testid="wallet-balance"
                 aria-live="polite"
-                className={cn('text-4xl font-semibold tabular-nums tracking-tight', balanceTone(wallet.data.balance, wallet.data.last_pack_credits) === 'danger' && 'text-danger')}
+                className={cn('text-4xl font-semibold tabular-nums tracking-tight', balanceTone(toneBalance(wallet.data), wallet.data.last_pack_credits) === 'danger' && 'text-danger')}
               >
                 {formatCreditsValue(wallet.data.balance)} <span className="text-base font-normal text-muted-foreground">{t('credits')}</span>
               </p>
               {standardRate && wallet.data.balance > 0 ? <p className="mt-1 text-xs text-muted-foreground">{t('minutes', { minutes: Math.round(wallet.data.balance / standardRate) })}</p> : null}
+              <TestCreditsNote wallet={wallet.data} className="mt-1 text-xs text-muted-foreground" />
             </div>
             <p className="text-sm text-muted-foreground">
               {t('plan', { tier: tc(`shell.tier.${wallet.data.plan_tier}`), concurrency: wallet.data.concurrency_cap, kb: wallet.data.kb_allowance })}

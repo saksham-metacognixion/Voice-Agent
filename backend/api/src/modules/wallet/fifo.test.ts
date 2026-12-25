@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allocateFifo, lotRemainingAfterSettling, roundCredits } from './fifo';
+import { allocateFifo, drawableLots, lotRemainingAfterSettling, roundCredits } from './fifo';
 
 describe('roundCredits', () => {
   it('rounds half up to two decimals without float drift', () => {
@@ -54,5 +54,34 @@ describe('lotRemainingAfterSettling', () => {
     expect(lotRemainingAfterSettling(150, 12.5)).toBe(150);
     expect(lotRemainingAfterSettling(150, -6)).toBe(144);
     expect(lotRemainingAfterSettling(5, -9.99)).toBe(0);
+  });
+});
+
+describe('drawableLots (ADR 0059: trial credits pay for browser test calls only)', () => {
+  const trial = { id: 'trial', remaining: 20, testOnly: true };
+  const pack = { id: 'pack', remaining: 150 };
+  const later = { id: 'later', remaining: 500 };
+  // Soonest to expire first, as the service loads them: the trial lot lapses in 30 days.
+  const open = [trial, pack, later];
+
+  it('a paid charge never sees a trial lot', () => {
+    expect(drawableLots(open, 'paid').map((l) => l.id)).toEqual(['pack', 'later']);
+    expect(allocateFifo(drawableLots(open, 'paid'), 15)).toEqual({ draws: [{ id: 'pack', take: 15 }], uncovered: 0 });
+  });
+
+  it('a paid charge with only trial credits left is an overdraft, not a draw on the trial', () => {
+    expect(allocateFifo(drawableLots([trial], 'paid'), 15)).toEqual({ draws: [], uncovered: 15 });
+  });
+
+  it('a browser test call spends the trial first, then paid credits', () => {
+    expect(drawableLots([pack, trial, later], 'test_call').map((l) => l.id)).toEqual(['trial', 'pack', 'later']);
+    expect(allocateFifo(drawableLots(open, 'test_call'), 25).draws).toEqual([
+      { id: 'trial', take: 20 },
+      { id: 'pack', take: 5 },
+    ]);
+  });
+
+  it('a staff adjustment takes whatever expires first, trial included', () => {
+    expect(drawableLots(open, 'any').map((l) => l.id)).toEqual(['trial', 'pack', 'later']);
   });
 });

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { adminDb, isAppendOnlyViolation } from '@portal/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { redisKeys } from '../src/modules/redis';
@@ -301,5 +302,98 @@ describe('grantTrial', () => {
     const lot = await adminDb.creditLot.findFirstOrThrow({ where: { tenantId: ws } });
     expect(lot.policyVersion).toBeGreaterThanOrEqual(1);
     expect(lot.expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(policy.trial_validity_days * 86_400_000 + 5_000);
+  });
+});
+
+describe('free-trial credits pay for browser test calls only (ADR 0059)', () => {
+  let ws = '';
+  let ctx: WorkspaceContext;
+  let trialLot = '';
+  let packLot = '';
+  // Debit keys are unique across the whole ledger, so each run needs its own.
+  const run = randomUUID().slice(0, 8);
+  const lot = async (id: string) => (await adminDb.creditLot.findUniqueOrThrow({ where: { id } })).creditsRemaining.toNumber();
+
+  beforeAll(async () => {
+    const created = await createWorkspace('trial-only');
+    ws = created.tenantId;
+    ctx = { userId: created.userId, workspaceId: ws, role: 'owner' };
+    const { policy } = await svc.config.walletPolicy();
+    const trial = await svc.wallet.grantTrial(ws, created.userId);
+    expect(trial?.delta).toBe(policy.trial_credits);
+    trialLot = trial!.lot_id!;
+  });
+
+  it('a trial is a total balance, a test-credit figure and no spendable balance', async () => {
+    const { policy } = await svc.config.walletPolicy();
+    expect((await adminDb.creditLot.findUniqueOrThrow({ where: { id: trialLot } })).testOnly).toBe(true);
+    expect(await svc.wallet.balances(ws)).toEqual({ spendable: 0, test_credits: policy.trial_credits, total: policy.trial_credits });
+    // The cache is what the inbound check, rental and a number purchase read.
+    expect(await svc.redis.get(redisKeys.balance(ws))).toBe('0.00');
+    const summary = await svc.wallet.summary(ctx);
+    expect(summary).toMatchObject({ balance: policy.trial_credits, test_credits: policy.trial_credits });
+  });
+
+  it('a browser test call spends the trial; the spendable balance does not move', async () => {
+    const write = await svc.wallet.debitCall(ws, `trial-only-web-test-${run}`, 2.5, { browserTest: true });
+    expect(write).toMatchObject({ delta: -2.5, lot_id: trialLot });
+    expect(await lot(trialLot)).toBe(17.5);
+    expect(await svc.wallet.balance(ws)).toBe(0);
+    expect(await svc.redis.get(redisKeys.balance(ws))).toBe('0.00');
+  });
+
+  it('a pack is added whole beside the trial, and only the pack is spendable', async () => {
+    const pack = await svc.wallet.grant(ws, { credits: 150, reason: 'purchase', expiresAt: inMonths(12), refType: 'test', refId: `trial-only-pack-${run}` });
+    packLot = pack.lot_id!;
+    expect(pack.balance_after).toBe(167.5);
+    expect(await lot(packLot)).toBe(150);
+    expect(await svc.wallet.balances(ws)).toEqual({ spendable: 150, test_credits: 17.5, total: 167.5 });
+    expect(await svc.redis.get(redisKeys.balance(ws))).toBe('150.00');
+  });
+
+  it('number rental, a real call, a transferred leg and a call not placed from the browser leave the trial alone', async () => {
+    await svc.wallet.debit(ws, { credits: 15, reason: 'rental', refType: 'number_rental', refId: `trial-only-number-${run}:2026-12` });
+    await svc.wallet.debitCall(ws, `trial-only-real-call-${run}`, 3);
+    await svc.wallet.debitTransfer(ws, `trial-only-real-call-${run}`, 0.5);
+    // "Call my phone" is a test, but it rings a real line: not a browser test.
+    await svc.wallet.debitCall(ws, `trial-only-phone-test-${run}`, 1.5, { browserTest: false });
+    expect(await lot(trialLot)).toBe(17.5);
+    expect(await lot(packLot)).toBe(130);
+    expect(await svc.wallet.balances(ws)).toEqual({ spendable: 130, test_credits: 17.5, total: 147.5 });
+  });
+
+  it('a browser test longer than the trial takes the rest from the pack', async () => {
+    await svc.wallet.debitCall(ws, `trial-only-long-test-${run}`, 20, { browserTest: true });
+    expect(await lot(trialLot)).toBe(0);
+    expect(await lot(packLot)).toBe(127.5);
+    expect(await svc.wallet.balances(ws)).toEqual({ spendable: 127.5, test_credits: 0, total: 127.5 });
+  });
+
+  it('a charge with only trial credits left overdraws; the trial stays, and the next pack settles the overdraft', async () => {
+    const other = await createWorkspace('trial-only-owed');
+    const trial = await svc.wallet.grantTrial(other.tenantId, other.userId);
+    const { policy } = await svc.config.walletPolicy();
+    await svc.wallet.debit(other.tenantId, { credits: 6, reason: 'rental', refType: 'number_rental', refId: `owed-number-${run}:2026-12` });
+    expect(await lot(trial!.lot_id!)).toBe(policy.trial_credits);
+    expect(await svc.wallet.balances(other.tenantId)).toEqual({ spendable: -6, test_credits: policy.trial_credits, total: policy.trial_credits - 6 });
+    expect(await svc.redis.get(redisKeys.balance(other.tenantId))).toBe('-6.00');
+
+    const pack = await svc.wallet.grant(other.tenantId, { credits: 150, reason: 'purchase', expiresAt: inMonths(12), refType: 'test', refId: `owed-pack-${run}` });
+    expect(await lot(pack.lot_id!)).toBe(144);
+    expect(await lot(trial!.lot_id!)).toBe(policy.trial_credits);
+    expect(await svc.wallet.balances(other.tenantId)).toEqual({ spendable: 144, test_credits: policy.trial_credits, total: 144 + policy.trial_credits });
+  });
+
+  it('a rebuild and a lapsed trial both keep the spendable figure right', async () => {
+    const other = await createWorkspace('trial-only-lapse');
+    const trial = await svc.wallet.grantTrial(other.tenantId, other.userId);
+    await svc.wallet.grant(other.tenantId, { credits: 50, reason: 'purchase', expiresAt: inMonths(12), refType: 'test', refId: `lapse-pack-${run}` });
+    await svc.redis.set(redisKeys.balance(other.tenantId), '999.99');
+    expect(await svc.wallet.rebuildBalance(other.tenantId)).toBe(50);
+
+    await adminDb.creditLot.update({ where: { id: trial!.lot_id! }, data: { expiresAt: new Date(Date.now() - 1_000) } });
+    await svc.wallet.expireLots(other.tenantId);
+    expect(await svc.wallet.balances(other.tenantId)).toEqual({ spendable: 50, test_credits: 0, total: 50 });
+    expect(await svc.redis.get(redisKeys.balance(other.tenantId))).toBe('50.00');
   });
 });

@@ -5,6 +5,7 @@ import { cn } from '@portal/ui';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { agentLiveStatus } from '@/src/dashboard/home-view';
+import { spendableCredits } from '@/src/dashboard/wallet-view';
 import { useWorkspace } from '@/src/workspace/workspace-provider';
 
 /**
@@ -24,7 +25,8 @@ export function AgentLiveIndicator({ className }: { className?: string }) {
   const status = agentLiveStatus({
     agents: agents.data?.items,
     workspacePaused: Boolean(ws.workspace?.paused),
-    outOfCredits: wallet.data ? Number(wallet.data.balance ?? 0) <= 0 : false,
+    // A live agent answers real calls, which free-trial credits never pay for (ADR 0059).
+    outOfCredits: wallet.data ? spendableCredits(wallet.data) <= 0 : false,
   });
   if (!status) return null;
   const live = status.state === 'live';

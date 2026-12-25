@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEDGER_REASONS, autoTopupBody, autoTopupPackGone, balanceTone, expiringSoon, ledgerLink, ledgerReasonParam, packLinkParam, usageSummary } from './wallet-view';
+import { LEDGER_REASONS, autoTopupBody, autoTopupPackGone, balanceTone, expiringSoon, ledgerLink, ledgerReasonParam, packLinkParam, spendableCredits, testCreditsNote, toneBalance, usageSummary } from './wallet-view';
 
 describe('balanceTone (§7.2)', () => {
   it('is amber under 20 % of the last pack and red at or below zero', () => {
@@ -17,7 +17,7 @@ describe('balanceTone (§7.2)', () => {
 
 describe('expiringSoon', () => {
   const now = new Date('2026-09-25T12:00:00Z');
-  const lot = (id: string, expires: string, remaining = 10) => ({ id, purchase_id: null, credits_total: 100, credits_remaining: remaining, expires_at: expires, created_at: '2025-10-01T00:00:00Z' });
+  const lot = (id: string, expires: string, remaining = 10) => ({ id, purchase_id: null, credits_total: 100, credits_remaining: remaining, test_only: false, expires_at: expires, created_at: '2025-10-01T00:00:00Z' });
 
   it('keeps open lots expiring within 60 days, soonest first', () => {
     const out = expiringSoon([lot('late', '2026-11-20T00:00:00Z'), lot('soon', '2026-10-01T00:00:00Z'), lot('far', '2027-03-01T00:00:00Z'), lot('spent', '2026-10-02T00:00:00Z', 0), lot('past', '2026-09-01T00:00:00Z')], now);
@@ -93,5 +93,27 @@ describe('autoTopupPackGone (staff retired the saved pack)', () => {
 
   it('says nothing while the pack list has not loaded', () => {
     expect(autoTopupPackGone(on, null)).toBe(false);
+  });
+});
+
+describe('free-trial credits inside a balance (ADR 0059)', () => {
+  it('spendable credits are the balance without the trial credits', () => {
+    expect(spendableCredits({ balance: 170, test_credits: 20 })).toBe(150);
+    expect(spendableCredits({ balance: 14, test_credits: 20 })).toBe(-6);
+    expect(spendableCredits({ balance: 150 })).toBe(150);
+    expect(spendableCredits({ balance: 150, test_credits: null })).toBe(150);
+  });
+
+  it('a trial workspace is judged on its whole balance, a paid one on what real calls can spend', () => {
+    expect(toneBalance({ balance: 20, test_credits: 20, last_pack_credits: null })).toBe(20);
+    expect(toneBalance({ balance: 20, test_credits: 20, last_pack_credits: 150 })).toBe(0);
+    expect(toneBalance({ balance: 170, test_credits: 20, last_pack_credits: 150 })).toBe(150);
+  });
+
+  it('names the trial credits only while some are left', () => {
+    expect(testCreditsNote({ balance: 20, test_credits: 20 })).toEqual({ kind: 'all', credits: 20 });
+    expect(testCreditsNote({ balance: 167.5, test_credits: 17.5 })).toEqual({ kind: 'part', credits: 17.5 });
+    expect(testCreditsNote({ balance: 150, test_credits: 0 })).toBeNull();
+    expect(testCreditsNote({ balance: 150 })).toBeNull();
   });
 });

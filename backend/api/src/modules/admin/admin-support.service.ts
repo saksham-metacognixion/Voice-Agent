@@ -589,7 +589,7 @@ export class AdminSupportService {
         include: { staff: { select: { email: true } } },
         orderBy: { createdAt: 'asc' },
       }),
-      this.wallet.balance(r.tenantId),
+      this.wallet.balances(r.tenantId).then((b) => b.total),
     ]);
     const staffIds = [
       ...new Set(

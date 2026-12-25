@@ -42,17 +42,28 @@ export class LowBalanceAlertsService {
     private readonly notifications: NotificationsService,
   ) {}
 
+  /** The figure the thresholds are judged on: spendable for a workspace that has bought a pack, the total before that. */
+  private async measured(workspaceId: string, paid: boolean, knownTotal: number | undefined): Promise<number> {
+    if (!paid) return knownTotal ?? (await this.wallet.balances(workspaceId)).total;
+    if (knownTotal === undefined) return this.wallet.balance(workspaceId);
+    return Math.round((knownTotal - (await this.wallet.testCredits(workspaceId))) * 100) / 100;
+  }
+
   async evaluate(workspaceId: string, trigger: 'ledger' | 'schedule', knownBalance?: number): Promise<LowBalanceOutcome | null> {
     const tenant = await adminDb.tenant.findUnique({ where: { id: workspaceId }, select: { id: true, name: true, pausedAt: true } });
     if (!tenant) return null;
 
-    const [{ policy }, balance, lastPaid, trial] = await Promise.all([
+    const [{ policy }, lastPaid, trial] = await Promise.all([
       this.config.walletPolicy(),
-      knownBalance === undefined ? this.wallet.balance(workspaceId) : Promise.resolve(knownBalance),
       adminDb.purchase.findFirst({ where: { tenantId: workspaceId, status: 'paid' }, orderBy: { createdAt: 'desc' }, select: { credits: true } }),
       adminDb.creditLedger.findFirst({ where: { tenantId: workspaceId, reason: 'trial' }, select: { delta: true } }),
     ]);
     const baseCredits = lastPaid?.credits ?? trial?.delta.toNumber() ?? 0;
+    // ADR 0059: once a pack is bought the thresholds are measured on what real calls can
+    // spend, so leftover free-trial credits do not hide a wallet that has run out. Before
+    // any purchase the trial is all there is, and it is measured whole. `knownBalance` is a
+    // ledger row's `balance_after`, the total.
+    const balance = await this.measured(workspaceId, Boolean(lastPaid), knownBalance);
     const openKeys = await this.alerts.openKeys(workspaceId, 'low_balance');
     const openPct = new Set([...openKeys].map(pctOfLowBalanceKey).filter((p): p is number => p !== null));
 

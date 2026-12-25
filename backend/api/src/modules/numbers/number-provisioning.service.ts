@@ -327,7 +327,8 @@ export class NumberProvisioningService {
         return null;
       }
       if (rental > 0) {
-        const balance = await wallet.balanceInTx();
+        // The spendable balance (ADR 0059): free-trial credits never pay for a number.
+        const balance = await wallet.spendableInTx();
         if (decideRental({ balance, rental, grace }) === 'overdue') {
           throw new ProvisioningError(
             'insufficient_credits',

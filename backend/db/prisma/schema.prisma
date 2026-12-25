@@ -1203,6 +1203,9 @@ model CreditLot {
   creditsTotal     Decimal  @map("credits_total") @db.Decimal(12, 2)
   creditsRemaining Decimal  @map("credits_remaining") @db.Decimal(12, 2)
   expiresAt        DateTime @map("expires_at")
+  /// ADR 0059: a free-trial lot. Drawn down only by a browser test call; never by rental,
+  /// a real call or any other charge, and left out of the spendable balance (`bal:{ws}`).
+  testOnly         Boolean  @default(false) @map("test_only")
   /// admin §8 — the wallet policy version (expiry months, grace) this lot was created under.
   policyVersion    Int?     @map("policy_version")
   createdAt        DateTime @default(now()) @map("created_at")

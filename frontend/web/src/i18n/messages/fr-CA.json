@@ -101,6 +101,10 @@
     "balance": "{credits} crédits",
     "balanceTitle": "Solde de crédits",
     "balanceUnavailable": "Solde non disponible",
+    "testCredits": {
+      "all": "Ce sont des crédits d’essai gratuit. Ils servent seulement aux appels test dans le navigateur.",
+      "part": "Crédits d’essai gratuit dans ce solde : {credits}. Ils servent seulement aux appels test dans le navigateur."
+    },
     "trial": "Essai gratuit",
     "planTier": "Formule {tier}",
     "pausedBanner": "Cet espace de travail est en pause. Votre agent ne répond pas aux appels.",

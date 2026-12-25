@@ -191,9 +191,12 @@ describe('POST /numbers/buy and the provisioning job', () => {
     expect(platform.nickname).toBe(`dev-${numberNickname(row.id)}`);
     expect(platform.nickname!.length).toBeLessThanOrEqual(40);
 
-    // The hot path can see it.
-    const cached = await app.get(RedisCache).getJson<{ number_active: boolean; agent_live: boolean }>(redisKeys.number(row.e164!));
-    expect(cached).toMatchObject({ number_active: true, agent_live: true });
+    // The hot path can see it. The row goes active inside the rental's wallet transaction and
+    // the cache is refreshed after it commits, so the entry is waited for, not read at once.
+    await vi.waitFor(async () => {
+      const cached = await app.get(RedisCache).getJson<{ number_active: boolean; agent_live: boolean }>(redisKeys.number(row.e164!));
+      expect(cached).toMatchObject({ number_active: true, agent_live: true });
+    }, { timeout: 5_000, interval: 50 });
 
     const shown = await call('GET', `/numbers/${row.id}`, headers);
     expect(shown.body).toMatchObject({ status: 'active', e164: row.e164, paused: false });

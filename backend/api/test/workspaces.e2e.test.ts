@@ -92,7 +92,7 @@ describe('POST /workspaces', () => {
     expect(audit[0]!.actorUserId).toBe(user.userId);
   });
 
-  it('publishes the trial balance so the wallet reads it without a rebuild', async () => {
+  it('shows the trial as the balance and keeps it out of the spendable figure', async () => {
     const user = await createUser('balance');
     const res = await post('/workspaces', await auth(user.sub), {
       name: `Balance ${randomUUID().slice(0, 6)}`,
@@ -104,7 +104,10 @@ describe('POST /workspaces', () => {
     const wallet = await get('/wallet', await auth(user.sub, workspaceId));
     expect(wallet.statusCode).toBe(200);
     expect(wallet.json().balance).toBe(20);
-    expect(await app.get(WalletService).balance(workspaceId)).toBe(20);
+    // ADR 0059: the trial is the customer's balance, but none of it is spendable on anything
+    // other than a browser test call, and the cache holds the spendable figure.
+    expect(wallet.json().test_credits).toBe(20);
+    expect(await app.get(WalletService).balances(workspaceId)).toEqual({ spendable: 0, test_credits: 20, total: 20 });
   });
 
   it('rolls everything back when a step fails — no half-made workspace', async () => {
