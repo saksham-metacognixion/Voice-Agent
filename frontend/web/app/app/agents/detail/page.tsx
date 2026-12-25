@@ -21,6 +21,7 @@ import { VoiceTab } from '@/src/components/dashboard/agent/voice-tab';
 import { AgentStatusBadge, TierBadge } from '@/src/components/dashboard/status-badges';
 import { TemplateBadge } from '@/src/components/wizard/template-context';
 import { PageHeader } from '@/src/components/shell/portal-shell';
+import { versionWord } from '@/src/dashboard/version-word';
 import { useDashboardLive } from '@/src/dashboard/use-dashboard-live';
 import { errorMessage } from '@/src/lib/errors';
 import { useUrlQuery } from '@/src/lib/use-url-query';
@@ -104,7 +105,7 @@ export default function AgentDetailPage() {
               <AgentStatusBadge agent={data} />
             </span>
           }
-          description={ta('detail.subtitle', { live: data.published_version ? `v${data.published_version}` : ta('notPublished'), draft: data.draft_version ? `v${data.draft_version}` : '–' })}
+          description={ta(versionWord(data.status) === 'live' ? 'detail.subtitle' : 'detail.subtitlePublished', { live: data.published_version ? `v${data.published_version}` : ta('notPublished'), draft: data.draft_version ? `v${data.draft_version}` : '–' })}
         />
       </div>
 

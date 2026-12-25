@@ -10,6 +10,7 @@ import { BriefCard } from '@/src/components/wizard/brief-card';
 import { Fact, LoadError } from '@/src/components/dashboard/query-states';
 import { AgentStatusBadge, CallStatusBadge, TierBadge } from '@/src/components/dashboard/status-badges';
 import { callerLabel } from '@/src/dashboard/caller';
+import { versionWord } from '@/src/dashboard/version-word';
 import { formatDateTime, formatDuration } from '@/src/lib/format';
 import { addNumberPath, agentPath, callPath, routes } from '@/src/routes';
 import { useRole } from '@/src/workspace/use-role';
@@ -29,6 +30,7 @@ export function OverviewTab({ agent }: { agent: AgentDetail }) {
   const ws = useWorkspace();
   const { canAdmin } = useRole();
   const live = agent.published;
+  const word = versionWord(agent.status);
   const draft = agent.draft;
   const shown = draft ?? live;
   const voices = useListVoices(api, { lang: shown?.settings.primary_language ?? agent.primary_language }, { staleTime: 5 * 60_000 });
@@ -43,7 +45,7 @@ export function OverviewTab({ agent }: { agent: AgentDetail }) {
         <Card>
           <CardHeader>
             <CardTitle>{t('configuration')}</CardTitle>
-            <CardDescription>{live ? t('liveVsDraft') : t('draftOnly')}</CardDescription>
+            <CardDescription>{live ? t(word === 'live' ? 'liveVsDraft' : 'publishedVsDraft') : t('draftOnly')}</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
@@ -51,7 +53,7 @@ export function OverviewTab({ agent }: { agent: AgentDetail }) {
                 <thead className="text-xs text-muted-foreground">
                   <tr>
                     <th className="py-1.5 text-start font-medium">{t('setting')}</th>
-                    <th className="py-1.5 text-start font-medium">{ta('live')} {live ? `v${live.version_no}` : ''}</th>
+                    <th className="py-1.5 text-start font-medium">{ta(word)} {live ? `v${live.version_no}` : ''}</th>
                     <th className="py-1.5 text-start font-medium">{ta('draft')} {draft ? `v${draft.version_no}` : ''}</th>
                   </tr>
                 </thead>
@@ -124,7 +126,7 @@ export function OverviewTab({ agent }: { agent: AgentDetail }) {
                   t('noNumbers')
                 )}
               </Fact>
-              <Fact label={ta('live')}>{agent.published_version ? `v${agent.published_version}` : ta('notPublished')}</Fact>
+              <Fact label={ta(word)}>{agent.published_version ? `v${agent.published_version}` : ta('notPublished')}</Fact>
               <Fact label={ta('draft')}>
                 {agent.draft_version ? `v${agent.draft_version}` : '–'} {agent.has_unpublished_changes ? <Badge variant="warning">{ta('unpublished')}</Badge> : null}
               </Fact>

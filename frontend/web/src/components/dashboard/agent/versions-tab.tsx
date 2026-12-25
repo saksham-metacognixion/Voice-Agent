@@ -10,6 +10,7 @@ import * as React from 'react';
 import { track } from '@/src/analytics/posthog';
 import { LoadError } from '@/src/components/dashboard/query-states';
 import { diffCounts, lineDiff } from '@/src/dashboard/line-diff';
+import { type VersionWord, versionWord } from '@/src/dashboard/version-word';
 import { errorMessage } from '@/src/lib/errors';
 import { formatDateTime } from '@/src/lib/format';
 import { useWorkspace } from '@/src/workspace/workspace-provider';
@@ -99,6 +100,7 @@ export function VersionsTab({ agent, canEdit }: { agent: AgentDetail; canEdit: b
           <VersionCard
             key={v.version_no}
             version={v}
+            word={versionWord(agent.status)}
             timeZone={ws.workspace?.timezone}
             picked={compare.includes(v.version_no)}
             onPick={() => toggleCompare(v.version_no)}
@@ -126,6 +128,7 @@ export function VersionsTab({ agent, canEdit }: { agent: AgentDetail; canEdit: b
               <VersionRow
                 key={v.version_no}
                 version={v}
+                word={versionWord(agent.status)}
                 timeZone={ws.workspace?.timezone}
                 picked={compare.includes(v.version_no)}
                 onPick={() => toggleCompare(v.version_no)}
@@ -145,10 +148,10 @@ export function VersionsTab({ agent, canEdit }: { agent: AgentDetail; canEdit: b
   );
 }
 
-type VersionItemProps = { version: AgentVersionSummary; timeZone: string | undefined; picked: boolean; onPick: () => void; onView: () => void; onRestore?: () => void; onPublish?: () => void; busy: string | null };
+type VersionItemProps = { version: AgentVersionSummary; word: VersionWord; timeZone: string | undefined; picked: boolean; onPick: () => void; onView: () => void; onRestore?: () => void; onPublish?: () => void; busy: string | null };
 
 /** The phone layout of one version: the same facts and actions as the row, stacked. */
-function VersionCard({ version: v, timeZone, picked, onPick, onView, onRestore, onPublish, busy }: VersionItemProps) {
+function VersionCard({ version: v, word, timeZone, picked, onPick, onView, onRestore, onPublish, busy }: VersionItemProps) {
   const t = useTranslations('dashboard.agents.versions');
   return (
     <li className={cn('flex flex-col gap-3 rounded-lg border border-border bg-card p-4 shadow-card', picked && 'border-primary/50 bg-accent/40')}>
@@ -158,7 +161,7 @@ function VersionCard({ version: v, timeZone, picked, onPick, onView, onRestore, 
           <span className="flex min-w-0 flex-col">
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-semibold">v{v.version_no}</span>
-              {v.is_published ? <Badge variant="success">{t('live')}</Badge> : null}
+              {v.is_published ? <Badge variant={word === 'live' ? 'success' : 'outline'}>{t(word === 'live' ? 'live' : 'publishedBadge')}</Badge> : null}
               {v.is_draft ? <Badge variant="info">{t('draft')}</Badge> : null}
               {!v.has_prompt ? <Badge variant="outline">{t('noPrompt')}</Badge> : null}
             </span>
@@ -198,7 +201,7 @@ function VersionCard({ version: v, timeZone, picked, onPick, onView, onRestore, 
   );
 }
 
-function VersionRow({ version: v, timeZone, picked, onPick, onView, onRestore, onPublish, busy }: VersionItemProps) {
+function VersionRow({ version: v, word, timeZone, picked, onPick, onView, onRestore, onPublish, busy }: VersionItemProps) {
   const t = useTranslations('dashboard.agents.versions');
   return (
     <tr className={cn(picked && 'bg-accent/40')}>
@@ -208,7 +211,7 @@ function VersionRow({ version: v, timeZone, picked, onPick, onView, onRestore, o
       <td className="px-3 py-2.5">
         <div className="flex items-center gap-2">
           <span className="font-medium">v{v.version_no}</span>
-          {v.is_published ? <Badge variant="success">{t('live')}</Badge> : null}
+          {v.is_published ? <Badge variant={word === 'live' ? 'success' : 'outline'}>{t(word === 'live' ? 'live' : 'publishedBadge')}</Badge> : null}
           {v.is_draft ? <Badge variant="info">{t('draft')}</Badge> : null}
           {!v.has_prompt ? <Badge variant="outline">{t('noPrompt')}</Badge> : null}
         </div>

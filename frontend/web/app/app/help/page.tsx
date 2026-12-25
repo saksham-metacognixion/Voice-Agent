@@ -121,7 +121,7 @@ function BillingGuideCard() {
           <p className="text-sm text-muted-foreground">{t('faqUnavailable')}</p>
         ) : (
           <ul className="list-disc space-y-1.5 ps-5 text-sm">
-            <li>{t('faq.rate', { standard: formatNumber(p.rates.standard_per_min), premium: formatNumber(p.rates.premium_per_min) })}</li>
+            <li>{t('faq.rate', { standardCount: p.rates.standard_per_min, standard: formatNumber(p.rates.standard_per_min), premium: formatNumber(p.rates.premium_per_min) })}</li>
             <li>{t('faq.missed')}</li>
             <li>{t('faq.expiry', { months: p.wallet_policy.credit_expiry_months })}</li>
             <li>{t('faq.rental', { credits: formatNumber(p.recurring.number_rental_credits) })}</li>

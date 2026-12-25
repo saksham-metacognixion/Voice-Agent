@@ -100,7 +100,9 @@ export function TestCallPanel({ agent, onEnded, outOfCredits }: TestCallPanelPro
         </div>
         <CardDescription>
           {/* Another version picked (QA-082): say which, and what callers reach meanwhile. */}
-          {versionNo !== null && !testingDraft
+          {agent.status === 'draft' && agent.published_version
+            ? tt('subtitleNoNumber', { version: versionNo ?? draft?.version_no ?? '–' })
+            : versionNo !== null && !testingDraft
             ? versionNo === agent.published_version
               ? tt('subtitleTestingLive', { version: versionNo })
               : tt('subtitleEarlier', { version: versionNo, live: agent.published_version ?? '–' })
@@ -133,7 +135,7 @@ export function TestCallPanel({ agent, onEnded, outOfCredits }: TestCallPanelPro
               <SelectContent>
                 {options.map((o) => (
                   <SelectItem key={o.version_no} value={String(o.version_no)}>
-                    {tt(`versionKind.${o.kind}`, { n: o.version_no })}
+                    {tt(`versionKind.${o.kind === 'live' && agent.status === 'draft' ? 'current' : o.kind}`, { n: o.version_no })}
                   </SelectItem>
                 ))}
               </SelectContent>

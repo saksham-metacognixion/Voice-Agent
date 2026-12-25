@@ -13,6 +13,7 @@ import { errorMessage } from '@/src/lib/errors';
 import { formatDuration, formatNumber } from '@/src/lib/format';
 import { usePricingFigures } from '@/src/lib/use-pricing-figures';
 import { usePlanGate } from '@/src/dashboard/use-plan-gate';
+import { versionWord } from '@/src/dashboard/version-word';
 import { routes, settingsPath } from '@/src/routes';
 import { DeleteAgentDialog, useAgentActions } from './agent-actions';
 
@@ -134,7 +135,7 @@ export function SettingsTab({ agent, canEdit, canAdmin }: { agent: AgentDetail; 
             </p>
             {settings && agent.published ? (
               <p className="text-xs text-muted-foreground">
-                {t('liveNow', { tier: agent.tier === 'premium' ? tc('common.premium') : tc('common.standard'), duration: formatDuration(agent.max_call_duration_s), recording: agent.recording_enabled ? t('on') : t('off') })}
+                {t(versionWord(agent.status) === 'live' ? 'liveNow' : 'publishedNow', { tier: agent.tier === 'premium' ? tc('common.premium') : tc('common.standard'), duration: formatDuration(agent.max_call_duration_s), recording: agent.recording_enabled ? t('on') : t('off') })}
               </p>
             ) : null}
           </CardContent>

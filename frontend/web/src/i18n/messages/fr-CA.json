@@ -107,7 +107,7 @@
     "pausedReason": "Motif : {reason}",
     "finishSetup": "Votre agent n’est pas encore en service.",
     "finishSetupCta": "Poursuivre la configuration",
-    "live": "En direct",
+    "live": "Mises à jour en direct",
     "reconnecting": "Reconnexion…",
     "dismiss": "Ignorer",
     "role": {
@@ -1220,10 +1220,12 @@
         "subtitlePaused": "Vous testez la version brouillon {version}. Cet agent est en pause : il ne répond pas aux appels téléphoniques, mais les tests dans le navigateur fonctionnent toujours.",
         "subtitleTestingLive": "Vous testez la version en service {version}, celle que joignent les appelants.",
         "subtitleEarlier": "Vous testez la version antérieure {version}. Les appelants joignent la version en service {live}.",
+        "subtitleNoNumber": "Vous testez la version {version}. Cet agent n’a pas encore de numéro de téléphone, donc aucun appelant ne le joint.",
         "version": "Version à tester",
         "versionKind": {
           "draft": "v{n} · brouillon",
           "live": "v{n} · en service",
+          "current": "v{n} · publiée",
           "published": "v{n} · publiée auparavant"
         },
         "timer": "Durée",
@@ -2291,6 +2293,7 @@
       "numbersLabel": "Numéros",
       "unpublished": "Modifications non publiées",
       "live": "En service",
+      "published": "Publiée",
       "draft": "Brouillon",
       "max": "max.",
       "created": "Créé {when}",
@@ -2331,6 +2334,7 @@
         "missing": "Aucun agent n’a été choisi.",
         "notFound": "Cet agent ne fait pas partie de votre espace de travail.",
         "subtitle": "En service {live} · Brouillon {draft}",
+        "subtitlePublished": "Publiée {live} · Brouillon {draft}",
         "tabs": "Sections de l’agent"
       },
       "new": {
@@ -2374,6 +2378,7 @@
       "overview": {
         "configuration": "Configuration",
         "liveVsDraft": "Ce que les appelants entendent maintenant, à côté de ce que le brouillon changerait.",
+        "publishedVsDraft": "Ce que les appelants entendront dès qu’un numéro sera connecté, à côté de ce que le brouillon changerait.",
         "draftOnly": "Rien n’est en service pour l’instant. Voici les paramètres du brouillon.",
         "setting": "Paramètre",
         "tier": "Gamme",
@@ -2541,6 +2546,7 @@
         "changes": "Modifications",
         "actions": "Actions",
         "live": "En service",
+        "publishedBadge": "Publiée",
         "draft": "Brouillon",
         "noPrompt": "Aucun script",
         "publishedAt": "Publiée {when}",
@@ -2587,6 +2593,7 @@
         "on": "activé",
         "off": "désactivé",
         "liveNow": "En service actuellement : {tier}, {duration} max., enregistrement {recording}.",
+        "publishedNow": "Version publiée : {tier}, {duration} max., enregistrement {recording}.",
         "saved": "Paramètres enregistrés.",
         "danger": "Mettre en pause ou supprimer",
         "dangerHint": "Propriétaires et administrateurs seulement.",
@@ -2656,7 +2663,7 @@
       "title": "Numéros de téléphone",
       "subtitle": "Les numéros que vos appelants composent pour joindre vos agents.",
       "empty": "Aucun numéro de téléphone pour l’instant.",
-      "emptyHint": "Ajoutez un numéro et associez-le à un agent en service pour commencer à recevoir des appels.",
+      "emptyHint": "Ajoutez un numéro et associez-le à votre agent pour commencer à recevoir des appels.",
       "emptyViewer": "Un propriétaire ou un administrateur peut en ajouter un.",
       "add": "Ajouter un numéro",
       "settingUp": "Configuration…",
@@ -3710,7 +3717,7 @@
       },
       "automations": {
         "title": "Automatisations",
-        "body": "Envoyez les appels terminés, les appels manqués, les nouveaux clients potentiels et les changements d’étape d’Oraly vers les applications que vous utilisez déjà. Activez celles que vous voulez.",
+        "body": "Envoyez les nouveaux clients potentiels, les changements d’étape et les mises à jour de votre liste de numéros à ne pas appeler d’Oraly vers les applications que vous utilisez déjà. Activez celles que vous voulez.",
         "notYetTitle": "La connexion à d’autres applications n’est pas encore offerte",
         "notYetBody": "Vous pouvez choisir vos automatisations dès maintenant. Chacune démarre une fois son application connectée ici.",
         "notInPlanTitle": "Votre forfait ne comprend pas les automatisations",
@@ -4047,7 +4054,7 @@
         }
       },
       "faq": {
-        "rate": "Une minute sur un agent standard coûte {standard} crédits; sur un agent premium, {premium}. Les appels sont facturés à la seconde.",
+        "rate": "Une minute sur un agent standard coûte {standardCount, plural, one {{standard} crédit} other {{standard} crédits}}; sur un agent premium, {premium}. Les appels sont facturés à la seconde.",
         "missed": "Les appels qui n’aboutissent jamais — occupé, sans réponse, refusé — ne coûtent rien.",
         "expiry": "Les crédits expirent {months} mois après l’achat, et les plus anciens sont utilisés en premier.",
         "rental": "Chaque numéro de téléphone coûte {credits} crédits par mois. Un numéro sur votre propre ligne SIP ne coûte rien.",

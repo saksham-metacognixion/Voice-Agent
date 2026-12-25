@@ -13,6 +13,7 @@ import { NewAgentDialog } from '@/src/components/dashboard/agent/new-agent-dialo
 import { LoadError } from '@/src/components/dashboard/query-states';
 import { AgentStatusBadge, TierBadge } from '@/src/components/dashboard/status-badges';
 import { PageHeader } from '@/src/components/shell/portal-shell';
+import { versionWord } from '@/src/dashboard/version-word';
 import { formatDateTime, formatDuration } from '@/src/lib/format';
 import { agentPath } from '@/src/routes';
 import { useServerCopy } from '@/src/i18n/server-copy';
@@ -167,7 +168,7 @@ function AgentCard({ agent, timeZone, menu }: { agent: AgentSummary; timeZone: s
           </div>
           <dl className="grid grid-cols-3 gap-3 text-xs">
             <div>
-              <dt className="text-muted-foreground">{t('live')}</dt>
+              <dt className="text-muted-foreground">{t(versionWord(agent.status))}</dt>
               <dd className="font-medium">{agent.published_version ? `v${agent.published_version}` : '–'}</dd>
             </div>
             <div>

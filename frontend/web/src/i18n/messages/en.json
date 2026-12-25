@@ -107,7 +107,7 @@
     "pausedReason": "Reason: {reason}",
     "finishSetup": "Your agent is not live yet.",
     "finishSetupCta": "Continue setup",
-    "live": "Live",
+    "live": "Live updates",
     "reconnecting": "Reconnecting…",
     "dismiss": "Dismiss",
     "role": {
@@ -1220,10 +1220,12 @@
         "subtitlePaused": "You are testing draft version {version}. This agent is paused: phone calls are not answered, browser tests still work.",
         "subtitleTestingLive": "You are testing live version {version}, the one callers reach.",
         "subtitleEarlier": "You are testing earlier version {version}. Callers reach live version {live}.",
+        "subtitleNoNumber": "You are testing version {version}. This agent has no phone number yet, so no caller reaches it.",
         "version": "Version to test",
         "versionKind": {
           "draft": "v{n} · draft",
           "live": "v{n} · live",
+          "current": "v{n} · published",
           "published": "v{n} · published earlier"
         },
         "timer": "Time",
@@ -2291,6 +2293,7 @@
       "numbersLabel": "Numbers",
       "unpublished": "Unpublished changes",
       "live": "Live",
+      "published": "Published",
       "draft": "Draft",
       "max": "max",
       "created": "Created {when}",
@@ -2331,6 +2334,7 @@
         "missing": "No agent was chosen.",
         "notFound": "This agent is not in your workspace.",
         "subtitle": "Live {live} · Draft {draft}",
+        "subtitlePublished": "Published {live} · Draft {draft}",
         "tabs": "Agent sections"
       },
       "new": {
@@ -2374,6 +2378,7 @@
       "overview": {
         "configuration": "Configuration",
         "liveVsDraft": "What callers hear now, next to what the draft would change.",
+        "publishedVsDraft": "What callers will hear once a number is connected, next to what the draft would change.",
         "draftOnly": "Nothing is live yet. These are the draft's settings.",
         "setting": "Setting",
         "tier": "Tier",
@@ -2541,6 +2546,7 @@
         "changes": "Changes",
         "actions": "Actions",
         "live": "Live",
+        "publishedBadge": "Published",
         "draft": "Draft",
         "noPrompt": "No script",
         "publishedAt": "Published {when}",
@@ -2587,6 +2593,7 @@
         "on": "on",
         "off": "off",
         "liveNow": "Live now: {tier}, {duration} max, recording {recording}.",
+        "publishedNow": "Published: {tier}, {duration} max, recording {recording}.",
         "saved": "Settings saved.",
         "danger": "Pause or delete",
         "dangerHint": "Owners and admins only.",
@@ -2656,7 +2663,7 @@
       "title": "Phone numbers",
       "subtitle": "The numbers callers dial to reach your agents.",
       "empty": "No phone numbers yet.",
-      "emptyHint": "Add a number and point it at a live agent to start taking calls.",
+      "emptyHint": "Add a number and connect it to your agent to start taking calls.",
       "emptyViewer": "An owner or admin can add one.",
       "add": "Add number",
       "settingUp": "Setting up…",
@@ -3710,7 +3717,7 @@
       },
       "automations": {
         "title": "Automations",
-        "body": "Send finished calls, missed calls, new leads and stage changes from Oraly to the apps you already use. Switch on the ones you want.",
+        "body": "Send new leads, stage changes and do-not-call updates from Oraly to the apps you already use. Switch on the ones you want.",
         "notYetTitle": "Connecting other apps is not available yet",
         "notYetBody": "You can choose your automations now. Each one starts after its app is connected here.",
         "notInPlanTitle": "Your pack does not include automations",
@@ -4047,7 +4054,7 @@
         }
       },
       "faq": {
-        "rate": "A minute on a standard agent costs {standard} credits; on a premium agent, {premium}. Calls are metered per second.",
+        "rate": "A minute on a standard agent costs {standardCount, plural, one {{standard} credit} other {{standard} credits}}; on a premium agent, {premium}. Calls are metered per second.",
         "missed": "Calls that never connect — busy, no answer, declined — cost nothing.",
         "expiry": "Credits expire {months} months after purchase and the oldest are used first.",
         "rental": "Each phone number costs {credits} credits a month. A number on your own SIP line costs nothing.",
