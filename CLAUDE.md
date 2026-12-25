@@ -2561,7 +2561,7 @@ throws and never waits past its budget (ADR 0010 §6).
 - ADR 0032 routes (28 Oct QA batch): `POST /agents/:id/duplicate {name?}`,
   `POST /agents/:id/draft/discard` (`NO_DRAFT_CHANGES`), `POST /agents/:id/versions` (save
   as new version) — editor+; `POST /agents` and duplicate answer `WORKSPACE_PAUSED` and,
-  once onboarding is complete (duplicate: always), `PLAN_LIMIT` past `max_agents`;
+  once onboarding is complete or a pack has been bought (duplicate: always), `PLAN_LIMIT` past `max_agents`;
   `PATCH /numbers/:id {transfer_fail_message}`; `GET /wallet/ledger?reason=`,
   `POST /wallet/ledger/export` (owner/admin, CSV, `client: false`); `POST /workspace/export`
   (owner/admin, verified, zip, `RATE_LIMITED`); `GET|POST|DELETE /workspace/delete-request`

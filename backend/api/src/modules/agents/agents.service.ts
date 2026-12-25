@@ -114,8 +114,8 @@ export class AgentsService {
 
     const agentId = await withWorkspace(ctx, async (db) => {
       // W1 creates a new agent each time the person picks another template, so the
-      // plan's `max_agents` counts only once onboarding is done; a paused workspace
-      // creates nothing at any stage (QA-078).
+      // plan's `max_agents` does not count while a workspace that has bought nothing is
+      // still in the wizard; a paused workspace creates nothing at any stage (QA-078).
       const existing = await this.assertRoomForAgent(db, ctx, caps.max_agents, { duringOnboarding: false });
       const agent = await db.agent.create({
         data: {
@@ -259,8 +259,10 @@ export class AgentsService {
    * (not deleted) agents than its plan's `max_agents` (§5.2 caps, tenant overrides
    * included). Inside the transaction that inserts the agent and under a per-workspace
    * advisory lock, so two presses at once cannot both take the last slot. Returns the
-   * count it saw, for the audit row. `duringOnboarding: false` lifts the cap until
-   * `onboarding_completed_at` (W1's re-picks); the pause still applies.
+   * count it saw, for the audit row. `duringOnboarding: false` lifts the cap for W1's
+   * re-picks, and only for a workspace that has neither finished onboarding nor bought a
+   * pack: §10 D3 gives a Starter plan one agent, and a workspace that paid and left the
+   * wizard before going live used to stay uncapped for good. The pause still applies.
    */
   private async assertRoomForAgent(
     db: WorkspaceDb,
@@ -275,7 +277,10 @@ export class AgentsService {
     });
     if (tenant.pausedAt) throw new AppError('WORKSPACE_PAUSED', 'This workspace is paused. Contact support to resume it.');
     const existing = await db.agent.count({ where: { tenantId: ctx.workspaceId, deletedAt: null } });
-    const capped = opts.duringOnboarding !== false || tenant.onboardingCompletedAt !== null;
+    let capped = opts.duringOnboarding !== false || tenant.onboardingCompletedAt !== null;
+    if (!capped && existing >= maxAgents) {
+      capped = (await db.purchase.count({ where: { tenantId: ctx.workspaceId, status: { in: ['paid', 'refunded'] } } })) > 0;
+    }
     if (capped && existing >= maxAgents) {
       throw new AppError(
         'PLAN_LIMIT',

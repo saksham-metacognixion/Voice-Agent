@@ -65,6 +65,13 @@ and a download token cannot play; the platform URL still never reaches the brows
   `POST /agents` **once onboarding is complete** — W1 makes a new draft agent whenever
   the person picks another template, and a trial allows one. `POST /agents` had listed
   `PLAN_LIMIT` / `WORKSPACE_PAUSED` in the manifest without checking either.
+  **Amended 25 Dec 2026:** the limit also holds for `POST /agents` once the workspace has a
+  paid (or refunded) purchase, whatever its onboarding state. Portal spec §10 D3 gives a
+  Starter plan one agent; a workspace that bought a pack, pressed "Save and exit" and never
+  went live kept `onboarding_completed_at` null and stayed uncapped for good (found on
+  staging, 25 Dec: a paid Starter workspace created a second agent). A workspace that has
+  bought nothing keeps W1's re-picks. A paid customer who goes back to W1 and picks another
+  template with no room left is told `PLAN_LIMIT` and deletes the first agent to switch.
 - **Discard draft** (`POST /agents/:id/draft/discard`) is a pointer move, like "Restore as
   draft": `draft_version = published_version`, no row written, the discarded draft stays
   in Versions. `409 AGENT_NOT_PUBLISHED` / `NO_DRAFT_CHANGES`. Offered on Overview only,

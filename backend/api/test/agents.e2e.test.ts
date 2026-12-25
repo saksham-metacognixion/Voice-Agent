@@ -1110,6 +1110,23 @@ describe('POST /agents — room for one more (QA-078)', () => {
     expect(await adminDb.agent.count({ where: { tenantId: owner.workspaceId, deletedAt: null } })).toBe(2);
   });
 
+  it('holds the limit for a workspace that bought a pack and left the wizard before going live', async () => {
+    const owner = await createWorkspace('create-limit-paid');
+    await adminDb.tenantOverride.create({ data: { tenantId: owner.workspaceId, maxAgents: 1 } });
+    const auth = await headers(owner.sub, owner.workspaceId);
+    expect((await req('POST', '/agents', { template_id: 'receptionist' }, auth)).statusCode).toBe(201);
+
+    // Paid, wizard dismissed, never live: `onboarding_completed_at` stays null.
+    const pack = await adminDb.pack.findFirstOrThrow({ select: { id: true } });
+    await adminDb.purchase.create({ data: { tenantId: owner.workspaceId, packId: pack.id, amountCents: 4900, currency: 'USD', credits: 150, status: 'paid' } });
+    await adminDb.tenant.update({ where: { id: owner.workspaceId }, data: { onboardingDismissedAt: new Date() } });
+
+    const refused = await req('POST', '/agents', { template_id: 'afterhours' }, auth);
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json().code).toBe('PLAN_LIMIT');
+    expect(await adminDb.agent.count({ where: { tenantId: owner.workspaceId, deletedAt: null } })).toBe(1);
+  });
+
   it('creates nothing while the workspace is paused, onboarding or not', async () => {
     const owner = await createWorkspace('create-paused');
     await adminDb.tenant.update({ where: { id: owner.workspaceId }, data: { pausedAt: new Date() } });
